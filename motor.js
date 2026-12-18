@@ -1,0 +1,863 @@
+/* LUMEN · motor clínico de informes endoscópicos
+   Reglas deterministas (sin internet, sin IA paga). Cada salida dice de qué guía sale.
+   No reemplaza el juicio del médico: ordena, calcula y avisa incoherencias. */
+var LUMEN = (function () {
+  'use strict';
+
+  var VERSION = '0.1.0';
+
+  /* ---------- Recorrido (estaciones de la línea) ---------- */
+  var SEG = {
+    eda: [
+      { id: 'esof_sup', n: 'Esófago superior', c: 'Esóf. sup.', g: 'Esófago' },
+      { id: 'esof_med', n: 'Esófago medio', c: 'Esóf. medio', g: 'Esófago' },
+      { id: 'esof_inf', n: 'Esófago inferior', c: 'Esóf. inf.', g: 'Esófago' },
+      { id: 'uge', n: 'Unión gastroesofágica', c: 'Unión GE', g: 'Esófago' },
+      { id: 'cardias', n: 'Cardias (retrovisión)', c: 'Cardias', g: 'Estómago' },
+      { id: 'fundus', n: 'Fondo gástrico', c: 'Fondo', g: 'Estómago' },
+      { id: 'cuerpo', n: 'Cuerpo gástrico', c: 'Cuerpo', g: 'Estómago' },
+      { id: 'incisura', n: 'Incisura angular', c: 'Incisura', g: 'Estómago' },
+      { id: 'antro', n: 'Antro', c: 'Antro', g: 'Estómago' },
+      { id: 'piloro', n: 'Píloro', c: 'Píloro', g: 'Estómago' },
+      { id: 'bulbo', n: 'Bulbo duodenal', c: 'Bulbo', g: 'Duodeno' },
+      { id: 'd2', n: 'Segunda porción duodenal y papila', c: '2.ª porción', g: 'Duodeno' }
+    ],
+    vcc: [
+      { id: 'anal', n: 'Canal anal', c: 'Canal anal', g: 'Recto y ano' },
+      { id: 'recto', n: 'Recto', c: 'Recto', g: 'Recto y ano' },
+      { id: 'sigma', n: 'Colon sigmoides', c: 'Sigmoides', g: 'Colon izquierdo' },
+      { id: 'desc', n: 'Colon descendente', c: 'Descendente', g: 'Colon izquierdo' },
+      { id: 'esplen', n: 'Ángulo esplénico', c: 'Áng. esplénico', g: 'Colon transverso' },
+      { id: 'transv', n: 'Colon transverso', c: 'Transverso', g: 'Colon transverso' },
+      { id: 'hepat', n: 'Ángulo hepático', c: 'Áng. hepático', g: 'Colon transverso' },
+      { id: 'asc', n: 'Colon ascendente', c: 'Ascendente', g: 'Colon derecho' },
+      { id: 'ciego', n: 'Ciego (válvula y orificio apendicular)', c: 'Ciego', g: 'Colon derecho' },
+      { id: 'ileon', n: 'Íleon terminal', c: 'Íleon', g: 'Colon derecho' }
+    ]
+  };
+  var PROXIMAL = { ciego: 1, asc: 1, hepat: 1, transv: 1 };
+  var RECTOSIGMA = { recto: 1, sigma: 1 };
+  var ESTOMAGO = ['cardias', 'fundus', 'cuerpo', 'incisura', 'antro', 'piloro'];
+  var ESOFAGO = ['esof_sup', 'esof_med', 'esof_inf', 'uge'];
+  var COLON = ['recto', 'sigma', 'desc', 'esplen', 'transv', 'hepat', 'asc', 'ciego'];
+
+  function segNombre(id) {
+    var t = SEG.eda.concat(SEG.vcc);
+    for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i].n;
+    return id;
+  }
+
+  /* ---------- Catálogo de hallazgos y sus campos ---------- */
+  var SN = [['no', 'No'], ['si', 'Sí']];
+  var PARIS = [['0-Ip', '0-Ip pediculada'], ['0-Isp', '0-Isp subpediculada'], ['0-Is', '0-Is sésil'], ['0-IIa', '0-IIa levemente elevada'], ['0-IIb', '0-IIb plana'], ['0-IIc', '0-IIc deprimida'], ['0-III', '0-III excavada']];
+
+  var TIPOS = {
+    /* ===== ALTA ===== */
+    esofagitis: { e: 'eda', n: 'Esofagitis erosiva', ic: '◐', segs: ['esof_inf', 'uge', 'esof_med'],
+      campos: [{ k: 'la', l: 'Los Ángeles', t: 'chips', req: 1, ops: [['A', 'A · erosión <5 mm'], ['B', 'B · >5 mm sin confluir'], ['C', 'C · confluye <75 %'], ['D', 'D · ≥75 % circunferencia']] }] },
+    barrett: { e: 'eda', n: 'Esófago de Barrett', ic: '▤', segs: ['uge', 'esof_inf'],
+      campos: [
+        { k: 'C', l: 'Praga C (circunferencial)', t: 'num', u: 'cm', req: 1 },
+        { k: 'M', l: 'Praga M (máxima)', t: 'num', u: 'cm', req: 1 },
+        { k: 'disp', l: 'Displasia conocida', t: 'chips', req: 1, ops: [['nd', 'Sin displasia'], ['desc', 'Sin histología previa'], ['ind', 'Indefinida'], ['dbg', 'Bajo grado'], ['dag', 'Alto grado / cáncer']] },
+        { k: 'visible', l: 'Lesión visible', t: 'chips', req: 1, ops: SN },
+        { k: 'seattle', l: 'Biopsias Seattle (4 cuadrantes c/2 cm)', t: 'chips', req: 1, ops: SN }] },
+    hernia: { e: 'eda', n: 'Hernia hiatal / válvula', ic: '⌓', segs: ['uge', 'cardias'],
+      campos: [
+        { k: 'cm', l: 'Longitud axial', t: 'num', u: 'cm', req: 1 },
+        { k: 'hill', l: 'Válvula de Hill', t: 'chips', req: 1, ops: [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV']] },
+        { k: 'cameron', l: 'Erosiones de Cameron', t: 'chips', ops: SN }] },
+    varices_e: { e: 'eda', n: 'Várices esofágicas', ic: '≋', segs: ['esof_inf', 'esof_med', 'uge'],
+      campos: [
+        { k: 'tam', l: 'Tamaño', t: 'chips', req: 1, ops: [['peq', 'Pequeñas (<5 mm)'], ['gra', 'Grandes (≥5 mm)']] },
+        { k: 'rojos', l: 'Signos rojos', t: 'chips', req: 1, ops: SN },
+        { k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: [['no', 'No'], ['reciente', 'Estigma reciente'], ['activo', 'Activo']] },
+        { k: 'lig', l: 'Ligadura realizada', t: 'chips', ops: SN }] },
+    varices_g: { e: 'eda', n: 'Várices gástricas', ic: '≋', segs: ['cardias', 'fundus'],
+      campos: [
+        { k: 'sarin', l: 'Sarin', t: 'chips', req: 1, ops: [['GOV1', 'GOV1 · curvatura menor'], ['GOV2', 'GOV2 · hacia fondo'], ['IGV1', 'IGV1 · fondo aisladas'], ['IGV2', 'IGV2 · ectópicas']] },
+        { k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: [['no', 'No'], ['reciente', 'Estigma reciente'], ['activo', 'Activo']] }] },
+    eoe: { e: 'eda', n: 'Signos de esofagitis eosinofílica', ic: '◎', segs: ['esof_sup', 'esof_med', 'esof_inf'],
+      campos: [
+        { k: 'E', l: 'Edema (pérdida del patrón vascular)', t: 'chips', req: 1, ops: [['0', 'No'], ['1', 'Sí']] },
+        { k: 'R', l: 'Anillos', t: 'chips', req: 1, ops: [['0', '0'], ['1', 'Leves'], ['2', 'Moderados'], ['3', 'Graves']] },
+        { k: 'Ex', l: 'Exudados', t: 'chips', req: 1, ops: [['0', 'No'], ['1', '≤10 %'], ['2', '>10 %']] },
+        { k: 'F', l: 'Surcos', t: 'chips', req: 1, ops: [['0', 'No'], ['1', 'Sí']] },
+        { k: 'S', l: 'Estenosis', t: 'chips', req: 1, ops: [['0', 'No'], ['1', 'Sí']] },
+        { k: 'bx', l: 'Biopsias tomadas', t: 'num', u: 'muestras', req: 1 }] },
+    ulcera: { e: 'eda', n: 'Úlcera péptica', ic: '●', segs: ['esof_inf', 'cardias', 'fundus', 'cuerpo', 'incisura', 'antro', 'piloro', 'bulbo', 'd2'],
+      campos: [
+        { k: 'mm', l: 'Tamaño', t: 'num', u: 'mm', req: 1 },
+        { k: 'forrest', l: 'Forrest', t: 'chips', req: 1, ops: [['Ia', 'Ia · en chorro'], ['Ib', 'Ib · en napa'], ['IIa', 'IIa · vaso visible'], ['IIb', 'IIb · coágulo adherido'], ['IIc', 'IIc · mancha plana'], ['III', 'III · base limpia']] },
+        { k: 'bordes', l: 'Bordes', t: 'chips', req: 1, ops: [['reg', 'Regulares'], ['irr', 'Irregulares / sobreelevados']] },
+        { k: 'hemo', l: 'Hemostasia', t: 'chips', ops: [['no', 'No'], ['dual', 'Adrenalina + térmica/clips'], ['clip', 'Clips'], ['term', 'Térmica'], ['polvo', 'Polvo hemostático']] },
+        { k: 'bx', l: 'Biopsias de bordes', t: 'chips', ops: SN }] },
+    gastropatia: { e: 'eda', n: 'Gastritis · atrofia · metaplasia', ic: '░', segs: ESTOMAGO,
+      campos: [
+        { k: 'kimura', l: 'Kimura-Takemoto', t: 'chips', req: 1, ops: [['0', 'Sin atrofia'], ['C1', 'C1'], ['C2', 'C2'], ['C3', 'C3'], ['O1', 'O1'], ['O2', 'O2'], ['O3', 'O3']] },
+        { k: 'eggim', l: 'EGGIM (0-10, opcional)', t: 'num', u: 'puntos' },
+        { k: 'hp', l: 'Helicobacter pylori', t: 'chips', req: 1, ops: [['pend', 'Test pendiente'], ['pos', 'Positivo'], ['neg', 'Negativo'], ['ne', 'No evaluado']] },
+        { k: 'sydney', l: 'Biopsias Sydney (5 frascos)', t: 'chips', req: 1, ops: SN },
+        { k: 'factores', l: 'Factores de riesgo gástrico', t: 'multi', ops: [['fam', 'Familiar 1.er grado con cáncer gástrico'], ['mii', 'Metaplasia incompleta'], ['hpp', 'H. pylori persistente']] },
+        { k: 'signos', l: 'Signos', t: 'multi', ops: [['eritema', 'Eritema'], ['nodular', 'Nodularidad'], ['erosiones', 'Erosiones'], ['ram', 'RAC ausente'], ['pliegues', 'Pliegues engrosados'], ['mosaico', 'Mosaico (gastropatía portal)']] }] },
+    polipo_g: { e: 'eda', n: 'Pólipo gástrico', ic: '◉', segs: ESTOMAGO,
+      campos: [
+        { k: 'mm', l: 'Tamaño mayor', t: 'num', u: 'mm', req: 1 },
+        { k: 'n', l: 'Cantidad', t: 'num', u: 'pólipos', req: 1 },
+        { k: 'paris', l: 'París', t: 'chips', req: 1, ops: PARIS },
+        { k: 'imp', l: 'Impresión óptica', t: 'chips', req: 1, ops: [['fundico', 'Glándulas fúndicas'], ['hiper', 'Hiperplásico'], ['adenoma', 'Adenoma'], ['otro', 'Otro / dudoso']] },
+        { k: 'res', l: 'Conducta', t: 'chips', req: 1, ops: [['bx', 'Biopsia'], ['pol', 'Polipectomía'], ['emr', 'EMR'], ['esd', 'ESD'], ['nada', 'Sin resección']] }] },
+    lesion_g: { e: 'eda', n: 'Lesión superficial sospechosa (MESDA-G / VS)', ic: '◆', segs: ESOFAGO.concat(ESTOMAGO),
+      campos: [
+        { k: 'mm', l: 'Tamaño', t: 'num', u: 'mm', req: 1 },
+        { k: 'paris', l: 'París', t: 'chips', req: 1, ops: PARIS },
+        { k: 'dl', l: 'Línea de demarcación', t: 'chips', req: 1, ops: SN },
+        { k: 'imv', l: 'Patrón microvascular irregular', t: 'chips', req: 1, ops: SN },
+        { k: 'ims', l: 'Patrón microsuperficial irregular', t: 'chips', req: 1, ops: SN },
+        { k: 'ulc', l: 'Ulceración', t: 'chips', req: 1, ops: SN },
+        { k: 'bx', l: 'Biopsias dirigidas', t: 'chips', req: 1, ops: SN }] },
+    celiaca: { e: 'eda', n: 'Signos de enfermedad celíaca', ic: '⋯', segs: ['bulbo', 'd2'],
+      campos: [
+        { k: 'signos', l: 'Signos', t: 'multi', req: 1, ops: [['fest', 'Festoneado'], ['plieg', 'Pliegues disminuidos'], ['mosaico', 'Patrón en mosaico'], ['nod', 'Nodularidad']] },
+        { k: 'bx', l: 'Biopsias (4 de 2.ª porción + 1-2 de bulbo)', t: 'chips', req: 1, ops: SN }] },
+    mallory: { e: 'eda', n: 'Desgarro de Mallory-Weiss', ic: '╱', segs: ['uge', 'cardias'],
+      campos: [{ k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: [['no', 'No'], ['activo', 'Activo']] }] },
+    estenosis_e: { e: 'eda', n: 'Estenosis esofágica', ic: '⧖', segs: ['esof_sup', 'esof_med', 'esof_inf', 'uge'],
+      campos: [
+        { k: 'asp', l: 'Aspecto', t: 'chips', req: 1, ops: [['benigno', 'Regular, benigno'], ['maligno', 'Irregular, sospechoso']] },
+        { k: 'franq', l: 'Franqueable con el equipo', t: 'chips', req: 1, ops: SN },
+        { k: 'dil', l: 'Dilatación realizada', t: 'chips', ops: SN }] },
+
+    /* ===== COLON ===== */
+    polipo: { e: 'vcc', n: 'Pólipo / lesión colorrectal', ic: '◉', segs: COLON,
+      campos: [
+        { k: 'mm', l: 'Tamaño', t: 'num', u: 'mm', req: 1 },
+        { k: 'n', l: 'Lesiones iguales en este segmento', t: 'num', u: 'lesiones', req: 1 },
+        { k: 'paris', l: 'París', t: 'chips', req: 1, ops: PARIS },
+        { k: 'lst', l: 'LST (si ≥10 mm y plana)', t: 'chips', ops: [['no', 'No corresponde'], ['GH', 'LST-G homogénea'], ['GNM', 'LST-G nodular mixta'], ['NGFE', 'LST-NG elevada plana'], ['NGPD', 'LST-NG pseudodeprimida']] },
+        { k: 'nice', l: 'NICE', t: 'chips', ops: [['1', '1'], ['2', '2'], ['3', '3']] },
+        { k: 'jnet', l: 'JNET (NBI con magnificación)', t: 'chips', ops: [['1', '1'], ['2A', '2A'], ['2B', '2B'], ['3', '3']] },
+        { k: 'kudo', l: 'Kudo (criptas)', t: 'chips', ops: [['I', 'I'], ['II', 'II'], ['II-O', 'II-O'], ['IIIS', 'III-S'], ['IIIL', 'III-L'], ['IV', 'IV'], ['VI', 'V-I'], ['VN', 'V-N']] },
+        { k: 'wasp', l: 'Signos WASP', t: 'multi', ops: [['nube', 'Superficie nubosa'], ['borde', 'Bordes indistintos'], ['forma', 'Forma irregular'], ['puntos', 'Puntos oscuros en criptas']] },
+        { k: 'moco', l: 'Capa de moco (mucus cap)', t: 'chips', ops: SN },
+        { k: 'imp', l: 'Impresión óptica', t: 'chips', req: 1, ops: [['hp', 'Hiperplásico'], ['ssl', 'Lesión serrada sésil'], ['adenoma', 'Adenoma'], ['tsa', 'Adenoma serrado tradicional'], ['ca', 'Sospecha de cáncer']] },
+        { k: 'res', l: 'Resección', t: 'chips', req: 1, ops: [['fria', 'Asa fría'], ['caliente', 'Asa caliente'], ['pinza', 'Pinza'], ['emrb', 'EMR en bloque'], ['emrf', 'EMR fragmentada'], ['esd', 'ESD'], ['bx', 'Solo biopsia'], ['no', 'No resecado']] },
+        { k: 'completa', l: 'Resección', t: 'chips', ops: [['si', 'Completa'], ['dudosa', 'Dudosa'], ['no', 'Incompleta']] },
+        { k: 'recup', l: 'Pieza recuperada', t: 'chips', ops: SN },
+        { k: 'tatuaje', l: 'Tatuaje', t: 'chips', ops: SN },
+        { k: 'histo', l: 'Anatomía patológica (cuando llegue)', t: 'chips', ops: [['pend', 'Pendiente'], ['hp', 'Hiperplásico'], ['ssl', 'SSL sin displasia'], ['ssld', 'SSL con displasia'], ['tsa', 'Serrado tradicional'], ['at', 'Adenoma tubular BG'], ['atv', 'Tubulovelloso / velloso'], ['dag', 'Displasia de alto grado'], ['ca', 'Carcinoma']] }] },
+    diverticulos: { e: 'vcc', n: 'Diverticulosis', ic: '∘', segs: COLON,
+      campos: [{ k: 'grado', l: 'Cantidad', t: 'chips', req: 1, ops: [['aisl', 'Aislados'], ['mod', 'Moderados'], ['mult', 'Múltiples']] },
+        { k: 'compl', l: 'Complicación', t: 'chips', req: 1, ops: [['no', 'No'], ['infl', 'Inflamación'], ['sang', 'Sangrado'], ['est', 'Estenosis']] }] },
+    cu: { e: 'vcc', n: 'Colitis ulcerosa (actividad)', ic: '▦', segs: COLON,
+      campos: [
+        { k: 'mayo', l: 'Mayo endoscópico', t: 'chips', req: 1, ops: [['0', '0 · inactiva'], ['1', '1 · leve'], ['2', '2 · moderada'], ['3', '3 · grave']] },
+        { k: 'ext', l: 'Extensión (Montreal)', t: 'chips', req: 1, ops: [['E1', 'E1 · proctitis'], ['E2', 'E2 · izquierda'], ['E3', 'E3 · extensa']] },
+        { k: 'anios', l: 'Años de enfermedad', t: 'num', u: 'años' },
+        { k: 'bx', l: 'Biopsias', t: 'chips', req: 1, ops: SN }] },
+    crohn: { e: 'vcc', n: 'Enfermedad de Crohn', ic: '▧', segs: ['ileon', 'ciego', 'asc', 'transv', 'desc', 'sigma', 'recto', 'anal'],
+      campos: [
+        { k: 'post', l: 'Contexto', t: 'chips', req: 1, ops: [['nat', 'Sin cirugía previa'], ['postop', 'Posquirúrgico (anastomosis ileocólica)']] },
+        { k: 'rut', l: 'Rutgeerts (si posquirúrgico)', t: 'chips', ops: [['i0', 'i0'], ['i1', 'i1'], ['i2a', 'i2a'], ['i2b', 'i2b'], ['i3', 'i3'], ['i4', 'i4']] },
+        { k: 'ulc', l: 'Úlceras', t: 'chips', req: 1, ops: [['no', 'No'], ['aft', 'Aftoides'], ['gr', 'Grandes / profundas']] },
+        { k: 'est', l: 'Estenosis', t: 'chips', req: 1, ops: [['no', 'No'], ['franq', 'Franqueable'], ['nofranq', 'No franqueable']] }] },
+    hemorroides: { e: 'vcc', n: 'Hemorroides internas', ic: '⁘', segs: ['anal', 'recto'],
+      campos: [{ k: 'gol', l: 'Goligher', t: 'chips', req: 1, ops: [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV']] }] },
+    masa: { e: 'vcc', n: 'Lesión tumoral / masa', ic: '◆', segs: COLON,
+      campos: [
+        { k: 'circ', l: 'Compromiso circunferencial', t: 'chips', req: 1, ops: [['<50', '<50 %'], ['50-75', '50-75 %'], ['>75', '>75 %']] },
+        { k: 'franq', l: 'Franqueable', t: 'chips', req: 1, ops: SN },
+        { k: 'dist', l: 'Distancia al margen anal', t: 'num', u: 'cm' },
+        { k: 'bx', l: 'Biopsias', t: 'chips', req: 1, ops: SN },
+        { k: 'tatuaje', l: 'Tatuaje', t: 'chips', req: 1, ops: SN }] },
+
+    /* ===== AMBOS ===== */
+    angio: { e: 'ambos', n: 'Angiodisplasia', ic: '✶', segs: null,
+      campos: [{ k: 'n', l: 'Cantidad', t: 'num', u: 'lesiones', req: 1 },
+        { k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: SN },
+        { k: 'apc', l: 'Argón plasma', t: 'chips', ops: SN }] },
+    otro: { e: 'ambos', n: 'Otro hallazgo (texto libre)', ic: '✎', segs: null,
+      campos: [{ k: 'txt', l: 'Descripción', t: 'texto', req: 1 },
+        { k: 'nivel', l: 'Importancia', t: 'chips', req: 1, ops: [['0', 'Sin importancia'], ['1', 'Leve'], ['2', 'Requiere control'], ['3', 'Urgente / sospechoso']] }] }
+  };
+
+
+  /* ---------- Hallazgos frecuentes de un toque (del formulario HRU) ---------- */
+  var SIMPLES = {
+    candida: { e: 'eda', n: 'Candidiasis esofágica', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 1, dx: 'Esofagitis por Candida', tec: 'Placas blanquecinas adheridas en la mucosa esofágica, compatibles con candidiasis.', pac: 'Hay una infección por hongos en el esófago.', sig: 'Se trata con antifúngicos y suele curar en días.', tto: ['Fluconazol oral 14-21 días', 'Buscar causa (corticoides inhalados, inmunosupresión, diabetes)'] },
+    herpes: { e: 'eda', n: 'Úlceras superficiales (sospecha herpes)', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 2, dx: 'Esofagitis viral probable (herpes)', tec: 'Múltiples úlceras pequeñas superficiales de bordes sobreelevados.', pac: 'Hay pequeñas llagas en el esófago, probablemente por un virus.', sig: 'Se confirma con biopsia y tiene tratamiento antiviral.', tto: ['Biopsias de bordes (herpes) y del fondo (CMV)', 'Aciclovir si se confirma'], alerta: 'Tomar biopsias de bordes y fondo para diferenciar herpes de CMV.' },
+    schatzki: { e: 'eda', n: 'Anillo de Schatzki', segs: ['esof_inf', 'uge'], nivel: 1, dx: 'Anillo de Schatzki', tec: 'Anillo mucoso fino en la unión escamocolumnar.', pac: 'Hay un anillo fino al final del esófago.', sig: 'Puede trabar la comida; se trata con una dilatación si da síntomas.', tto: ['Dilatación si hay disfagia', 'IBP'] },
+    zenker: { e: 'eda', n: 'Divertículo de Zenker', segs: ['esof_sup'], nivel: 2, dx: 'Divertículo faringoesofágico (Zenker)', tec: 'Divertículo en la región faringoesofágica posterior.', pac: 'Hay un pequeño bolsillo en la entrada del esófago.', sig: 'Puede causar atoramientos y regurgitación; tiene tratamiento endoscópico o quirúrgico.', tto: ['Miotomía endoscópica (Z-POEM / septotomía) o cirugía si hay síntomas'] },
+    acalasia: { e: 'eda', n: 'Sospecha de acalasia', segs: ['esof_med', 'esof_inf', 'uge'], nivel: 2, dx: 'Sospecha de acalasia', tec: 'Esófago dilatado con restos, unión gastroesofágica que ofrece resistencia al paso del equipo.', pac: 'El esófago está ensanchado y su salida no se abre bien.', sig: 'Se confirma con manometría; tiene tratamiento efectivo.', tto: ['Manometría de alta resolución', 'Esofagograma baritado', 'Descartar pseudoacalasia (lesión de la unión) con retrovisión cuidadosa'] },
+    cuerpo_ext: { e: 'eda', n: 'Cuerpo extraño / impacto alimentario', segs: ['esof_sup', 'esof_med', 'esof_inf', 'uge', 'fundus', 'cuerpo', 'antro'], nivel: 2, dx: 'Cuerpo extraño / impacto alimentario', tec: 'Cuerpo extraño / bolo alimentario impactado; se extrae o se progresa.', pac: 'Había un objeto o comida atascada que se retiró.', sig: 'Conviene buscar la causa del atascamiento.', tto: ['Si hubo impacto de comida: biopsias para esofagitis eosinofílica'], alerta: 'Impacto alimentario: tomar biopsias esofágicas (esofagitis eosinofílica es causa frecuente).' },
+    subepitelial: { e: 'ambos', n: 'Lesión subepitelial', segs: null, nivel: 2, dx: 'Lesión subepitelial (GIST, leiomioma, lipoma, páncreas ectópico)', tec: 'Lesión subepitelial cubierta por mucosa normal.', pac: 'Hay un bulto debajo del revestimiento normal.', sig: 'La mayoría son benignos; se estudian con ecoendoscopía.', tto: ['Ecoendoscopía (capa de origen, tamaño, punción si corresponde)'], alerta: 'Lesión subepitelial: registrar tamaño y signo de la almohadilla; ≥20 mm o con signos de riesgo → ecoendoscopía.' },
+    portal: { e: 'eda', n: 'Gastropatía por hipertensión portal', segs: ['fundus', 'cuerpo'], nivel: 1, dx: 'Gastropatía hipertensiva portal', tec: 'Patrón en mosaico de la mucosa fúndica y corporal.', pac: 'El estómago muestra cambios por presión alta en la circulación del hígado.', sig: 'Puede causar sangrado lento y anemia.', tto: ['Betabloqueante no selectivo si hay sangrado', 'Hierro si hay anemia'] },
+    diverticulo_d: { e: 'eda', n: 'Divertículo duodenal', segs: ['d2'], nivel: 0, dx: 'Divertículo duodenal (yuxtapapilar si corresponde)', tec: 'Divertículo en la segunda porción duodenal.', pac: 'Hay un pequeño bolsillo en el duodeno.', sig: 'Es frecuente y casi nunca da problemas.', tto: [] },
+    deformidad: { e: 'eda', n: 'Deformidad bulbar cicatricial', segs: ['bulbo', 'piloro'], nivel: 0, dx: 'Secuela de enfermedad ulcerosa', tec: 'Deformidad cicatricial del bulbo duodenal.', pac: 'El duodeno tiene una cicatriz de una úlcera vieja.', sig: 'No requiere tratamiento si no da síntomas.', tto: ['Descartar H. pylori'] },
+    lipoma: { e: 'vcc', n: 'Lipoma submucoso', segs: ['asc', 'ciego', 'transv', 'hepat', 'desc', 'sigma'], nivel: 0, dx: 'Lipoma colónico', tec: 'Lesión subepitelial amarillenta, blanda (signo de la almohadilla positivo), compatible con lipoma.', pac: 'Hay un bultito de grasa en la pared del colon.', sig: 'Es benigno y no requiere tratamiento.', tto: [] },
+    proctitis_rad: { e: 'vcc', n: 'Proctitis actínica', segs: ['recto', 'sigma'], nivel: 1, dx: 'Proctopatía actínica', tec: 'Telangiectasias y friabilidad rectal compatibles con proctopatía actínica.', pac: 'El recto tiene cambios por una radioterapia previa.', sig: 'Puede sangrar; se trata con argón si es necesario.', tto: ['Argón plasma si sangra', 'Sucralfato en enemas'] },
+    anastomosis: { e: 'vcc', n: 'Anastomosis quirúrgica', segs: COLON.concat(['ileon']), nivel: 0, dx: 'Anastomosis permeable', tec: 'Anastomosis quirúrgica permeable, sin signos de recidiva.', pac: 'Se vio la unión de la cirugía previa y está bien.', sig: 'Es un buen hallazgo.', tto: [] }
+  };
+  Object.keys(SIMPLES).forEach(function (k) {
+    var x = SIMPLES[k];
+    TIPOS[k] = { e: x.e, n: x.n, ic: '•', segs: x.segs, simple: true, campos: [{ k: 'nota', l: 'Detalle (opcional)', t: 'texto' }] };
+  });
+
+  function tiposPara(estudio, seg) {
+    var out = [];
+    for (var k in TIPOS) {
+      var t = TIPOS[k];
+      if (t.e !== estudio && t.e !== 'ambos') continue;
+      if (t.segs && t.segs.indexOf(seg) < 0) continue;
+      out.push(k);
+    }
+    return out;
+  }
+
+  function faltantes(h) {
+    var t = TIPOS[h.tipo], f = [];
+    if (!t) return f;
+    t.campos.forEach(function (c) {
+      if (!c.req) return;
+      var v = h.d[c.k];
+      if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) f.push(c.l);
+    });
+    return f;
+  }
+
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
+  function R(base) {
+    return Object.assign({ nivel: 0, titulo: '', tecnico: '', paciente: '', significa: '', dx: '', pronostico: '', tratamiento: [], seguimiento: '', meses: null, alertas: [], diferencial: [], refs: [], muestra: null }, base);
+  }
+  function alerta(r, tipo, txt) { r.alertas.push({ tipo: tipo, txt: txt }); }
+
+  /* ---------- Evaluación de cada hallazgo ---------- */
+  var EV = {};
+
+  EV.esofagitis = function (d, ctx) {
+    var la = d.la, r = R({ titulo: 'Esofagitis erosiva Los Ángeles ' + la, refs: ['Los Ángeles', 'Lyon 2.0'] });
+    r.nivel = (la === 'C' || la === 'D') ? 2 : 1;
+    r.tecnico = 'Esofagitis erosiva grado ' + la + ' de Los Ángeles.';
+    r.dx = 'Enfermedad por reflujo gastroesofágico erosiva' + (la === 'A' ? ' (LA A: evidencia no concluyente sola, Lyon 2.0)' : ' (evidencia concluyente de reflujo, Lyon 2.0)');
+    r.paciente = 'El final del esófago está irritado por el ácido que sube del estómago (reflujo).';
+    r.significa = la === 'A' || la === 'B' ? 'Es una inflamación leve a moderada que suele curarse bien con medicación.' : 'Es una inflamación extensa. Se cura con medicación, pero hay que controlarla.';
+    r.tratamiento = ['Inhibidor de la bomba de protones (IBP) 8 semanas' + (la === 'C' || la === 'D' ? ' a dosis plena' : ''), 'Medidas: bajar de peso si corresponde, cenar 3 h antes de acostarse, elevar la cabecera'];
+    if (la === 'C' || la === 'D') {
+      r.seguimiento = 'Nueva endoscopía tras 8-12 semanas de IBP, para confirmar curación y descartar Barrett por debajo de la inflamación (ACG 2022).';
+      r.meses = 3;
+      r.pronostico = 'Buena respuesta al IBP en la mayoría; riesgo de estenosis y de Barrett si no se trata.';
+    } else {
+      r.seguimiento = 'Sin endoscopía de control si los síntomas responden.';
+      r.pronostico = 'Excelente con tratamiento.';
+    }
+    if ((ctx.tipos.barrett) && (la === 'C' || la === 'D')) alerta(r, 'warn', 'Barrett informado junto a esofagitis LA ' + la + ': la inflamación puede imitar o tapar la metaplasia y la displasia. Lo correcto es tratar y biopsiar en la endoscopía de control.');
+    return r;
+  };
+
+  EV.barrett = function (d, ctx) {
+    var C = num(d.C), M = num(d.M), r = R({ refs: ['Praga C-M', 'ESGE 2023 Barrett'] });
+    r.titulo = 'Esófago de Barrett C' + (C === null ? '?' : C) + 'M' + (M === null ? '?' : M);
+    r.tecnico = 'Mucosa de tipo columnar por encima de la unión gastroesofágica, Praga C' + C + ' M' + M + '.';
+    r.paciente = 'Una parte del final del esófago cambió su revestimiento por uno parecido al del estómago, como defensa contra el reflujo.';
+    r.significa = 'Se llama esófago de Barrett. En la gran mayoría nunca se transforma en algo grave, pero conviene vigilarlo.';
+    r.tratamiento = ['IBP de mantenimiento para controlar el reflujo'];
+    r.nivel = 1;
+    if (C !== null && M !== null && C > M) alerta(r, 'err', 'Praga C (' + C + ') no puede ser mayor que M (' + M + '). Revisar las medidas.');
+    if (d.disp === 'dag' || d.visible === 'si') {
+      r.nivel = 3;
+      r.dx = 'Barrett con ' + (d.disp === 'dag' ? 'displasia de alto grado / cáncer' : 'lesión visible');
+      r.tratamiento.push('Resección endoscópica de la lesión visible (EMR/ESD) en centro con experiencia', 'Luego, ablación del Barrett restante');
+      r.seguimiento = 'Derivar a centro experto en Barrett. No esperar el próximo control.';
+      r.pronostico = 'Con resección endoscópica a tiempo, la curación es la regla.';
+      return r;
+    }
+    if (d.disp === 'dbg') {
+      r.nivel = 2; r.dx = 'Barrett con displasia de bajo grado';
+      r.tratamiento.push('Confirmar con un segundo patólogo experto', 'Si se confirma: terapia endoscópica de erradicación (ablación)');
+      r.seguimiento = 'Si se decide no ablacionar: endoscopía a los 6 meses y luego anual.'; r.meses = 6;
+      r.pronostico = 'Riesgo de progresión aumentado; la ablación lo reduce de forma marcada.';
+      return r;
+    }
+    if (d.disp === 'ind') {
+      r.dx = 'Barrett indefinido para displasia';
+      r.tratamiento.push('Optimizar IBP (dosis doble)');
+      r.seguimiento = 'Repetir endoscopía con biopsias a los 6 meses.'; r.meses = 6;
+      r.pronostico = 'Frecuentemente es inflamación; se aclara al repetir.';
+      return r;
+    }
+    r.dx = 'Barrett sin displasia' + (d.disp === 'desc' ? ' (a confirmar por histología)' : '');
+    if (M !== null && M < 1) {
+      r.dx = 'Línea Z irregular (<1 cm): no corresponde diagnóstico de Barrett';
+      r.seguimiento = 'No requiere vigilancia ni biopsias de rutina (ESGE).'; r.nivel = 0;
+    } else if (M !== null && M < 3) { r.seguimiento = 'Endoscopía de vigilancia cada 5 años (ESGE 2023, segmento 1-3 cm sin displasia).'; r.meses = 60; }
+    else if (M !== null && M < 10) { r.seguimiento = 'Endoscopía de vigilancia cada 3 años (ESGE 2023, segmento 3-10 cm sin displasia).'; r.meses = 36; }
+    else if (M !== null) { r.seguimiento = 'Segmento ≥10 cm: vigilancia en centro experto en Barrett (ESGE 2023).'; r.meses = 36; r.nivel = 2; }
+    r.pronostico = 'Riesgo de cáncer muy bajo sin displasia (del orden de pocos casos cada 1000 pacientes por año).';
+    if (d.disp === 'desc') r.pronostico = 'Se define con la histología. ' + r.pronostico;
+    if (ctx.edad >= 75 && r.meses) alerta(r, 'info', 'Paciente de ' + ctx.edad + ' años sin displasia: ESGE sugiere no continuar la vigilancia más allá de los 75 años; decidir con el paciente según salud general.');
+    if (d.seattle !== 'si' && M >= 1) alerta(r, 'warn', 'No figuran biopsias Seattle (4 cuadrantes cada 2 cm + dirigidas). Sin ellas no se puede descartar displasia.');
+    if (d.seattle === 'si') r.muestra = 'Biopsias de Barrett, protocolo Seattle, por nivel';
+    return r;
+  };
+
+  EV.hernia = function (d) {
+    var cm = num(d.cm), r = R({ refs: ['Hill'] });
+    var hay = cm !== null && cm >= 2;
+    r.titulo = hay ? 'Hernia hiatal por deslizamiento de ' + cm + ' cm' : 'Válvula gastroesofágica Hill ' + d.hill;
+    r.tecnico = (hay ? 'Hernia hiatal por deslizamiento de ' + cm + ' cm. ' : 'Sin hernia hiatal significativa (' + (cm === null ? '?' : cm) + ' cm). ') + 'Válvula de Hill grado ' + d.hill + '.';
+    r.nivel = hay || d.hill === 'III' || d.hill === 'IV' ? 1 : 0;
+    r.dx = hay ? 'Hernia hiatal' : (d.hill === 'III' || d.hill === 'IV' ? 'Válvula antirreflujo incompetente' : 'Unión gastroesofágica competente');
+    r.paciente = hay ? 'Una pequeña parte del estómago sube por encima del diafragma (hernia de hiato).' : 'La válvula entre el esófago y el estómago ' + (d.hill === 'III' || d.hill === 'IV' ? 'cierra menos de lo ideal.' : 'cierra bien.');
+    r.significa = hay ? 'Es muy frecuente y favorece el reflujo. Solo se opera si da síntomas que no ceden con medicación o si es muy grande.' : 'Ayuda a entender si hay reflujo.';
+    if (d.cameron === 'si') { r.nivel = 2; alerta(r, 'info', 'Erosiones de Cameron: pueden explicar anemia ferropénica. Pedir hemograma y ferritina.'); r.tratamiento.push('IBP y hierro si hay anemia'); }
+    if (hay && cm >= 5) r.tratamiento.push('Evaluar consulta quirúrgica si hay síntomas refractarios o volvulación');
+    return r;
+  };
+
+  EV.varices_e = function (d) {
+    var r = R({ refs: ['Baveno VII'] });
+    var gra = d.tam === 'gra';
+    r.titulo = 'Várices esofágicas ' + (gra ? 'grandes' : 'pequeñas') + (d.rojos === 'si' ? ' con signos rojos' : '');
+    r.tecnico = 'Várices esofágicas ' + (gra ? 'grandes (≥5 mm)' : 'pequeñas (<5 mm)') + ', signos rojos: ' + d.rojos + ', sangrado: ' + d.sangrado + (d.lig === 'si' ? '. Se realiza ligadura con bandas.' : '.');
+    r.dx = 'Hipertensión portal con várices esofágicas';
+    r.paciente = 'Hay venas dilatadas en el esófago, por aumento de la presión en la circulación del hígado.';
+    r.significa = 'Pueden sangrar. Hay tratamientos que bajan mucho ese riesgo.';
+    if (d.sangrado === 'activo' || d.sangrado === 'reciente') {
+      r.nivel = 3;
+      r.tratamiento = ['Ligadura con bandas', 'Vasoactivo (terlipresina u octreotide) 2-5 días', 'Profilaxis antibiótica (ceftriaxona)', 'Considerar TIPS precoz si Child C <14 o B >7 con sangrado activo'];
+      r.seguimiento = 'Ligaduras cada 1-4 semanas hasta erradicar, luego control a los 3-6 meses, más betabloqueante no selectivo.'; r.meses = 1;
+      r.pronostico = 'El sangrado variceal es grave: requiere internación y control estricto.';
+      if (d.lig !== 'si') alerta(r, 'err', 'Sangrado variceal sin ligadura registrada: si no se pudo, dejarlo explicado (taponamiento, stent, TIPS).');
+    } else if (gra || d.rojos === 'si') {
+      r.nivel = 2;
+      r.tratamiento = ['Profilaxis primaria: betabloqueante no selectivo (carvedilol de preferencia) o ligadura con bandas'];
+      r.seguimiento = 'Si se elige ligadura: sesiones cada 2-4 semanas hasta erradicar. Con carvedilol: no hace falta endoscopía de control de rutina.';
+      r.pronostico = 'La profilaxis reduce de forma importante el riesgo del primer sangrado.';
+    } else {
+      r.nivel = 1;
+      r.tratamiento = ['Betabloqueante no selectivo si hay hipertensión portal clínicamente significativa (Baveno VII)'];
+      r.seguimiento = 'Si no recibe betabloqueante: endoscopía en 1-2 años (1 año si la causa del daño hepático sigue activa).'; r.meses = 12;
+      r.pronostico = 'Riesgo de sangrado bajo en várices pequeñas sin signos rojos.';
+    }
+    return r;
+  };
+
+  EV.varices_g = function (d) {
+    var r = R({ refs: ['Sarin', 'Baveno VII'] });
+    r.titulo = 'Várices gástricas ' + d.sarin;
+    r.tecnico = 'Várices gástricas tipo ' + d.sarin + ' de Sarin; sangrado: ' + d.sangrado + '.';
+    r.dx = 'Hipertensión portal con várices gástricas';
+    r.paciente = 'Hay venas dilatadas en la parte alta del estómago, por presión alta en la circulación del hígado.';
+    r.significa = 'Pueden sangrar; su tratamiento depende del tipo.';
+    r.nivel = d.sangrado === 'no' ? 2 : 3;
+    r.tratamiento = d.sarin === 'GOV1' ? ['Se manejan como las esofágicas: ligadura o betabloqueante'] : ['Cianoacrilato endoscópico, o BRTO / TIPS según centro', 'Si IGV1: descartar trombosis de la vena esplénica'];
+    if (d.sangrado !== 'no') r.tratamiento.push('Vasoactivo y profilaxis antibiótica');
+    r.seguimiento = 'Control hepatológico; plan definido por el equipo de hepatología.';
+    return r;
+  };
+
+  EV.eoe = function (d) {
+    var s = (+d.E || 0) + (+d.R || 0) + (+d.Ex || 0) + (+d.F || 0) + (+d.S || 0), bx = num(d.bx);
+    var r = R({ refs: ['EREFS', 'EUREOS / UEG 2022'] });
+    r.titulo = 'Signos de esofagitis eosinofílica · EREFS ' + s;
+    r.tecnico = 'EREFS: edema ' + d.E + ', anillos ' + d.R + ', exudados ' + d.Ex + ', surcos ' + d.F + ', estenosis ' + d.S + ' (total ' + s + '). Biopsias: ' + (bx === null ? '?' : bx) + '.';
+    r.nivel = d.S === '1' ? 2 : 1;
+    r.dx = 'Sospecha de esofagitis eosinofílica (se confirma con ≥15 eosinófilos por campo de gran aumento)';
+    r.paciente = 'El esófago muestra signos de una inflamación de tipo alérgico.';
+    r.significa = 'Explica la dificultad para tragar o los atascamientos de comida. Se confirma con las biopsias.';
+    r.tratamiento = ['Según histología: IBP dosis doble, budesonida orodispersable o dieta de eliminación'];
+    if (d.S === '1') r.tratamiento.push('Dilatación endoscópica si hay disfagia por estenosis');
+    r.seguimiento = 'Endoscopía con biopsias a las 8-12 semanas de iniciado el tratamiento para evaluar respuesta.'; r.meses = 3;
+    if (bx === null || bx < 6) alerta(r, 'warn', 'Se recomiendan al menos 6 biopsias de distintos niveles del esófago; figuran ' + (bx === null ? 'ninguna' : bx) + '.');
+    if (bx) r.muestra = 'Biopsias esofágicas escalonadas (eosinófilos)';
+    return r;
+  };
+
+  var FORREST_RIESGO = { Ia: '55 %', Ib: '55 %', IIa: '43 %', IIb: '22 %', IIc: '10 %', III: '5 %' };
+  EV.ulcera = function (d, ctx, seg) {
+    var f = d.forrest, mm = num(d.mm), gastrica = ESTOMAGO.indexOf(seg) >= 0;
+    var r = R({ refs: ['Forrest', 'ESGE 2021 HDA no variceal', 'Laine & Peterson 1994'] });
+    r.titulo = 'Úlcera ' + (gastrica ? 'gástrica' : seg === 'bulbo' || seg === 'd2' ? 'duodenal' : 'esofágica') + ' de ' + mm + ' mm, Forrest ' + f;
+    r.tecnico = 'Úlcera de ' + mm + ' mm en ' + segNombre(seg).toLowerCase() + ', bordes ' + (d.bordes === 'irr' ? 'irregulares/sobreelevados' : 'regulares') + ', Forrest ' + f + '. Riesgo de resangrado sin tratamiento endoscópico: ~' + FORREST_RIESGO[f] + '.' + (d.hemo && d.hemo !== 'no' ? ' Hemostasia: ' + d.hemo + '.' : '');
+    r.dx = 'Úlcera péptica' + (f === 'III' || f === 'IIc' ? ' sin estigmas de alto riesgo' : ' con estigmas de alto riesgo de sangrado');
+    r.paciente = 'Hay una llaga (úlcera) en ' + (gastrica ? 'el estómago' : (seg === 'bulbo' || seg === 'd2') ? 'el duodeno' : 'el esófago') + '.';
+    r.significa = (f === 'III' || f === 'IIc') ? 'No está sangrando y tiene bajo riesgo de hacerlo. Se cura con medicación.' : 'Tiene signos de haber sangrado o de poder sangrar; por eso se trató durante el estudio.';
+    var alto = ['Ia', 'Ib', 'IIa'].indexOf(f) >= 0;
+    r.nivel = alto ? 3 : f === 'IIb' ? 2 : 1;
+    r.tratamiento = [];
+    if (alto) {
+      r.tratamiento.push('Tratamiento endoscópico combinado (adrenalina + método térmico o clips)', 'IBP en bolo y luego dosis alta 72 h, después dos veces al día por 14 días');
+      if (!d.hemo || d.hemo === 'no') alerta(r, 'err', 'Forrest ' + f + ' sin hemostasia registrada: el estándar es el tratamiento endoscópico.');
+      if (d.hemo === 'adrenalina') alerta(r, 'warn', 'La adrenalina sola no alcanza: combinar con otro método.');
+    } else if (f === 'IIb') {
+      r.tratamiento.push('Considerar remover el coágulo y tratar el vaso subyacente', 'IBP a dosis alta');
+    } else {
+      r.tratamiento.push('IBP por 4-8 semanas (8 si es gástrica)');
+    }
+    r.tratamiento.push('Buscar y erradicar Helicobacter pylori', 'Suspender antiinflamatorios (AINE) si es posible');
+    if (gastrica) {
+      r.seguimiento = 'Úlcera gástrica: control endoscópico a las 8-12 semanas de tratamiento para confirmar cicatrización (con biopsias si no se tomaron o el aspecto fue dudoso).'; r.meses = 3;
+      if (d.bx !== 'si') alerta(r, 'warn', 'Úlcera gástrica sin biopsias de bordes: el aspecto benigno no descarta cáncer.');
+      if (d.bordes === 'irr') { r.nivel = 3; r.diferencial.push('Úlcera neoplásica (bordes irregulares/sobreelevados)', 'Linfoma gástrico'); }
+    } else r.seguimiento = 'Úlcera duodenal sin complicaciones: no requiere endoscopía de control si hay erradicación y buena evolución.';
+    r.pronostico = alto ? 'Con tratamiento endoscópico adecuado el resangrado baja de forma marcada.' : 'Cicatriza en semanas con IBP y erradicando H. pylori.';
+    if (d.bx === 'si') r.muestra = 'Biopsias de bordes de úlcera';
+    if (ctx.antiag === 'si') alerta(r, 'info', 'Paciente con anticoagulantes/antiagregantes: definir con cardiología cuándo reiniciarlos.');
+    return r;
+  };
+
+  EV.gastropatia = function (d, ctx) {
+    var r = R({ refs: ['Kimura-Takemoto', 'MAPS III 2025', 'Maastricht VI'] });
+    var fact = (d.factores || []).length > 0;
+    var k = d.kimura, abierta = k && k.charAt(0) === 'O', eggim = num(d.eggim);
+    r.titulo = k === '0' ? 'Gastropatía sin atrofia' : 'Atrofia gástrica Kimura-Takemoto ' + k;
+    r.tecnico = (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '') + ' H. pylori: ' + d.hp + '.' + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '');
+    r.dx = k === '0' ? 'Gastritis (a definir por histología)' : 'Gastritis crónica atrófica' + (abierta ? ' extensa' : '');
+    r.paciente = k === '0' ? 'El estómago muestra irritación.' : 'El revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.';
+    r.significa = abierta || (eggim !== null && eggim >= 5) ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No es grave; se trata la causa si la hay.';
+    r.nivel = abierta || (eggim !== null && eggim >= 5) ? 2 : k === '0' ? 0 : 1;
+    if (d.hp === 'pos') { r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP'); r.nivel = Math.max(r.nivel, 1); }
+    if (d.hp === 'pend') r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
+    if (abierta || (eggim !== null && eggim >= 5)) {
+      r.seguimiento = 'Atrofia/metaplasia extensa: endoscopía de alta calidad cada 3 años (MAPS III 2025).'; r.meses = 36;
+    } else if (k !== '0' && fact) {
+      r.seguimiento = 'Atrofia limitada con factores de riesgo (familiar de 1.er grado con cáncer gástrico, metaplasia incompleta o H. pylori persistente): considerar control a los 3 años (MAPS III 2025).'; r.meses = 36; r.nivel = Math.max(r.nivel, 2);
+    } else r.seguimiento = k === '0' ? 'Sin vigilancia endoscópica por este hallazgo.' : 'Atrofia limitada sin otros factores de riesgo: no requiere vigilancia endoscópica (MAPS III 2025).';
+    if (ctx.edad >= 80 && r.meses) alerta(r, 'info', 'Con 80 años o más y sin síntomas, MAPS III sugiere no iniciar o suspender la vigilancia gástrica.');
+    if (d.sydney !== 'si' && k !== '0') alerta(r, 'warn', 'Atrofia sin biopsias Sydney: sin ellas no se puede estadificar OLGA/OLGIM, que define la vigilancia.');
+    if (d.sydney === 'si') r.muestra = 'Biopsias Sydney (antro, incisura, cuerpo) para OLGA/OLGIM y H. pylori';
+    if (d.hp === 'ne') alerta(r, 'warn', 'H. pylori no evaluado en un paciente con gastritis: es la causa principal y se puede tratar.');
+    r.pronostico = abierta ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
+    return r;
+  };
+
+  EV.polipo_g = function (d) {
+    var mm = num(d.mm), r = R({ refs: ['París', 'ESGE / BSG pólipos gástricos'] });
+    var tipos = { fundico: 'de glándulas fúndicas', hiper: 'hiperplásico', adenoma: 'adenomatoso', otro: 'a filiar' };
+    r.titulo = (num(d.n) > 1 ? d.n + ' pólipos gástricos' : 'Pólipo gástrico') + ' ' + tipos[d.imp] + ', ' + mm + ' mm';
+    r.tecnico = r.titulo + ', París ' + d.paris + '. Conducta: ' + d.res + '.';
+    r.paciente = 'Hay ' + (num(d.n) > 1 ? 'pequeñas elevaciones' : 'una pequeña elevación') + ' (pólipo) en el estómago.';
+    r.nivel = d.imp === 'adenoma' ? 2 : d.imp === 'fundico' ? 0 : 1;
+    if (d.imp === 'fundico') {
+      r.dx = 'Pólipos de glándulas fúndicas'; r.significa = 'Son muy frecuentes y casi siempre benignos; a veces se relacionan con el uso prolongado de protectores gástricos.';
+      r.seguimiento = 'Sin vigilancia si son esporádicos y <10 mm.';
+      if (mm >= 10) alerta(r, 'warn', 'Pólipo fúndico ≥10 mm: resecar para descartar displasia.');
+      if (num(d.n) >= 20) alerta(r, 'info', 'Múltiples pólipos fúndicos (≥20): considerar poliposis adenomatosa familiar si es joven; pedir colonoscopía.');
+    } else if (d.imp === 'hiper') {
+      r.dx = 'Pólipo hiperplásico gástrico'; r.significa = 'Suele estar ligado a inflamación del estómago; muy rara vez se transforma.';
+      r.tratamiento.push('Buscar y erradicar H. pylori (puede hacerlos desaparecer)');
+      if (mm >= 10 && d.res === 'nada') alerta(r, 'warn', 'Hiperplásico ≥10 mm sin resección: los grandes pueden tener displasia, conviene resecarlos.');
+      r.seguimiento = 'Control según la histología y la gastritis de fondo.';
+    } else if (d.imp === 'adenoma') {
+      r.dx = 'Adenoma gástrico'; r.significa = 'Es una lesión que puede transformarse con los años; por eso se saca completa.';
+      r.tratamiento.push('Resección completa (EMR/ESD según tamaño)', 'Biopsias de mucosa de fondo y H. pylori');
+      r.seguimiento = 'Control endoscópico al año de la resección y luego según hallazgos (ESGE).'; r.meses = 12;
+      if (d.res === 'bx' || d.res === 'nada') alerta(r, 'warn', 'Adenoma gástrico no resecado: planificar resección completa.');
+    } else { r.dx = 'Pólipo gástrico a filiar'; r.significa = 'Se define con la biopsia.'; r.seguimiento = 'Según histología.'; }
+    if (d.res && d.res !== 'nada') r.muestra = 'Pólipo gástrico (' + d.res + ')';
+    return r;
+  };
+
+  EV.lesion_g = function (d, ctx, seg) {
+    var r = R({ refs: ['MESDA-G', 'VS (Yao)', 'París'] });
+    var sosp = d.dl === 'si' && (d.imv === 'si' || d.ims === 'si');
+    r.titulo = 'Lesión superficial ' + d.paris + ' de ' + d.mm + ' mm' + (sosp ? ' sospechosa de neoplasia' : '');
+    r.tecnico = 'Lesión ' + d.paris + ' de ' + d.mm + ' mm en ' + segNombre(seg).toLowerCase() + '. Línea de demarcación: ' + d.dl + '; patrón microvascular irregular: ' + d.imv + '; microsuperficial irregular: ' + d.ims + '. ' + (sosp ? 'Cumple criterios MESDA-G de cáncer temprano.' : 'No cumple criterios MESDA-G de cáncer.');
+    r.nivel = sosp ? 3 : 2;
+    r.dx = sosp ? 'Sospecha de neoplasia superficial (cáncer temprano / displasia de alto grado)' : 'Lesión superficial de bajo riesgo óptico';
+    r.paciente = 'Se vio una zona pequeña con un aspecto distinto al resto.';
+    r.significa = sosp ? 'Tiene características que hay que estudiar ya. Si se confirma, en estadio temprano suele poder sacarse por endoscopía, sin cirugía.' : 'Probablemente no es grave, pero se confirma con biopsia.';
+    r.tratamiento = sosp ? ['Biopsia dirigida (1-2 muestras, sin destruir la lesión)', 'Si se confirma: ESD en centro con experiencia (criterios de resección curativa)', 'Estadificación según histología'] : ['Biopsia dirigida'];
+    r.seguimiento = sosp ? 'Presentar en ateneo; turno preferencial para tratamiento.' : 'Según biopsia.';
+    if (sosp) r.meses = 1;
+    if (d.ulc === 'si' && sosp) alerta(r, 'warn', 'Lesión con ulceración: reduce los criterios de resección endoscópica curativa; evaluar ecoendoscopía.');
+    if (d.bx !== 'si') alerta(r, 'err', 'Lesión sospechosa sin biopsias: sin histología no hay diagnóstico.');
+    else r.muestra = 'Biopsia dirigida de lesión superficial';
+    r.diferencial = sosp ? ['Adenocarcinoma temprano', 'Displasia de alto grado', 'Linfoma MALT'] : ['Gastritis focal', 'Metaplasia intestinal', 'Xantoma'];
+    return r;
+  };
+
+  EV.celiaca = function (d) {
+    var r = R({ refs: ['ESGE/ESsCD 2019 celiaquía'] });
+    r.titulo = 'Signos endoscópicos de enfermedad celíaca';
+    r.tecnico = 'Duodeno con ' + (d.signos || []).join(', ') + '.';
+    r.nivel = 1;
+    r.dx = 'Sospecha de enfermedad celíaca (se confirma con histología y serología)';
+    r.paciente = 'El duodeno muestra cambios que pueden deberse a intolerancia al gluten (celiaquía).';
+    r.significa = 'Se confirma con las biopsias y un análisis de sangre. Si se confirma, se trata con dieta sin gluten.';
+    r.tratamiento = ['No iniciar dieta sin gluten hasta tener la histología', 'Serología: anti-transglutaminasa IgA + IgA total'];
+    r.seguimiento = 'Consulta con el resultado de las biopsias.';
+    if (d.bx !== 'si') alerta(r, 'err', 'Signos de celiaquía sin biopsias: tomar al menos 4 de segunda porción y 1-2 de bulbo.');
+    else r.muestra = 'Biopsias duodenales (4 de 2.ª porción + 1-2 de bulbo), Marsh';
+    return r;
+  };
+
+  EV.mallory = function (d) {
+    var r = R({ refs: [] });
+    r.titulo = 'Desgarro de Mallory-Weiss'; r.tecnico = 'Desgarro mucoso longitudinal en la unión gastroesofágica, sangrado: ' + d.sangrado + '.';
+    r.dx = 'Síndrome de Mallory-Weiss'; r.nivel = d.sangrado === 'activo' ? 3 : 1;
+    r.paciente = 'Hay un pequeño desgarro donde se une el esófago con el estómago, habitualmente por vómitos.';
+    r.significa = d.sangrado === 'activo' ? 'Estaba sangrando y se trató.' : 'Suele cerrar solo en pocos días.';
+    r.tratamiento = d.sangrado === 'activo' ? ['Hemostasia endoscópica (clips / ligadura)', 'IBP'] : ['IBP', 'Antieméticos si persisten los vómitos'];
+    r.seguimiento = 'Sin control endoscópico si evoluciona bien.';
+    return r;
+  };
+
+  EV.estenosis_e = function (d) {
+    var r = R({ refs: [] });
+    var mal = d.asp === 'maligno';
+    r.titulo = 'Estenosis esofágica ' + (mal ? 'de aspecto sospechoso' : 'de aspecto benigno');
+    r.tecnico = r.titulo + ', ' + (d.franq === 'si' ? 'franqueable' : 'no franqueable') + ' con el equipo.' + (d.dil === 'si' ? ' Se realiza dilatación.' : '');
+    r.nivel = mal ? 3 : 2; r.dx = mal ? 'Estenosis esofágica sospechosa de neoplasia' : 'Estenosis esofágica benigna (péptica, anillo, cáustica)';
+    r.paciente = 'El esófago está más angosto en una zona.'; r.significa = mal ? 'Hay que estudiarla ya: biopsias y estudios por imágenes.' : 'Explica la dificultad para tragar y se trata con dilataciones.';
+    r.tratamiento = mal ? ['Biopsias múltiples', 'TC de tórax y abdomen', 'Ateneo oncológico'] : ['Dilatación endoscópica progresiva', 'IBP si es péptica'];
+    if (mal) alerta(r, 'warn', 'Estenosis de aspecto maligno: asegurar ≥6 biopsias y no dilatar antes de tener diagnóstico.');
+    r.seguimiento = mal ? 'Turno preferencial con resultados.' : 'Nueva dilatación según síntomas.';
+    return r;
+  };
+
+  /* --- Colon --- */
+  var IMP_TXT = { hp: 'hiperplásico', ssl: 'lesión serrada sésil', adenoma: 'adenoma', tsa: 'adenoma serrado tradicional', ca: 'sospecha de cáncer' };
+  var LST_RIESGO = { GH: 0.5, GNM: 10.5, NGFE: 4.9, NGPD: 31.6 };
+  var LST_TXT = { GH: 'LST-G homogénea', GNM: 'LST-G nodular mixta', NGFE: 'LST-NG elevada plana', NGPD: 'LST-NG pseudodeprimida' };
+  var RES_TXT = { fria: 'asa fría', caliente: 'asa caliente', pinza: 'pinza', emrb: 'mucosectomía (EMR) en bloque', emrf: 'mucosectomía (EMR) fragmentada', esd: 'disección submucosa (ESD)', bx: 'solo biopsia', no: 'no resecado' };
+  var HISTO_TXT = { pend: 'pendiente', hp: 'pólipo hiperplásico', ssl: 'lesión serrada sésil sin displasia', ssld: 'lesión serrada sésil con displasia', tsa: 'adenoma serrado tradicional', at: 'adenoma tubular con displasia de bajo grado', atv: 'adenoma tubulovelloso/velloso', dag: 'adenoma con displasia de alto grado', ca: 'carcinoma' };
+
+  function invasionProfunda(d) {
+    return d.nice === '3' || d.jnet === '3' || d.kudo === 'VN' || d.imp === 'ca';
+  }
+
+  EV.polipo = function (d, ctx, seg) {
+    var mm = num(d.mm), n = num(d.n) || 1, r = R({ refs: ['París', 'NICE', 'ESGE 2017/2024 polipectomía'] });
+    var wasp = (d.wasp || []).length;
+    r.titulo = (n > 1 ? n + ' lesiones' : 'Lesión') + ' ' + d.paris + ' de ' + mm + ' mm en ' + segNombre(seg).toLowerCase();
+    var opt = [];
+    if (d.lst && d.lst !== 'no') { opt.push(LST_TXT[d.lst]); r.refs.push('LST (Kudo)'); }
+    if (d.nice) opt.push('NICE ' + d.nice);
+    if (d.jnet) { opt.push('JNET ' + d.jnet); r.refs.push('JNET'); }
+    if (d.kudo) { opt.push('Kudo ' + d.kudo.replace('IIIS', 'III-S').replace('IIIL', 'III-L').replace('VI', 'V-I').replace('VN', 'V-N')); r.refs.push('Kudo'); }
+    if (wasp) { opt.push('WASP ' + wasp + '/4'); r.refs.push('WASP'); }
+    r.tecnico = r.titulo + '. ' + (opt.length ? 'Caracterización óptica: ' + opt.join(', ') + '. ' : '') + 'Impresión: ' + IMP_TXT[d.imp] + '. ' + 'Tratamiento: ' + RES_TXT[d.res] + (d.completa ? ' (' + ({ si: 'completa', dudosa: 'completitud dudosa', no: 'incompleta' })[d.completa] + ')' : '') + (d.recup === 'si' ? ', pieza recuperada' : d.recup === 'no' ? ', pieza no recuperada' : '') + (d.tatuaje === 'si' ? ', tatuaje' : '') + '.' + (d.histo && d.histo !== 'pend' ? ' Histología: ' + HISTO_TXT[d.histo] + '.' : '');
+    var h = d.histo && d.histo !== 'pend' ? d.histo : null;
+    r.dx = h ? HISTO_TXT[h].charAt(0).toUpperCase() + HISTO_TXT[h].slice(1) : 'Impresión óptica: ' + IMP_TXT[d.imp] + ' (histología pendiente)';
+    r.paciente = n > 1 ? 'Encontramos ' + n + ' pólipos de hasta ' + mm + ' mm.' : 'Encontramos un pólipo de ' + mm + ' mm (' + (mm < 10 ? 'pequeño' : mm < 20 ? 'mediano' : 'grande') + ').';
+    var benigno = h ? (h === 'hp') : d.imp === 'hp';
+    var cancer = h === 'ca' || (!h && invasionProfunda(d));
+    if (cancer) {
+      r.nivel = 3;
+      r.significa = 'Tiene características que hacen sospechar un tumor. Hay que completar estudios y definir el tratamiento con el equipo.';
+      r.tratamiento = ['Biopsias y tatuaje (3-5 cm distal, en 2-3 puntos)', 'No intentar resección fragmentada', 'TC de tórax, abdomen y pelvis; CEA; RM de pelvis si es rectal', 'Ateneo multidisciplinario'];
+      if (h === 'ca') r.tratamiento = ['Revisar criterios histológicos de riesgo (invasión >1000 µm, grado, invasión linfovascular, budding, margen)', 'Ateneo: vigilancia vs cirugía oncológica'];
+      r.seguimiento = 'Turno preferencial con el equipo tratante.'; r.meses = 1;
+      r.pronostico = 'Depende del estadio: los tumores tempranos tienen muy alta tasa de curación.';
+      r.diferencial = ['Adenocarcinoma con invasión submucosa profunda', 'Adenoma con displasia de alto grado'];
+      if (d.res === 'emrf') alerta(r, 'err', 'Sospecha de invasión profunda con EMR fragmentada: la pieza en fragmentos impide evaluar márgenes y profundidad. Tatuar y llevar a ateneo quirúrgico.');
+      if (d.tatuaje !== 'si' && d.res !== 'fria') alerta(r, 'warn', 'Lesión sospechosa sin tatuaje: dificulta ubicarla en cirugía o en el control.');
+    } else if (benigno) {
+      r.nivel = 0;
+      r.significa = 'Este tipo de pólipo es benigno y no se transforma en cáncer.';
+      r.pronostico = 'Excelente.';
+    } else {
+      r.nivel = (mm >= 20 || h === 'dag' || h === 'atv' || h === 'ssld') ? 2 : 1;
+      r.significa = 'Es el tipo de pólipo que, si se deja muchos años, podría transformarse. Al sacarlo, ese riesgo desaparece.';
+      r.pronostico = d.completa === 'no' || d.completa === 'dudosa' ? 'Bueno si se completa la resección en el control.' : 'Excelente tras resección completa.';
+    }
+
+    /* coherencia óptica (segunda mirada) */
+    if (d.nice === '1' && d.imp === 'adenoma') alerta(r, 'warn', 'NICE 1 orienta a hiperplásico/serrado pero la impresión dice adenoma. Revisar la caracterización.');
+    if (d.nice === '2' && (d.imp === 'hp')) alerta(r, 'warn', 'NICE 2 orienta a adenoma pero la impresión dice hiperplásico.');
+    if (wasp >= 2 && d.imp !== 'ssl' && d.imp !== 'ca') alerta(r, 'warn', 'WASP con ' + wasp + ' signos (≥2) sugiere lesión serrada sésil; la impresión registrada es ' + IMP_TXT[d.imp] + '.');
+    if (d.imp === 'hp' && PROXIMAL[seg] && mm >= 10) alerta(r, 'warn', 'Hiperplásico ≥10 mm en colon proximal: alta probabilidad de que sea lesión serrada sésil. Resecar completo y tratarlo como tal.');
+    if (d.imp === 'ssl' && d.moco !== 'si' && PROXIMAL[seg]) alerta(r, 'info', 'Las lesiones serradas proximales suelen tener capa de moco y bordes imprecisos: registrar el moco y marcar bordes antes de resecar ayuda a una resección completa.');
+    if (d.jnet === '2B' || d.kudo === 'VI') { alerta(r, 'warn', (d.jnet === '2B' ? 'JNET 2B' : 'Kudo V-I') + ': posible displasia de alto grado o invasión superficial. Indicada resección en bloque (EMR en bloque si ≤20 mm o ESD); considerar cristal violeta.'); if (d.res === 'emrf') alerta(r, 'err', 'JNET 2B / Kudo V-I resecado en fragmentos: la evaluación histológica del margen queda comprometida.'); }
+    if (d.lst && d.lst !== 'no') {
+      var rk = LST_RIESGO[d.lst];
+      r.tecnico += ' Riesgo publicado de invasión submucosa para ' + LST_TXT[d.lst] + ': ~' + String(rk).replace('.', ',') + ' %.';
+      if (d.lst === 'NGPD' && d.res !== 'esd' && !cancer) alerta(r, 'warn', 'LST-NG pseudodeprimida (riesgo de invasión ~31,6 %): se prefiere ESD para resección en bloque.');
+      if (d.lst === 'GNM') alerta(r, 'info', 'LST-G nodular mixta: resecar en bloque el nódulo dominante (concentra el riesgo de invasión).');
+      if (mm !== null && mm < 10) alerta(r, 'info', 'La clasificación LST se usa en lesiones ≥10 mm.');
+    }
+    if (d.paris === '0-IIc' && !cancer) alerta(r, 'warn', 'Componente deprimido (0-IIc): mayor riesgo de invasión submucosa; evaluar con magnificación y considerar resección en bloque.');
+    /* técnica según tamaño */
+    if (mm !== null && mm <= 9 && (d.res === 'caliente' || d.res === 'emrf')) alerta(r, 'info', 'Para lesiones ≤9 mm la guía ESGE recomienda asa fría (menos complicaciones).');
+    if (mm !== null && mm <= 3 && d.res === 'fria') { /* ok */ }
+    if (mm !== null && mm > 3 && d.res === 'pinza') alerta(r, 'warn', 'Pinza en lesión >3 mm: alta tasa de resección incompleta; se recomienda asa fría.');
+    if (d.paris === '0-Ip' && mm >= 20 && d.res === 'caliente') r.tratamiento.push('Pediculado grande: considerar profilaxis mecánica del sangrado (endoloop o clips) si cabeza ≥20 mm o pedículo ≥10 mm');
+    if (d.res === 'no' && !cancer) alerta(r, 'warn', 'Lesión no resecada: dejar explicado el motivo y planificar la resección.');
+    if (d.recup === 'no' && d.res !== 'no' && d.res !== 'bx') alerta(r, 'info', 'Pieza no recuperada: el intervalo se calcula con la impresión óptica.');
+    if (d.res === 'emrf' && mm >= 20) r.tratamiento.push('Control del sitio de resección a los 3-6 meses (fragmentada ≥20 mm), luego a los 12 meses');
+    if (d.completa === 'no' || d.completa === 'dudosa') alerta(r, 'warn', 'Resección ' + (d.completa === 'no' ? 'incompleta' : 'de completitud dudosa') + ': control del sitio a los 3-6 meses.');
+    if (d.imp === 'hp' && RECTOSIGMA[seg] && mm <= 5 && d.nice === '1') r.tratamiento.push('Hiperplásico diminuto de rectosigma con NICE 1: puede dejarse sin resecar con alta confianza óptica (estrategia "diagnosticar y no resecar").');
+    if (d.res && d.res !== 'no' && d.recup !== 'no') r.muestra = 'Pólipo ' + d.mm + ' mm, ' + segNombre(seg).toLowerCase() + ' (' + RES_TXT[d.res] + ')';
+    if (h && d.imp && !cancer) {
+      var concord = { hp: ['hp'], ssl: ['ssl', 'ssld'], adenoma: ['at', 'atv', 'dag'], tsa: ['tsa'] };
+      if (concord[d.imp] && concord[d.imp].indexOf(h) < 0) alerta(r, 'info', 'La histología (' + HISTO_TXT[h] + ') no coincide con la impresión óptica (' + IMP_TXT[d.imp] + '). Prevalece la anatomía patológica; útil para auditar el diagnóstico óptico.');
+    }
+    return r;
+  };
+
+  EV.diverticulos = function (d, ctx, seg) {
+    var r = R({ refs: [] });
+    r.titulo = 'Diverticulosis ' + ({ aisl: 'aislada', mod: 'moderada', mult: 'múltiple' })[d.grado] + ' en ' + segNombre(seg).toLowerCase();
+    r.tecnico = r.titulo + '. Complicación: ' + d.compl + '.';
+    r.nivel = d.compl === 'no' ? 0 : d.compl === 'sang' ? 3 : 2;
+    r.dx = d.compl === 'no' ? 'Enfermedad diverticular no complicada' : 'Enfermedad diverticular complicada';
+    r.paciente = 'Hay pequeños "bolsillos" (divertículos) en la pared del colon.';
+    r.significa = d.compl === 'no' ? 'Son muy frecuentes con la edad y no son peligrosos.' : 'Uno de ellos muestra una complicación que se trata.';
+    r.tratamiento = ['Dieta rica en fibra y buena hidratación', 'Actividad física'];
+    r.seguimiento = 'No requiere controles endoscópicos por los divertículos.';
+    if (d.compl === 'infl') alerta(r, 'info', 'Inflamación diverticular hallada en colonoscopía: confirmar que no haya diverticulitis aguda (la colonoscopía no se indica en la fase aguda).');
+    return r;
+  };
+
+  EV.cu = function (d) {
+    var m = d.mayo, anios = num(d.anios), r = R({ refs: ['Mayo endoscópico', 'Montreal', 'ECCO / STRIDE-II'] });
+    r.titulo = 'Colitis ulcerosa ' + d.ext + ', Mayo ' + m;
+    r.tecnico = 'Colitis ulcerosa extensión ' + d.ext + ' (Montreal), subpuntaje endoscópico de Mayo ' + m + '.';
+    r.nivel = m === '0' ? 0 : m === '1' ? 1 : m === '2' ? 2 : 3;
+    r.dx = m === '0' ? 'Colitis ulcerosa en remisión endoscópica' : 'Colitis ulcerosa activa ' + ({ '1': 'leve', '2': 'moderada', '3': 'grave' })[m];
+    r.paciente = 'La colitis ulcerosa ' + (m === '0' ? 'está tranquila: la mucosa curó.' : 'muestra inflamación ' + ({ '1': 'leve', '2': 'moderada', '3': 'intensa' })[m] + '.');
+    r.significa = m === '0' ? 'Es el objetivo del tratamiento; se mantiene igual.' : 'Conviene ajustar el tratamiento para lograr que la mucosa cure.';
+    r.tratamiento = m === '0' ? ['Mantener tratamiento actual'] : m === '1' ? ['Optimizar mesalazina (oral + tópica)'] : ['Escalar tratamiento (corticoides, inmunomoduladores o biológicos según historia)'];
+    if (m === '3') r.tratamiento.push('Evaluar internación si hay criterios de colitis grave (Truelove-Witts)');
+    if (d.ext !== 'E1' && anios !== null && anios >= 8) {
+      r.seguimiento = 'Vigilancia de displasia con cromoendoscopia (virtual o con colorante) cada 1-5 años según riesgo (ECCO).';
+      r.meses = m === '0' ? 36 : 12;
+    } else if (d.ext !== 'E1') r.seguimiento = 'Iniciar vigilancia de displasia a los 8 años del comienzo de los síntomas (ECCO).';
+    else r.seguimiento = 'Proctitis: no requiere vigilancia de displasia adicional.';
+    if (m !== '0' && anios >= 8) alerta(r, 'info', 'La vigilancia de displasia rinde mejor con la enfermedad en remisión; si está activa, repetir al lograr remisión.');
+    if (d.bx === 'si') r.muestra = 'Biopsias escalonadas de colon (actividad / displasia)';
+    return r;
+  };
+
+  EV.crohn = function (d, ctx, seg) {
+    var r = R({ refs: ['Rutgeerts', 'ECCO'] });
+    var post = d.post === 'postop';
+    r.titulo = 'Enfermedad de Crohn' + (post && d.rut ? ' posquirúrgica, Rutgeerts ' + d.rut : '');
+    r.tecnico = r.titulo + '. Úlceras: ' + d.ulc + '; estenosis: ' + d.est + ' en ' + segNombre(seg).toLowerCase() + '.';
+    var rec = post && ['i2b', 'i3', 'i4'].indexOf(d.rut) >= 0;
+    r.nivel = d.est === 'nofranq' || d.rut === 'i4' ? 3 : (rec || d.ulc === 'gr') ? 2 : d.ulc === 'no' ? 0 : 1;
+    r.dx = post ? (rec ? 'Recurrencia endoscópica posquirúrgica' : 'Sin recurrencia endoscópica significativa') : 'Enfermedad de Crohn ' + (d.ulc === 'no' ? 'sin actividad ulcerosa' : 'activa');
+    r.paciente = 'La enfermedad de Crohn ' + (r.nivel === 0 ? 'no muestra actividad en lo que se vio.' : 'muestra inflamación activa.');
+    r.significa = r.nivel === 0 ? 'Es un buen resultado.' : 'Conviene ajustar el tratamiento con su gastroenterólogo.';
+    r.tratamiento = rec || d.ulc === 'gr' ? ['Intensificar tratamiento (biológico / inmunomodulador)'] : ['Mantener tratamiento'];
+    if (post && d.rut === 'i2a') alerta(r, 'info', 'i2a (lesiones limitadas a la anastomosis) tiene significado pronóstico discutido; decidir según factores de riesgo.');
+    if (post && !d.rut) alerta(r, 'warn', 'Crohn posquirúrgico sin puntaje de Rutgeerts: es el que define la conducta.');
+    if (d.est === 'nofranq') r.tratamiento.push('Entero-RM para evaluar la estenosis', 'Considerar dilatación con balón o cirugía');
+    r.seguimiento = post ? 'Ileocolonoscopía a los 6-12 meses tras cambios de tratamiento.' : 'Reevaluar según respuesta al tratamiento.';
+    r.meses = post ? 12 : null;
+    return r;
+  };
+
+  EV.hemorroides = function (d) {
+    var g = d.gol, r = R({ refs: ['Goligher'] });
+    r.titulo = 'Hemorroides internas grado ' + g; r.tecnico = 'Hemorroides internas grado ' + g + ' de Goligher en retrovisión.';
+    r.nivel = g === 'I' || g === 'II' ? 0 : 1; r.dx = 'Enfermedad hemorroidal';
+    r.paciente = 'Hay hemorroides (venas dilatadas) en la salida del recto.';
+    r.significa = 'Son frecuentes y pueden explicar sangrado rojo al evacuar, pero el sangrado igual siempre se consulta.';
+    r.tratamiento = g === 'I' || g === 'II' ? ['Fibra, agua y evitar el esfuerzo evacuatorio', 'Ligadura elástica si sangran'] : g === 'III' ? ['Ligadura elástica o cirugía según síntomas'] : ['Consulta con coloproctología para cirugía'];
+    r.seguimiento = 'Sin control endoscópico.';
+    return r;
+  };
+
+  EV.masa = function (d, ctx, seg) {
+    var r = R({ refs: ['ESGE / NCCN cáncer colorrectal'] });
+    r.titulo = 'Lesión tumoral en ' + segNombre(seg).toLowerCase() + (d.dist ? ' a ' + d.dist + ' cm del margen anal' : '');
+    r.tecnico = 'Lesión vegetante que compromete ' + d.circ + ' de la circunferencia, ' + (d.franq === 'si' ? 'franqueable' : 'no franqueable') + '. Biopsias: ' + d.bx + '. Tatuaje: ' + d.tatuaje + '.';
+    r.nivel = 3; r.dx = 'Lesión sospechosa de neoplasia colorrectal (confirmar por histología)';
+    r.paciente = 'Encontramos una lesión que puede ser un tumor. Se tomaron muestras para saber exactamente qué es.';
+    r.significa = 'Es importante completar los estudios rápido. Hoy muchos tumores de colon se curan con el tratamiento adecuado.';
+    r.tratamiento = ['TC de tórax, abdomen y pelvis', 'CEA', seg === 'recto' ? 'RM de pelvis de alta resolución para estadificar' : 'Estadificación', 'Ateneo multidisciplinario'];
+    r.seguimiento = 'Turno preferencial con oncología y cirugía.'; r.meses = 1;
+    r.pronostico = 'Depende del estadio (lo define la estadificación).';
+    if (d.bx !== 'si') alerta(r, 'err', 'Lesión tumoral sin biopsias.'); else r.muestra = 'Biopsias de lesión tumoral, ' + segNombre(seg).toLowerCase();
+    if (d.tatuaje !== 'si' && seg !== 'recto' && seg !== 'ciego') alerta(r, 'warn', 'Sin tatuaje: marcar 3-5 cm distal a la lesión facilita la cirugía laparoscópica.');
+    if (d.franq === 'no') alerta(r, 'warn', 'Lesión no franqueable: el colon proximal quedó sin ver. Completar con colonografía por TC antes de la cirugía o colonoscopía completa dentro de los 3-6 meses posteriores.');
+    return r;
+  };
+
+  EV.angio = function (d, ctx, seg) {
+    var r = R({ refs: [] });
+    r.titulo = (num(d.n) > 1 ? d.n + ' angiodisplasias' : 'Angiodisplasia') + ' en ' + segNombre(seg).toLowerCase();
+    r.tecnico = r.titulo + '. Sangrado: ' + d.sangrado + (d.apc === 'si' ? '. Tratadas con argón plasma.' : '.');
+    r.nivel = d.sangrado === 'si' ? 2 : 1; r.dx = 'Angiodisplasia';
+    r.paciente = 'Hay pequeños vasos sanguíneos dilatados en la pared.';
+    r.significa = 'Pueden causar sangrados lentos y anemia; si sangran se queman con argón.';
+    r.tratamiento = d.sangrado === 'si' ? ['Argón plasma', 'Hierro y control de hemoglobina'] : ['Tratar solo si hay anemia o sangrado'];
+    if (d.sangrado === 'si' && d.apc !== 'si') alerta(r, 'warn', 'Angiodisplasia sangrante sin tratamiento registrado.');
+    r.seguimiento = 'Control de hemoglobina.';
+    return r;
+  };
+
+  EV.otro = function (d, ctx, seg) {
+    var r = R({ refs: [] });
+    r.titulo = d.txt || 'Hallazgo'; r.tecnico = (d.txt || '') + ' (' + segNombre(seg).toLowerCase() + ').';
+    r.nivel = +d.nivel || 0; r.dx = d.txt || '';
+    r.paciente = 'Se describió: ' + (d.txt || '') + '.'; r.significa = 'Su médico le explicará este hallazgo.';
+    alerta(r, 'info', 'Hallazgo de texto libre: el motor no lo puede interpretar. Si existe una clasificación, preferir el formulario estructurado.');
+    return r;
+  };
+
+  Object.keys(SIMPLES).forEach(function (k) {
+    var x = SIMPLES[k];
+    EV[k] = function (d, ctx, seg) {
+      var r = R({ titulo: x.n + ' (' + segNombre(seg).toLowerCase() + ')', tecnico: x.tec + (d.nota ? ' ' + d.nota + '.' : ''), dx: x.dx, nivel: x.nivel, paciente: x.pac, significa: x.sig, tratamiento: x.tto.slice(), seguimiento: x.nivel ? 'Según evolución y estudios complementarios.' : 'Sin control por este hallazgo.' });
+      if (x.alerta) alerta(r, 'info', x.alerta);
+      return r;
+    };
+  });
+
+  /* ---------- Vigilancia colorrectal (ESGE 2020 / USMSTF 2020) ---------- */
+  function vigilanciaColon(polipos, guia, ctx) {
+    var adenomas = 0, adGrande = false, adAvanz = false, ssl = 0, sslGrande = false, sslDisp = false, tsa = false, hpGrande = false, fragm20 = false, carcinoma = false, provisorio = false, n = 0;
+    polipos.forEach(function (p) {
+      var d = p.d, mm = num(d.mm) || 0, cant = num(d.n) || 1;
+      var h = d.histo && d.histo !== 'pend' ? d.histo : null;
+      if (!h) provisorio = true;
+      var cls = h || (invasionProfunda(d) ? 'ca' : ({ hp: 'hp', ssl: 'ssl', adenoma: 'at', tsa: 'tsa', ca: 'ca' })[d.imp]);
+      n += cant;
+      if (d.res === 'emrf' && mm >= 20) fragm20 = true;
+      if (cls === 'ca') carcinoma = true;
+      else if (cls === 'at' || cls === 'atv' || cls === 'dag') { adenomas += cant; if (mm >= 10) adGrande = true; if (cls !== 'at') adAvanz = true; }
+      else if (cls === 'ssl' || cls === 'ssld') { ssl += cant; if (mm >= 10) sslGrande = true; if (cls === 'ssld') sslDisp = true; }
+      else if (cls === 'tsa') tsa = true;
+      else if (cls === 'hp' && mm >= 10) hpGrande = true;
+    });
+    var out = { meses: null, texto: '', motivo: '', provisorio: provisorio, alertas: [] };
+    if (carcinoma) { out.texto = 'Definido por el equipo oncológico (no aplica la tabla de vigilancia de pólipos).'; out.motivo = 'carcinoma'; return out; }
+    var rastreo = ctx.rastreoMeses || 120, rastreoTxt = rastreo === 120 ? 'a los 10 años' : 'a los ' + (rastreo / 12) + ' años (criterio del consultorio; ESGE 2020 indica 10)';
+    if (adenomas >= 10) out.alertas.push('10 o más adenomas: asesoramiento genético (descartar poliposis).');
+    if (fragm20) { out.meses = 6; out.texto = 'Control del sitio de resección fragmentada a los ' + (guia === 'esge' ? '3-6' : '6') + ' meses; luego control a los 12 meses de ese estudio.'; out.motivo = 'Resección fragmentada ≥20 mm'; return out; }
+    if (guia === 'esge') {
+      var alto = adGrande || adenomas >= 5 || sslGrande || sslDisp || tsa || hpGrande || polipos.some(function (p) { return p.d.histo === 'dag'; });
+      if (adenomas >= 10) { out.meses = 12; out.texto = 'Colonoscopía al año (10 o más adenomas) y asesoramiento genético.'; out.motivo = 'ESGE 2020: ≥10 adenomas'; }
+      else if (alto) { out.meses = 36; out.texto = 'Colonoscopía de vigilancia a los 3 años. Si ese control es normal, la siguiente a los 5 años.'; out.motivo = 'Alto riesgo ESGE 2020 (adenoma ≥10 mm o con displasia de alto grado, ≥5 adenomas, o pólipo serrado —incluido hiperplásico— ≥10 mm o con displasia)'; }
+      else if (n > 0) { out.meses = 120; out.meses = rastreo; out.texto = 'Sin vigilancia especial: volver al rastreo (sangre oculta inmunológica) o nueva colonoscopía ' + rastreoTxt + '.'; out.motivo = 'Bajo riesgo ESGE 2020 (1-4 adenomas <10 mm con bajo grado, o serrados <10 mm sin displasia)'; }
+      else { out.meses = rastreo; out.texto = 'Colonoscopía completa sin pólipos: nueva colonoscopía de rastreo ' + rastreoTxt + '.'; out.motivo = 'Sin pólipos'; }
+    } else {
+      var cand = [];
+      if (adenomas > 10) cand.push([12, '>10 adenomas', '1 año']);
+      if (adenomas >= 5) cand.push([36, '5-10 adenomas']);
+      if (adGrande || adAvanz) cand.push([36, 'Adenoma ≥10 mm, velloso o con displasia de alto grado']);
+      if (sslGrande || sslDisp || tsa) cand.push([36, 'Lesión serrada ≥10 mm, con displasia o serrado tradicional']);
+      if (ssl >= 5) cand.push([36, '5-10 lesiones serradas <10 mm']);
+      if (adenomas >= 3 && adenomas <= 4) cand.push([36, '3-4 adenomas <10 mm (3-5 años)', '3-5 años']);
+      if (ssl >= 3 && ssl <= 4) cand.push([36, '3-4 lesiones serradas <10 mm (3-5 años)', '3-5 años']);
+      if (hpGrande) cand.push([36, 'Hiperplásico ≥10 mm (3-5 años)', '3-5 años']);
+      if (ssl >= 1 && ssl <= 2) cand.push([60, '1-2 lesiones serradas <10 mm (5-10 años)', '5-10 años']);
+      if (adenomas >= 1 && adenomas <= 2) cand.push([84, '1-2 adenomas tubulares <10 mm (7-10 años)', '7-10 años']);
+      if (!cand.length) cand.push([120, n ? 'Solo hiperplásicos <10 mm' : 'Colonoscopía normal', '10 años']);
+      cand.sort(function (a, b) { return a[0] - b[0]; });
+      var c = cand[0];
+      out.meses = c[0]; out.motivo = c[1] + ' (USMSTF 2020)';
+      out.texto = 'Próxima colonoscopía en ' + (c[2] || (c[0] / 12) + ' año' + (c[0] > 12 ? 's' : '')) + '.';
+    }
+    if (ctx.edad >= 80 && out.meses) out.alertas.push('Paciente de ' + ctx.edad + ' años: ESGE sugiere terminar la vigilancia a los 80 años (USMSTF: individualizar entre 75 y 85).');
+    if (ctx.famCCR === 'si' && out.meses && out.meses > 60) { out.meses = 60; out.texto = 'Antecedente familiar de primer grado de cáncer colorrectal: colonoscopía cada 5 años (según edad del familiar).'; out.motivo += ' · ajustado por antecedente familiar'; }
+    return out;
+  }
+
+  /* ---------- Calidad del estudio ---------- */
+  function calidad(est) {
+    var q = est.calidad || {}, a = [], ok = [];
+    if (est.tipo === 'vcc') {
+      var b = q.boston || {}, bd = num(b.d), bt = num(b.t), bi = num(b.i);
+      var tot = (bd !== null && bt !== null && bi !== null) ? bd + bt + bi : null;
+      var adecuada = tot !== null && tot >= 6 && bd >= 2 && bt >= 2 && bi >= 2;
+      if (tot === null) a.push({ tipo: 'err', txt: 'Falta la escala de Boston por segmento.' });
+      else if (!adecuada) a.push({ tipo: 'err', txt: 'Preparación inadecuada (Boston ' + tot + '/9; se requiere ≥6 y cada segmento ≥2): repetir la colonoscopía dentro del año. Los intervalos de vigilancia no son válidos.' });
+      else ok.push('Boston ' + tot + '/9, adecuada');
+      if (q.ciego !== 'si') a.push({ tipo: 'err', txt: 'Ciego no alcanzado o no documentado: estudio incompleto. Completar con nueva colonoscopía o colonografía por TC.' });
+      else ok.push('Intubación cecal documentada');
+      var ret = num(q.retirada);
+      if (ret === null) a.push({ tipo: 'warn', txt: 'Falta el tiempo de retirada.' });
+      else if (ret < 6) a.push({ tipo: 'warn', txt: 'Tiempo de retirada ' + ret + ' min: el indicador de calidad es ≥6 min (ESGE).' });
+      else ok.push('Retirada ' + ret + ' min');
+      if (q.retro !== 'si') a.push({ tipo: 'info', txt: 'No figura la retrovisión rectal.' });
+      return { alertas: a, ok: ok, boston: tot, adecuada: adecuada };
+    }
+    var t = num(q.tiempo);
+    if (!q.visual) a.push({ tipo: 'warn', txt: 'Falta la calidad de visualización.' });
+    else if (q.visual === 'mala') a.push({ tipo: 'err', txt: 'Visualización mala: considerar repetir el estudio.' });
+    else ok.push('Visualización ' + q.visual);
+    if (t === null) a.push({ tipo: 'info', txt: 'Falta la duración del procedimiento.' });
+    else if (t < 7) a.push({ tipo: 'warn', txt: 'Duración ' + t + ' min: ESGE propone ≥7 min en una endoscopía diagnóstica inicial.' });
+    else ok.push('Duración ' + t + ' min');
+    if (q.retro !== 'si') a.push({ tipo: 'warn', txt: 'No figura la retrovisión del cardias/fondo.' });
+    return { alertas: a, ok: ok };
+  }
+
+  /* ---------- Evaluación completa ---------- */
+  function evaluar(est) {
+    var p = est.paciente || {};
+    var ctx = { edad: num(p.edad), antiag: p.antiag, famCCR: p.famCCR, rastreoMeses: num(est.rastreoMeses) || 120, tipos: {} };
+    (est.hallazgos || []).forEach(function (h) { ctx.tipos[h.tipo] = true; });
+    var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [];
+    (est.hallazgos || []).forEach(function (h) {
+      var falta = faltantes(h);
+      var r;
+      if (falta.length) {
+        r = R({ titulo: TIPOS[h.tipo].n, tecnico: TIPOS[h.tipo].n + ' (incompleto).', paciente: '', nivel: 0, incompleto: falta });
+      } else {
+        try { r = EV[h.tipo](h.d, ctx, h.seg); } catch (e) { r = R({ titulo: TIPOS[h.tipo].n, tecnico: 'Error al interpretar.', alertas: [{ tipo: 'err', txt: String(e) }] }); }
+      }
+      r.id = h.id; r.seg = h.seg; r.tipo = h.tipo; r.segNombre = segNombre(h.seg);
+      if (r.muestra) { frascos.push({ n: frascos.length + 1, txt: r.muestra, hid: h.id }); r.frasco = frascos.length; }
+      r.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: r.titulo, hid: h.id }); });
+      if (!r.incompleto) { nivelMax = Math.max(nivelMax, r.nivel); if (r.meses) meses.push({ m: r.meses, por: r.titulo, txt: r.seguimiento }); }
+      res.push(r);
+    });
+    var q = calidad(est);
+    q.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: 'Calidad del estudio' }); });
+
+    var vig = null;
+    if (est.tipo === 'vcc') {
+      var pol = (est.hallazgos || []).filter(function (h) { return h.tipo === 'polipo' && !faltantes(h).length; });
+      var hayCu = (est.hallazgos || []).some(function (h) { return h.tipo === 'cu' || h.tipo === 'crohn' || h.tipo === 'masa'; });
+      vig = vigilanciaColon(pol, est.guia || 'esge', ctx);
+      if (q.adecuada === false || q.boston === null) { vig = { meses: 12, texto: 'Repetir la colonoscopía dentro del año por preparación inadecuada; recién entonces se define la vigilancia.', motivo: 'Preparación inadecuada', provisorio: false, alertas: [] }; }
+      else if (est.calidad && est.calidad.ciego !== 'si') { vig = { meses: 3, texto: 'Completar la evaluación del colon (colonoscopía o colonografía por TC) en los próximos meses.', motivo: 'Estudio incompleto', provisorio: false, alertas: [] }; }
+      if (hayCu && vig && vig.motivo === 'Sin pólipos') vig = null;
+      if (vig) { vig.alertas.forEach(function (t) { alertas.push({ tipo: 'warn', txt: t, donde: 'Vigilancia' }); }); if (vig.meses) meses.push({ m: vig.meses, por: 'Vigilancia de pólipos', txt: vig.texto }); }
+    }
+    meses.sort(function (a, b) { return a.m - b.m; });
+    var proximo = meses.length ? meses[0] : null;
+
+    /* segmentos */
+    var segs = SEG[est.tipo], vistos = est.vistos || {}, sinVer = [];
+    segs.forEach(function (s) {
+      var tiene = (est.hallazgos || []).some(function (h) { return h.seg === s.id; });
+      if (!tiene && !vistos[s.id]) sinVer.push(s);
+    });
+    sinVer.forEach(function (s) { alertas.push({ tipo: 'warn', txt: s.n + ': sin evaluar (marcar normal o cargar hallazgo).', donde: 'Recorrido' }); });
+
+    /* completitud */
+    var total = 0, hecho = 0;
+    var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'];
+    reqP.forEach(function (k) { total++; if (p[k]) hecho++; });
+    total += segs.length; hecho += segs.length - sinVer.length;
+    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length; total += rq; hecho += rq - faltantes(h).length; });
+    if (est.tipo === 'vcc') { total += 4; var b = (est.calidad || {}).boston || {}; hecho += (b.d != null && b.d !== '' ? 1 : 0) + (b.t != null && b.t !== '' ? 1 : 0) + (b.i != null && b.i !== '' ? 1 : 0) + ((est.calidad || {}).ciego ? 1 : 0); }
+    else { total += 1; hecho += (est.calidad || {}).visual ? 1 : 0; }
+    var completitud = total ? Math.round(100 * hecho / total) : 0;
+
+    var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
+    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, sinVer: sinVer, errores: errores, version: VERSION };
+  }
+
+  /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
+  function resumenAnonimo(est, ev) {
+    var p = est.paciente || {};
+    var l = [];
+    l.push('Estudio: ' + (est.tipo === 'vcc' ? 'colonoscopía' : 'endoscopía digestiva alta') + '. Edad: ' + (p.edad || '?') + '. Sexo: ' + (p.sexo || '?') + '.');
+    l.push('Indicación: ' + (p.indicacion || '?') + '.');
+    if (ev.calidad.ok.length) l.push('Calidad: ' + ev.calidad.ok.join('; ') + '.');
+    ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + h.tecnico); });
+    if (!ev.hallazgos.length) l.push('Sin hallazgos patológicos.');
+    l.push('Conclusiones del motor: ' + ev.hallazgos.map(function (h) { return h.dx; }).filter(Boolean).join(' | '));
+    return l.join('\n');
+  }
+
+  return { VERSION: VERSION, SEG: SEG, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, vigilanciaColon: vigilanciaColon };
+})();
+if (typeof module !== 'undefined') module.exports = LUMEN;

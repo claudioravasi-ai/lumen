@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1f2a">
+<title>LUMEN · Informe endoscópico</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca"><span class="ojo"></span><div>LUMEN<small>Informe endoscópico</small></div></div>
+  <div class="segmentado" id="tipo">
+    <button data-t="eda">VEDA · alta</button>
+    <button data-t="vcc">VCC · colon</button>
+  </div>
+  <span class="esp"></span>
+  <button class="btn osc chico" id="bNuevo">Nuevo</button>
+  <button class="btn osc chico" id="bEjemplos">Ejemplos</button>
+  <button class="btn osc chico" id="bGuardados">Guardados</button>
+  <div class="firmar">
+    <div class="anillo" id="anillo"></div>
+    <div class="txt" id="anilloTxt"></div>
+    <button class="btn prim" id="bFirmar" disabled>Firmar informe</button>
+  </div>
+</header>
+
+<main class="app">
+  <section class="col-linea panel pegado ver" id="colLinea">
+    <header><h2>Recorrido</h2><span style="flex:1"></span><button class="btn chico" id="bNormales" title="Marca como normales las estaciones sin hallazgos">Resto normal</button></header>
+    <div class="cuerpo"><div class="linea" id="linea"></div></div>
+  </section>
+
+  <section class="col-editor panel" id="colEditor">
+    <nav class="pestanas" id="pesEditor">
+      <button data-p="paciente" class="on">1 · Paciente</button>
+      <button data-p="calidad">2 · Calidad</button>
+      <button data-p="segmento">3 · Hallazgos</button>
+      <button data-p="cierre">4 · Cierre</button>
+    </nav>
+    <div class="cuerpo" id="editor"></div>
+  </section>
+
+  <section class="col-informe panel pegado" id="colInforme">
+    <nav class="pestanas" id="pesInforme">
+      <button data-vista="medico" class="on">Informe médico</button>
+      <button data-vista="paciente">Para el paciente</button>
+      <button data-vista="segunda">Segunda mirada <span class="pill oculto" id="pillAlertas"></span></button>
+      <button data-vista="tablas">Clasificaciones</button>
+    </nav>
+    <div id="informe"></div>
+  </section>
+</main>
+
+<nav class="navmov">
+  <button data-mov="colLinea" class="on">Recorrido</button>
+  <button data-mov="colEditor">Cargar</button>
+  <button data-mov="colInforme">Informe</button>
+</nav>
+
+<script src="motor.js"></script>
+<script src="tablas.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
