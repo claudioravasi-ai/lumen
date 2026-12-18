@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.2.0';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -136,7 +136,7 @@ var LUMEN = (function () {
         { k: 'paris', l: 'París', t: 'chips', req: 1, ops: PARIS },
         { k: 'lst', l: 'LST (si ≥10 mm y plana)', t: 'chips', ops: [['no', 'No corresponde'], ['GH', 'LST-G homogénea'], ['GNM', 'LST-G nodular mixta'], ['NGFE', 'LST-NG elevada plana'], ['NGPD', 'LST-NG pseudodeprimida']] },
         { k: 'nice', l: 'NICE', t: 'chips', ops: [['1', '1'], ['2', '2'], ['3', '3']] },
-        { k: 'jnet', l: 'JNET (NBI con magnificación)', t: 'chips', ops: [['1', '1'], ['2A', '2A'], ['2B', '2B'], ['3', '3']] },
+        { k: 'jnet', l: 'JNET (BLI con magnificación)', t: 'chips', ops: [['1', '1'], ['2A', '2A'], ['2B', '2B'], ['3', '3']] },
         { k: 'kudo', l: 'Kudo (criptas)', t: 'chips', ops: [['I', 'I'], ['II', 'II'], ['II-O', 'II-O'], ['IIIS', 'III-S'], ['IIIL', 'III-L'], ['IV', 'IV'], ['VI', 'V-I'], ['VN', 'V-N']] },
         { k: 'wasp', l: 'Signos WASP', t: 'multi', ops: [['nube', 'Superficie nubosa'], ['borde', 'Bordes indistintos'], ['forma', 'Forma irregular'], ['puntos', 'Puntos oscuros en criptas']] },
         { k: 'moco', l: 'Capa de moco (mucus cap)', t: 'chips', ops: SN },
@@ -746,7 +746,7 @@ var LUMEN = (function () {
       if (hpGrande) cand.push([36, 'Hiperplásico ≥10 mm (3-5 años)', '3-5 años']);
       if (ssl >= 1 && ssl <= 2) cand.push([60, '1-2 lesiones serradas <10 mm (5-10 años)', '5-10 años']);
       if (adenomas >= 1 && adenomas <= 2) cand.push([84, '1-2 adenomas tubulares <10 mm (7-10 años)', '7-10 años']);
-      if (!cand.length) cand.push([120, n ? 'Solo hiperplásicos <10 mm' : 'Colonoscopía normal', '10 años']);
+      if (!cand.length) cand.push([rastreo, (n ? 'Solo hiperplásicos <10 mm' : 'Colonoscopía normal') + (rastreo !== 120 ? ' · criterio del consultorio' : ''), (rastreo / 12) + ' años']);
       cand.sort(function (a, b) { return a[0] - b[0]; });
       var c = cand[0];
       out.meses = c[0]; out.motivo = c[1] + ' (USMSTF 2020)';
@@ -755,6 +755,12 @@ var LUMEN = (function () {
     if (ctx.edad >= 80 && out.meses) out.alertas.push('Paciente de ' + ctx.edad + ' años: ESGE sugiere terminar la vigilancia a los 80 años (USMSTF: individualizar entre 75 y 85).');
     if (ctx.famCCR === 'si' && out.meses && out.meses > 60) { out.meses = 60; out.texto = 'Antecedente familiar de primer grado de cáncer colorrectal: colonoscopía cada 5 años (según edad del familiar).'; out.motivo += ' · ajustado por antecedente familiar'; }
     return out;
+  }
+
+  /* ---------- Equipo Fujifilm: BLI/LCI solo con endoscopios serie 700 (ficha EP-6000) ---------- */
+  function equipoAviso(est, a) {
+    var p = est.paciente || {}, tec = p.tec || [];
+    if ((p.equipo === 'c600' || p.equipo === 'g600') && (tec.indexOf('bli') >= 0 || tec.indexOf('blib') >= 0 || tec.indexOf('lci') >= 0)) a.push({ tipo: 'warn', txt: 'Con el procesador EP-6000, BLI y LCI funcionan con endoscopios serie 700/800 y con los 600 EG-600WR y EC-600WL; los demás 600/500 solo tienen FICE. Revisar equipo o tecnología.' });
   }
 
   /* ---------- Calidad del estudio ---------- */
@@ -774,6 +780,7 @@ var LUMEN = (function () {
       else if (ret < 6) a.push({ tipo: 'warn', txt: 'Tiempo de retirada ' + ret + ' min: el indicador de calidad es ≥6 min (ESGE).' });
       else ok.push('Retirada ' + ret + ' min');
       if (q.retro !== 'si') a.push({ tipo: 'info', txt: 'No figura la retrovisión rectal.' });
+      equipoAviso(est, a);
       return { alertas: a, ok: ok, boston: tot, adecuada: adecuada };
     }
     var t = num(q.tiempo);
@@ -784,6 +791,7 @@ var LUMEN = (function () {
     else if (t < 7) a.push({ tipo: 'warn', txt: 'Duración ' + t + ' min: ESGE propone ≥7 min en una endoscopía diagnóstica inicial.' });
     else ok.push('Duración ' + t + ' min');
     if (q.retro !== 'si') a.push({ tipo: 'warn', txt: 'No figura la retrovisión del cardias/fondo.' });
+    equipoAviso(est, a);
     return { alertas: a, ok: ok };
   }
 

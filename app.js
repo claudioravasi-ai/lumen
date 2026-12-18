@@ -11,11 +11,19 @@
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); }
 
+  var SEDA_OPS = [['topica', 'Sin sedación', 'Anestesia tópica en la garganta'], ['consciente', 'Consciente', 'Midazolam; responde a la voz'], ['moderada', 'Moderada', 'Responde al estímulo'], ['propofol', 'Profunda', 'Propofol; respira solo'], ['general', 'Anestesia general', 'Con intubación']];
+  var DROGAS = [['propofol', 'Propofol'], ['midazolam', 'Midazolam'], ['fentanilo', 'Fentanilo'], ['ketamina', 'Ketamina'], ['remifentanilo', 'Remifentanilo'], ['lidocaina', 'Lidocaína tópica']];
+  var EVENTOS = [['ninguno', 'Ninguno'], ['desat', 'Desaturación'], ['hipot', 'Hipotensión'], ['bradi', 'Bradicardia'], ['apnea', 'Apnea / maniobra de vía aérea'], ['tos', 'Tos o arcadas']];
+  var TEC_OPS = [['bli', 'BLI'], ['blib', 'BLI brillante'], ['lci', 'LCI'], ['fice', 'FICE'], ['zoom', 'Zoom / magnificación'], ['cromo', 'Cromoendoscopía con colorante'], ['cap', 'Capuchón'], ['co2', 'CO₂'], ['water', 'Bomba de agua'], ['endocuff', 'Endocuff']];
+  var EQ_VCC = [['c700', 'Colonoscopio Fujifilm serie 700/800 (BLI · LCI)'], ['c700z', 'Colonoscopio Fujifilm serie 700 con zoom'], ['c600w', 'Colonoscopio Fujifilm EC-600WL (BLI · LCI)'], ['c600', 'Colonoscopio Fujifilm otra serie 600/500 (solo FICE)'], ['gped', 'Gastroscopio (estenosis / pediátrico)']];
+  var EQ_EDA = [['g700', 'Gastroscopio Fujifilm serie 700/800 (BLI · LCI)'], ['g700z', 'Gastroscopio Fujifilm serie 700 con zoom'], ['g600w', 'Gastroscopio Fujifilm EG-600WR (BLI · LCI)'], ['g600', 'Gastroscopio Fujifilm otra serie 600/500 (solo FICE)'], ['ped', 'Gastroscopio pediátrico / ultrafino']];
   var L = LUMEN, CLAVE = 'lumen.actual', CLAVE_LISTA = 'lumen.estudios', CLAVE_FIRMA = 'lumen.firma', CLAVE_AJ = 'lumen.ajustes';
-  var AJ = leer(CLAVE_AJ) || { rastreoMeses: 120, guia: 'esge', institucion: 'Servicio de Endoscopía Digestiva' };
+  var AJ = leer(CLAVE_AJ) || { rastreoMeses: 120, guia: 'esge', institucion: 'Unidad de Endoscopía Digestiva · HRU' };
+  if (!AJ.institucion || AJ.institucion === 'Servicio de Endoscopía Digestiva') AJ.institucion = 'Unidad de Endoscopía Digestiva · HRU';
+  var PROCESADOR = 'Fujifilm ELUXEO Lite EP-6000';
 
   function nuevo(tipo, pac) {
-    return { id: uid(), tipo: tipo, guia: AJ.guia, rastreoMeses: AJ.rastreoMeses, paciente: Object.assign({ fecha: hoy(), consentimiento: '' }, pac || {}), calidad: { boston: {} }, vistos: {}, hallazgos: [], fotos: [], cierre: { firma: leer(CLAVE_FIRMA) || '' }, firmado: null, creado: Date.now() };
+    return { id: uid(), tipo: tipo, guia: AJ.guia, rastreoMeses: AJ.rastreoMeses, paciente: Object.assign({ fecha: hoy(), consentimiento: '', procesador: PROCESADOR }, pac || {}), calidad: { boston: {} }, vistos: {}, hallazgos: [], fotos: [], cierre: { firma: leer(CLAVE_FIRMA) || '' }, firmado: null, creado: Date.now() };
   }
   function leer(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function escribir(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('No hay más lugar en este equipo: borrá estudios viejos o fotos.'); return false; } }
@@ -48,8 +56,8 @@
   /* ---------- barra ---------- */
   function pintarTipo() { $$('#tipo button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === S.est.tipo); }); }
   function pintarAnillo() {
-    var c = S.ev.completitud, r = 18, per = 2 * Math.PI * r, col = c === 100 ? '#18b6a8' : '#f4705a';
-    $('#anillo').innerHTML = '<svg width="44" height="44"><circle cx="22" cy="22" r="' + r + '" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="5"/><circle cx="22" cy="22" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + per + '" stroke-dashoffset="' + (per * (1 - c / 100)) + '"/></svg><b>' + c + '%</b>';
+    var c = S.ev.completitud, r = 21, per = 2 * Math.PI * r, col = c === 100 ? '#18b6a8' : '#f4705a';
+    $('#anillo').innerHTML = '<svg width="50" height="50"><circle cx="25" cy="25" r="' + r + '" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="4"/><circle cx="25" cy="25" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + per + '" stroke-dashoffset="' + (per * (1 - c / 100)) + '"/></svg><b>' + c + '%</b>';
     var txt;
     if (S.est.firmado) txt = 'Firmado ' + new Date(S.est.firmado.cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
     else if (c < 100) txt = 'Falta completar para poder firmar';
@@ -109,13 +117,13 @@
       campo('Indicación', '<textarea data-k="paciente.indicacion">' + esc(p.indicacion || '') + '</textarea>', { req: 1, falta: f('indicacion'), ancho: 1 }) +
       campo('Médico solicitante', inp('paciente.solicitante', p.solicitante)) +
       campo('Endoscopista', inp('paciente.endoscopista', p.endoscopista, 'text', ' list="lEndo"'), { req: 1, falta: f('endoscopista') }) +
-      campo('Anestesiólogo/a', inp('paciente.anestesia', p.anestesia)) +
-      campo('Sedación', sel('paciente.sedacion', p.sedacion, [['topica', 'Sin sedación / tópica'], ['consciente', 'Sedación consciente (midazolam)'], ['moderada', 'Sedación moderada'], ['propofol', 'Sedación profunda (propofol)'], ['general', 'Anestesia general (IOT)']])) +
-      campo('Equipo', sel('paciente.equipo', p.equipo, vcc ? [['colono', 'Colonoscopio diagnóstico'], ['colonoT', 'Colonoscopio terapéutico'], ['gastro', 'Gastroscopio (pediátrico/estenosis)']] : [['gastro', 'Videogastroscopio diagnóstico'], ['gastroT', 'Videogastroscopio terapéutico'], ['ped', 'Gastroscopio pediátrico / ultrafino']])) +
-      campo('Tecnología usada', '<div class="chips">' + [['nbi', 'NBI / imagen virtual'], ['magn', 'Magnificación'], ['cromo', 'Cromoendoscopía'], ['cap', 'Capuchón'], ['co2', 'CO₂'], ['water', 'Bomba de agua'], ['endocuff', 'Endocuff']].map(function (o) { var on = (p.tec || []).indexOf(o[0]) >= 0; return '<button type="button" class="chip multi' + (on ? ' on' : '') + '" data-mk="paciente.tec" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>', { ancho: 1 }) +
+      campo('Procesador', inp('paciente.procesador', p.procesador != null ? p.procesador : PROCESADOR)) +
+      campo('Endoscopio', sel('paciente.equipo', p.equipo, vcc ? EQ_VCC : EQ_EDA)) +
+      campo('Tecnología usada', '<div class="chips">' + TEC_OPS.map(function (o) { var on = (p.tec || []).indexOf(o[0]) >= 0; return '<button type="button" class="chip multi' + (on ? ' on' : '') + '" data-mk="paciente.tec" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>', { ancho: 1 }) +
       (vcc ? campo('Preparación usada', sel('paciente.prep', p.prep, [['peg4', 'PEG 4 L en dosis dividida'], ['peg2', 'PEG 2 L + ascorbato en dosis dividida'], ['pico', 'Picosulfato + citrato de magnesio'], ['otra', 'Otra']])) + campo('Tolerancia a la preparación', chipsK('paciente.tolera', p.tolera, [['buena', 'Buena'], ['regular', 'Regular'], ['mala', 'Mala']])) : '') +
+      '</div>' + bloqueSedacion(p) + '<div class="grilla" style="margin-top:12px">' +
       campo('Consentimiento informado firmado', chipsK('paciente.consentimiento', p.consentimiento, [['si', 'Sí'], ['no', 'No']]), { req: 1, falta: f('consentimiento') }) +
-      '</div><datalist id="lEndo"><option value="Dr. Claudio A. Ravasi"><option value="Dr. Cristian Eiriz"></datalist>' +
+      '</div><datalist id="lEndo"><option value="Dr. Cristian Eiriz"></datalist>' +
       '<p style="margin-top:14px"><button class="btn prim" data-ir="calidad">Seguir: calidad del estudio →</button></p>';
     return h;
   }
@@ -184,12 +192,14 @@
   }
 
   function edCierre() {
-    var c = S.est.cierre, h = '<div class="sec">Ajustes de cálculo</div><div class="grilla">';
+    var c = S.est.cierre, h = '';
     if (S.est.tipo === 'vcc') {
-      h += campo('Guía de vigilancia de pólipos', chipsK('guia', S.est.guia, [['esge', 'ESGE 2020'], ['us', 'USMSTF 2020']])) +
-        campo('Rastreo de bajo riesgo', chipsK('rastreoMeses', S.est.rastreoMeses, [[120, '10 años (ESGE)'], [60, '5 años (consultorio)']]));
+      h += '<div class="sec">Cómo calcular la próxima colonoscopía</div>' +
+        '<div class="ajuste"><b>1. Tabla que se usa después de sacar pólipos</b><p>Define en cuánto tiempo repetir la colonoscopía según cuántos pólipos, de qué tamaño y de qué tipo.</p>' + chipsK('guia', S.est.guia, [['esge', 'Europea · ESGE 2020'], ['us', 'Norteamericana · USMSTF 2020']]) +
+        '<small>' + (S.est.guia === 'us' ? 'Escalonada: 1-2 adenomas chicos → 7-10 años; 3-4 → 3-5 años; serrados chicos → 5-10 años.' : 'Simple: alto riesgo → 3 años; bajo riesgo → vuelve al rastreo común.') + '</small></div>' +
+        '<div class="ajuste"><b>2. Cuándo repetir si salió normal o de bajo riesgo</b><p>Solo cambia estos casos; los de alto riesgo (3 años, 1 año, 6 meses) no se tocan.</p>' + chipsK('rastreoMeses', S.est.rastreoMeses, [[120, 'A los 10 años (lo que dice la guía)'], [60, 'A los 5 años (criterio de la unidad)']]) + '</div>';
     }
-    h += campo('Institución / servicio (encabezado)', inp('cierre.institucion', c.institucion != null ? c.institucion : AJ.institucion), { ancho: 1 }) + '</div>' +
+    h += '<div class="grilla" style="margin-top:12px">' + campo('Institución / servicio (encabezado)', inp('cierre.institucion', c.institucion != null ? c.institucion : AJ.institucion), { ancho: 1 }) + '</div>' +
       '<div class="sec">Agregados del endoscopista</div><div class="grilla">' +
       campo('Conclusión adicional (opcional)', '<textarea data-k="cierre.conclusion">' + esc(c.conclusion || '') + '</textarea>', { ancho: 1 }) +
       campo('Indicaciones adicionales (opcional)', '<textarea data-k="cierre.indicaciones">' + esc(c.indicaciones || '') + '</textarea>', { ancho: 1 }) +
@@ -214,9 +224,24 @@
 
   /* ---------- informe médico ---------- */
   function alertaHTML(a) { var ic = { err: '!', warn: '!', info: 'i' }[a.tipo]; return '<div class="alert ' + a.tipo + '"><span class="ic">' + ic + '</span><div>' + esc(a.txt) + (a.donde ? '<small>' + esc(a.donde) + '</small>' : '') + '</div></div>'; }
-  var SEDA = { topica: 'sin sedación / anestesia tópica', consciente: 'sedación consciente', moderada: 'sedación moderada', propofol: 'sedación profunda con propofol', general: 'anestesia general' };
-  var EQUIPO = { colono: 'colonoscopio diagnóstico', colonoT: 'colonoscopio terapéutico', gastro: 'videogastroscopio', gastroT: 'videogastroscopio terapéutico', ped: 'gastroscopio pediátrico' };
-  var TEC = { nbi: 'NBI', magn: 'magnificación', cromo: 'cromoendoscopía', cap: 'capuchón', co2: 'CO₂', water: 'bomba de agua', endocuff: 'Endocuff' };
+  function bloqueSedacion(p) {
+    var niv = p.sedacion, conDrogas = niv && niv !== 'topica';
+    var h = '<div class="sec">Sedación y anestesia</div><div class="seda"><div class="seda-niv">' + SEDA_OPS.map(function (o) {
+      return '<button type="button" class="seda-op' + (niv === o[0] ? ' on' : '') + '" data-ck="paciente.sedacion" data-v="' + o[0] + '"><b>' + o[1] + '</b><small>' + o[2] + '</small></button>'; }).join('') + '</div>';
+    if (niv) {
+      h += '<div class="grilla seda-det">';
+      if (conDrogas) h += campo('Drogas', '<div class="chips">' + DROGAS.map(function (o) { var on = (p.drogas || []).indexOf(o[0]) >= 0; return '<button type="button" class="chip multi' + (on ? ' on' : '') + '" data-mk="paciente.drogas" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>', { ancho: 1 }) +
+        campo('Riesgo anestésico (ASA)', chipsK('paciente.asa', p.asa, [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV']])) +
+        campo('A cargo de', chipsK('paciente.sedaPor', p.sedaPor, [['anest', 'Anestesiólogo/a'], ['endo', 'Endoscopista']])) +
+        (p.sedaPor === 'anest' ? campo('Nombre del anestesiólogo/a', inp('paciente.anestesia', p.anestesia)) : '');
+      h += campo('Tolerancia al procedimiento', chipsK('paciente.toleraProc', p.toleraProc, [['buena', 'Buena'], ['regular', 'Regular'], ['mala', 'Mala']])) +
+        (conDrogas ? campo('Eventos durante la sedación', '<div class="chips">' + EVENTOS.map(function (o) { var on = (p.eventos || []).indexOf(o[0]) >= 0; return '<button type="button" class="chip multi' + (on ? ' on' : '') + '" data-mk="paciente.eventos" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>', { ancho: 1 }) : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  var SEDA = { topica: 'sin sedación / anestesia tópica', consciente: 'sedación consciente', moderada: 'sedación moderada', propofol: 'sedación profunda', general: 'anestesia general' };
+  var EQUIPO = {}; EQ_VCC.concat(EQ_EDA).forEach(function (o) { EQUIPO[o[0]] = o[1].charAt(0).toLowerCase() + o[1].slice(1); });
+  var TEC = {}; TEC_OPS.forEach(function (o) { TEC[o[0]] = o[1]; });
 
   function infMedico() {
     var e = S.est, p = e.paciente, ev = S.ev, vcc = e.tipo === 'vcc', q = e.calidad;
@@ -226,7 +251,7 @@
       '<h4>Paciente</h4><table><tr><td><b>' + esc(p.nombre || '—') + '</b>' + (p.dni ? ' · DNI ' + esc(p.dni) : '') + '</td><td>' + (p.edad ? esc(p.edad) + ' años' : '') + (p.sexo ? ' · ' + ({ F: 'femenino', M: 'masculino', X: 'otro' })[p.sexo] : '') + '</td></tr>' +
       '<tr><td>Fecha: ' + fechaLarga(p.fecha) + (p.hIni ? ' · ' + esc(p.hIni) + (p.hFin ? '-' + esc(p.hFin) : '') : '') + '</td><td>' + (p.cobertura ? esc(p.cobertura) + (p.afiliado ? ' · ' + esc(p.afiliado) : '') : '') + '</td></tr></table>' +
       '<h4>Indicación</h4><p>' + esc(p.indicacion || '—') + (p.antecedentes ? '<br><span class="meta">Antecedentes: ' + esc(p.antecedentes) + '</span>' : '') + '</p>' +
-      '<h4>Técnica y calidad</h4><p>' + (p.sedacion ? 'Bajo ' + SEDA[p.sedacion] + (p.anestesia ? ' (' + esc(p.anestesia) + ')' : '') + '. ' : '') + (p.equipo ? 'Equipo: ' + EQUIPO[p.equipo] + '. ' : '') + ((p.tec || []).length ? 'Tecnología: ' + p.tec.map(function (t) { return TEC[t]; }).join(', ') + '. ' : '') + 'Consentimiento informado: ' + (p.consentimiento === 'si' ? 'firmado' : p.consentimiento === 'no' ? 'no firmado' : '—') + '.</p>';
+      '<h4>Técnica y calidad</h4><p>' + (p.sedacion ? 'Bajo ' + SEDA[p.sedacion] + ((p.drogas || []).length ? ' con ' + p.drogas.map(function (k) { return DROGAS.filter(function (o) { return o[0] === k; })[0][1].toLowerCase(); }).join(', ') : p.sedacion === 'propofol' ? ' con propofol' : '') + (p.asa ? ', ASA ' + p.asa : '') + (p.sedaPor === 'anest' ? ', a cargo de anestesiología' + (p.anestesia ? ' (' + esc(p.anestesia) + ')' : '') : p.sedaPor === 'endo' ? ', a cargo del endoscopista' : '') + '. ' + (p.toleraProc ? 'Tolerancia ' + p.toleraProc + '. ' : '') + ((p.eventos || []).filter(function (k) { return k !== 'ninguno'; }).length ? 'Eventos: ' + p.eventos.filter(function (k) { return k !== 'ninguno'; }).map(function (k) { return EVENTOS.filter(function (o) { return o[0] === k; })[0][1].toLowerCase(); }).join(', ') + '. ' : (p.eventos || []).indexOf('ninguno') >= 0 ? 'Sin eventos durante la sedación. ' : '') : '') + (p.procesador ? 'Procesador ' + esc(p.procesador) + (p.equipo ? ' con ' + EQUIPO[p.equipo] : '') + '. ' : p.equipo ? 'Endoscopio: ' + EQUIPO[p.equipo] + '. ' : '') + ((p.tec || []).length ? 'Tecnología: ' + p.tec.map(function (t) { return TEC[t]; }).join(', ') + '. ' : '') + 'Consentimiento informado: ' + (p.consentimiento === 'si' ? 'firmado' : p.consentimiento === 'no' ? 'no firmado' : '—') + '.</p>';
     if (vcc) {
       var b = q.boston || {};
       h += '<p>Preparación: ' + (ev.calidad.boston != null ? 'Boston ' + ev.calidad.boston + '/9 (' + b.d + '-' + b.t + '-' + b.i + '), ' + (ev.calidad.adecuada ? 'adecuada' : 'inadecuada') : '—') + '. ' + (q.ciego === 'si' ? 'Se alcanza el ciego' + (q.ileon === 'si' ? ' y se explora el íleon terminal' : '') + '.' : q.ciego === 'no' ? 'No se alcanza el ciego' + (q.motivo ? ' (' + esc(q.motivo) + ')' : '') + '.' : '') + (q.retirada ? ' Tiempo de retirada: ' + esc(q.retirada) + ' min.' : '') + (q.retro === 'si' ? ' Retrovisión rectal realizada.' : '') + '</p>';
@@ -254,10 +279,13 @@
     if (e.cierre.compl && e.cierre.compl !== 'no') h += '<h4>Complicaciones</h4><p>' + esc({ sang: 'Sangrado', perf: 'Perforación', sed: 'Relacionada con sedación', otra: 'Otra' }[e.cierre.compl]) + (e.cierre.complTxt ? ': ' + esc(e.cierre.complTxt) : '') + '.</p>';
     else if (e.cierre.compl === 'no') h += '<p class="meta">Sin complicaciones inmediatas.</p>';
     if ((e.fotos || []).length) h += '<h4>Imágenes</h4><div class="fotos">' + e.fotos.map(function (f) { return '<img src="' + f + '">'; }).join('') + '</div>';
+    var alSM = ev.alertas.filter(function (a) { return a.tipo !== 'info'; });
+    h += '<h4>Segunda mirada</h4><div class="sm-caja"><div><b>Revisión automática</b>' + (alSM.length ? '<ul>' + alSM.slice(0, 5).map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul>' + (alSM.length > 5 ? '<small>+ ' + (alSM.length - 5) + ' más en la app</small>' : '') : '<p>Sin incoherencias: clasificaciones, conducta e intervalo según guías.</p>') + '</div>' +
+      (e.ia ? '<div class="sm-ia"><b>Opinión de la IA (orientativa)</b><p>' + esc(e.ia.texto) + '</p><small>' + esc(e.ia.fuente) + ' · resumen sin datos personales · no reemplaza el criterio médico</small></div>' : '') + '</div>';
     var refs = []; dxs.forEach(function (x) { (x.refs || []).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); }); });
     if (refs.length) h += '<p class="meta" style="margin-top:12px;font-size:11.5px">Clasificaciones y guías: ' + esc(refs.join(' · ')) + '. Los diagnósticos ópticos son presuntivos hasta la anatomía patológica.</p>';
-    h += '<div class="firma"><div>' + (e.cierre.firma ? '<img src="' + e.cierre.firma + '">' : '<div style="height:50px"></div>') + '<div style="border-top:1px solid var(--tinta);padding-top:4px;min-width:220px">' + esc(p.endoscopista || '') + '<br>' + esc(e.cierre.especialidad || '') + (e.cierre.matricula ? ' · M.P. ' + esc(e.cierre.matricula) : '') + '</div></div></div>';
-    h += '<p class="no-imp" style="margin-top:18px"><button class="btn prim" data-imp="medico">Imprimir / PDF</button></p></div>';
+    h += '<div class="firma"><div>' + (e.cierre.firma ? '<img src="' + e.cierre.firma + '">' : '<div style="height:50px"></div>') + '<div style="border-top:1px solid var(--tinta);padding-top:4px;min-width:220px">' + esc(e.cierre.especialidad || '') + (e.cierre.matricula ? ' · M.P. ' + esc(e.cierre.matricula) : '') + '</div></div></div>';
+    h += '<p class="no-imp" style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" data-imp="ambas">PDF completo (médico + paciente)</button><button class="btn" data-imp="medico">Solo hoja del médico</button></p></div>';
     return h;
   }
 
@@ -286,7 +314,7 @@
     h += '<div class="alarma"><h3>Consultá a la guardia si tenés</h3><ul><li>Dolor de panza fuerte o que aumenta</li><li>Fiebre</li><li>' + (vcc ? 'Sangrado por el ano en cantidad (puede pasar hasta 2 semanas después de sacar pólipos)' : 'Vómitos con sangre o materia fecal negra') + '</li><li>Vómitos que no paran o panza muy hinchada</li><li>Dificultad para respirar o dolor de pecho</li></ul>' +
       (e.paciente.sedacion && e.paciente.sedacion !== 'topica' ? '<p style="margin:6px 0 0">Recibiste sedación: hoy no manejes ni firmes papeles importantes.</p>' : '') + '</div>';
     h += '<div class="aviso-ia">Este resumen explica tu informe en palabras simples. No reemplaza la consulta con tu médico, que conoce toda tu historia.</div>';
-    h += '<p class="no-imp" style="margin-top:14px"><button class="btn prim" data-imp="paciente">Imprimir / PDF para el paciente</button></p></div>';
+    h += '<p class="no-imp" style="margin-top:14px"><button class="btn prim" data-imp="paciente">PDF para el paciente</button></p></div>';
     return h;
   }
 
@@ -304,6 +332,8 @@
     h += '<div class="ia-caja"><b>Segunda opinión con IA</b><div style="font-size:13px;opacity:.85;margin-top:4px">Se usa solo un resumen <u>sin nombre, DNI ni fechas</u>. La IA del navegador trabaja dentro de este equipo y es gratuita.</div>' +
       '<button class="btn prim" data-ia="local"' + (S.ia.estado === 'pensando' ? ' disabled' : '') + '>' + (S.ia.estado === 'pensando' ? 'Pensando…' : 'Preguntar a la IA del navegador') + '</button><button class="btn osc" data-ia="copiar">Copiar para Gemini</button>' +
       (S.ia.texto ? '<div class="res">' + esc(S.ia.texto) + '</div>' : '') +
+      (S.est.ia ? '<div class="res"><b>Opinión guardada en el informe</b> · ' + esc(S.est.ia.fuente) + '\n\n' + esc(S.est.ia.texto) + '</div><button class="btn osc chico" data-ia="quitar">Quitar del informe</button>' : '') +
+      '<details style="margin-top:10px"' + (S.est.ia ? '' : ' open') + '><summary style="cursor:pointer;font-size:13px">¿Usaste Gemini? Pegá acá su respuesta para que quede en el informe</summary><textarea id="iaPegar" style="width:100%;min-height:90px;margin-top:8px;border-radius:10px;border:0;padding:10px;font-size:16px" placeholder="Pegar la respuesta de Gemini"></textarea><button class="btn prim chico" data-ia="pegar">Guardar en el informe</button></details>' +
       '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">Ver el resumen anónimo que se usa</summary><div class="res">' + esc(resumen) + '</div></details></div>' +
       '<div class="aviso-ia">La IA no reemplaza al médico: puede equivocarse y no ve las imágenes. Usala como una segunda lectura para pensar diferenciales, no como diagnóstico.</div></div>';
     return h;
@@ -331,10 +361,11 @@
     try {
       if (api.availability) { var disp = await api.availability(); if (disp === 'unavailable') throw new Error('La IA del navegador no está disponible en este equipo.'); }
       var ses = await api.create({ initialPrompts: [{ role: 'system', content: INSTR }], expectedInputs: [{ type: 'text', languages: ['es'] }], expectedOutputs: [{ type: 'text', languages: ['es'] }] });
-      S.ia.texto = await ses.prompt(L.resumenAnonimo(S.est, S.ev));
+      var resp = await ses.prompt(L.resumenAnonimo(S.est, S.ev));
+      S.est.ia = { texto: resp, fuente: 'IA del navegador', cuando: Date.now() };
       ses.destroy && ses.destroy();
     } catch (err) { S.ia.texto = 'No se pudo usar la IA del navegador: ' + (err && err.message ? err.message : err) + '. Probá «Copiar para Gemini».'; }
-    S.ia.estado = ''; pintarInforme();
+    S.ia.estado = ''; if (S.est.ia && S.est.ia.cuando > Date.now() - 5000) cambio(true); else pintarInforme();
   }
   function iaCopiar() {
     var t = INSTR + '\n\nINFORME (anónimo):\n' + L.resumenAnonimo(S.est, S.ev);
@@ -375,6 +406,35 @@
   }
 
   /* ---------- diálogos ---------- */
+  /* ---------- PDF con el diseño nuevo (pdf.js), en vista previa ---------- */
+  function cfgPDF(e) {
+    var p = e.paciente, tec = (p.tec || []).filter(function (k) { return !(k === 'zoom' && /z$/.test(p.equipo || '')); }).map(function (k) { return TEC[k]; }).filter(Boolean);
+    var eq = [p.procesador, p.equipo ? EQUIPO[p.equipo].replace(/ \(.*\)$/, '').replace('Fujifilm ', '') : ''].filter(Boolean).join(' · ') + (tec.length ? ' (' + tec.join(', ') + ')' : '');
+    var seda = '';
+    if (p.sedacion) {
+      seda = SEDA[p.sedacion].charAt(0).toUpperCase() + SEDA[p.sedacion].slice(1);
+      var dr = (p.drogas || []).map(function (k) { var o = DROGAS.filter(function (x) { return x[0] === k; })[0]; return o ? o[1].toLowerCase() : ''; }).filter(Boolean);
+      if (dr.length) seda += ' con ' + dr.join(', '); else if (p.sedacion === 'propofol') seda += ' con propofol';
+      if (p.asa) seda += ' · ASA ' + p.asa;
+      if (p.sedaPor === 'anest') seda += ' · anestesiología';
+    }
+    var evs = (p.eventos || []).filter(function (k) { return k !== 'ninguno'; });
+    if (evs.length) seda += ' · eventos: ' + evs.map(function (k) { var o = EVENTOS.filter(function (x) { return x[0] === k; })[0]; return o ? o[1].toLowerCase() : k; }).join(', ');
+    return { inst: e.cierre.institucion || AJ.institucion, equipo: eq, seda: seda, sedaEvento: evs.length > 0 };
+  }
+  function verPDF(modo) {
+    var e = S.est, ev = L.evaluar(e);
+    var html = LUMEN_PDF.documento(e, ev, modo, cfgPDF(e));
+    var cap = document.createElement('div'); cap.className = 'vista-pdf';
+    cap.innerHTML = '<div class="vp-barra"><b>' + (modo === 'paciente' ? 'PDF para el paciente' : modo === 'medico' ? 'Hoja del médico' : 'PDF completo') + '</b>' + (e.firmado ? '' : '<span class="sello">Borrador: todavía no está firmado</span>') + '<span style="flex:1"></span><button class="btn prim" data-vp="imp">Imprimir / Guardar PDF</button><button class="btn" data-vp="cerrar">Cerrar</button></div><iframe title="Vista previa del PDF"></iframe>';
+    document.body.appendChild(cap);
+    var fr = cap.querySelector('iframe'); fr.srcdoc = html;
+    cap.addEventListener('click', function (x) {
+      var b = x.target.closest('[data-vp]'); if (!b) return;
+      if (b.dataset.vp === 'cerrar') { cap.remove(); return; }
+      try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (err) { var w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); w.focus(); w.print(); } }
+    });
+  }
   function dialogo(html, alAbrir) {
     var v = document.createElement('div'); v.className = 'velo'; v.innerHTML = '<div class="dialogo">' + html + '</div>';
     v.addEventListener('click', function (e) { if (e.target === v || e.target.dataset.cerrar) v.remove(); });
@@ -406,9 +466,9 @@
   /* ---------- ejemplos (pacientes ficticios) ---------- */
   function todosVistos(t) { var v = {}; L.SEG[t].forEach(function (s) { v[s.id] = 1; }); return v; }
   var EJEMPLOS = [
-    { t: 'VEDA · úlcera con vaso visible y H. pylori', f: function () { var e = nuevo('eda', { nombre: 'Paciente de ejemplo A', edad: 58, sexo: 'M', indicacion: 'Melena y anemia aguda (Hb 8,9 g/dl). Consumo de AINE.', endoscopista: 'Dr. Claudio A. Ravasi', consentimiento: 'si', sedacion: 'propofol', equipo: 'gastroT', urgente: 'si', antiag: 'no' }); e.calidad = { visual: 'buena', retro: 'si', tiempo: 14 }; e.vistos = todosVistos('eda'); e.hallazgos = [{ id: uid(), tipo: 'ulcera', seg: 'bulbo', d: { mm: 14, forrest: 'IIa', bordes: 'reg', hemo: 'dual' } }, { id: uid(), tipo: 'gastropatia', seg: 'antro', d: { kimura: 'C2', hp: 'pos', sydney: 'si', signos: ['nodular'] } }, { id: uid(), tipo: 'hernia', seg: 'uge', d: { cm: 3, hill: 'III' } }]; return e; } },
-    { t: 'VCC · lesión serrada y adenoma de 12 mm', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo B', edad: 62, sexo: 'F', indicacion: 'Rastreo de cáncer colorrectal, riesgo promedio.', endoscopista: 'Dr. Claudio A. Ravasi', consentimiento: 'si', sedacion: 'propofol', equipo: 'colono', tec: ['nbi'], prep: 'peg2', tolera: 'buena', famCCR: 'no' }); e.calidad = { boston: { d: 2, t: 3, i: 3 }, ciego: 'si', ileon: 'si', retro: 'si', retirada: 9 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 8, n: 1, paris: '0-IIa', nice: '1', wasp: ['nube', 'borde'], moco: 'si', imp: 'ssl', res: 'fria', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'polipo', seg: 'sigma', d: { mm: 12, n: 1, paris: '0-Isp', nice: '2', jnet: '2A', imp: 'adenoma', res: 'caliente', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'diverticulos', seg: 'sigma', d: { grado: 'mod', compl: 'no' } }, { id: uid(), tipo: 'hemorroides', seg: 'anal', d: { gol: 'II' } }]; return e; } },
-    { t: 'VCC · LST-NG pseudodeprimida (para ver la segunda mirada)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo C', edad: 71, sexo: 'M', indicacion: 'Test de sangre oculta positivo.', endoscopista: 'Dr. Claudio A. Ravasi', consentimiento: 'si', sedacion: 'propofol', equipo: 'colonoT', tec: ['nbi', 'magn'] }); e.calidad = { boston: { d: 2, t: 2, i: 3 }, ciego: 'si', retro: 'si', retirada: 5 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'transv', d: { mm: 28, n: 1, paris: '0-IIc', lst: 'NGPD', nice: '2', jnet: '2B', imp: 'adenoma', res: 'emrf', completa: 'dudosa', recup: 'si', tatuaje: 'no' } }, { id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 11, n: 1, paris: '0-IIa', nice: '1', imp: 'hp', res: 'fria', recup: 'si' } }]; return e; } }
+    { t: 'VEDA · úlcera con vaso visible y H. pylori', f: function () { var e = nuevo('eda', { nombre: 'Paciente de ejemplo A', edad: 58, sexo: 'M', indicacion: 'Melena y anemia aguda (Hb 8,9 g/dl). Consumo de AINE.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'g700', urgente: 'si', antiag: 'no' }); e.calidad = { visual: 'buena', retro: 'si', tiempo: 14 }; e.vistos = todosVistos('eda'); e.hallazgos = [{ id: uid(), tipo: 'ulcera', seg: 'bulbo', d: { mm: 14, forrest: 'IIa', bordes: 'reg', hemo: 'dual' } }, { id: uid(), tipo: 'gastropatia', seg: 'antro', d: { kimura: 'C2', hp: 'pos', sydney: 'si', signos: ['nodular'] } }, { id: uid(), tipo: 'hernia', seg: 'uge', d: { cm: 3, hill: 'III' } }]; return e; } },
+    { t: 'VCC · lesión serrada y adenoma de 12 mm', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo B', edad: 62, sexo: 'F', indicacion: 'Rastreo de cáncer colorrectal, riesgo promedio.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700', tec: ['bli'], prep: 'peg2', tolera: 'buena', famCCR: 'no' }); e.calidad = { boston: { d: 2, t: 3, i: 3 }, ciego: 'si', ileon: 'si', retro: 'si', retirada: 9 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 8, n: 1, paris: '0-IIa', nice: '1', wasp: ['nube', 'borde'], moco: 'si', imp: 'ssl', res: 'fria', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'polipo', seg: 'sigma', d: { mm: 12, n: 1, paris: '0-Isp', nice: '2', jnet: '2A', imp: 'adenoma', res: 'caliente', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'diverticulos', seg: 'sigma', d: { grado: 'mod', compl: 'no' } }, { id: uid(), tipo: 'hemorroides', seg: 'anal', d: { gol: 'II' } }]; return e; } },
+    { t: 'VCC · LST-NG pseudodeprimida (para ver la segunda mirada)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo C', edad: 71, sexo: 'M', indicacion: 'Test de sangre oculta positivo.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700z', tec: ['bli', 'zoom'] }); e.calidad = { boston: { d: 2, t: 2, i: 3 }, ciego: 'si', retro: 'si', retirada: 5 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'transv', d: { mm: 28, n: 1, paris: '0-IIc', lst: 'NGPD', nice: '2', jnet: '2B', imp: 'adenoma', res: 'emrf', completa: 'dudosa', recup: 'si', tatuaje: 'no' } }, { id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 11, n: 1, paris: '0-IIa', nice: '1', imp: 'hp', res: 'fria', recup: 'si' } }]; return e; } }
   ];
   function verEjemplos() {
     dialogo('<h3>Casos de ejemplo</h3><p class="meta">Pacientes ficticios para ver cómo trabaja la app. Reemplazan el estudio en pantalla.</p><div class="lista-guardados">' + EJEMPLOS.map(function (x, i) { return '<button data-ej="' + i + '">' + esc(x.t) + '</button>'; }).join('') + '</div><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
@@ -455,9 +515,11 @@
       if (!cv.dataset.usado) { toast('Firmá en el recuadro primero.'); return; }
       S.est.cierre.firma = cv.toDataURL('image/png'); if (d.firma === 'guardar') escribir(CLAVE_FIRMA, S.est.cierre.firma); cambio(); return;
     }
-    if (d.imp) { document.body.dataset.imp = d.imp; window.print(); return; }
+    if (d.imp) { verPDF(d.imp); return; }
     if (d.ia === 'local') { iaLocal(); return; }
     if (d.ia === 'copiar') { iaCopiar(); return; }
+    if (d.ia === 'pegar') { var tx = ($('#iaPegar') || {}).value || ''; if (tx.trim().length < 10) { toast('Pegá primero la respuesta.'); return; } S.est.ia = { texto: tx.trim(), fuente: 'Gemini', cuando: Date.now() }; cambio(true); toast('Opinión de IA guardada: sale en el informe y en el PDF.'); return; }
+    if (d.ia === 'quitar') { delete S.est.ia; cambio(true); return; }
   });
   document.addEventListener('input', function (e) {
     var t = e.target, d = t.dataset;
@@ -479,6 +541,7 @@
   $('#bNuevo').onclick = function () { if (S.est.hallazgos.length && !S.est.firmado && !confirm('¿Empezar un estudio nuevo? El borrador actual se guarda en «Guardados».')) return; if (S.est.paciente.nombre) guardarEnLista(); S.est = nuevo(S.est.tipo); S.seg = null; S.pes = 'paciente'; S.ia = { estado: '', texto: '' }; cambio(); irMovil('colEditor'); };
   $('#bEjemplos').onclick = verEjemplos;
   $('#bGuardados').onclick = verGuardados;
+  $('#bIA').onclick = function () { S.vista = 'segunda'; pintarInforme(); irMovil('colInforme'); var c = $('#colInforme'); if (c && window.innerWidth > 760) c.scrollIntoView({ behavior: 'smooth' }); };
   $('#bFirmar').onclick = firmar;
   $('#bNormales').onclick = function () { var n = 0; L.SEG[S.est.tipo].forEach(function (s) { if (!S.est.vistos[s.id] && !S.est.hallazgos.some(function (h) { return h.seg === s.id; })) { S.est.vistos[s.id] = 1; n++; } }); cambio(); toast(n ? n + ' estaciones marcadas como normales.' : 'No quedaban estaciones sin evaluar.'); };
   window.addEventListener('afterprint', function () { delete document.body.dataset.imp; });
