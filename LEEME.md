@@ -27,3 +27,9 @@ Todo queda en el equipo (localStorage). No hay servidor ni base de datos. No usa
 - Sedación y anestesia en bloque propio (nivel, drogas, ASA, a cargo de, tolerancia, eventos).
 - Ajustes de próxima colonoscopía explicados; USMSTF respeta el rastreo de 5 años de la unidad.
 - Botón «✦ Segunda mirada IA» siempre visible; la respuesta de Gemini se puede pegar y queda en el informe.
+
+## 0.2.1 (18-12-2026)
+- Aclaración en el informe, el PDF del médico y el del paciente: los diagnósticos ópticos con el endoscopio y la cromoendoscopía digital son orientativos y deben corroborarse o rectificarse por histopatología u otro estudio que indique el médico tratante.
+- La firma ya no se pierde al moverse entre estaciones o solapas ni al guardar la opinión de la IA.
+- Segunda opinión con IA como un buscador: la pregunta viene escrita con el caso anónimo, se puede editar y «✦ Preguntar» abre el Modo IA de Google con la respuesta. También ChatGPT, Gemini (copia y abre) y la IA de Chrome si está. La respuesta se pega y queda en el informe y el PDF.
+- Logo nuevo (luz del colon con su luz al fondo y un punto coral de hallazgo): en la barra, en el PDF, en la pestaña y como ícono al instalarla (Dock de la Mac, celular). manifest.webmanifest y carpeta iconos/.

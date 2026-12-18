@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.2.0';
+  var VERSION = '0.2.1';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -858,7 +858,7 @@ var LUMEN = (function () {
     var p = est.paciente || {};
     var l = [];
     l.push('Estudio: ' + (est.tipo === 'vcc' ? 'colonoscopía' : 'endoscopía digestiva alta') + '. Edad: ' + (p.edad || '?') + '. Sexo: ' + (p.sexo || '?') + '.');
-    l.push('Indicación: ' + (p.indicacion || '?') + '.');
+    l.push('Indicación: ' + String(p.indicacion || '?').replace(/[.\s]+$/, '') + '.');
     if (ev.calidad.ok.length) l.push('Calidad: ' + ev.calidad.ok.join('; ') + '.');
     ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + h.tecnico); });
     if (!ev.hallazgos.length) l.push('Sin hallazgos patológicos.');
