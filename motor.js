@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.4';
+  var VERSION = '0.3.5';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -53,8 +53,8 @@ var LUMEN = (function () {
 
   var TIPOS = {
     /* ===== ALTA ===== */
-    esofagitis: { e: 'eda', n: 'Esofagitis erosiva', ic: '◐', segs: ['esof_inf', 'uge', 'esof_med'],
-      campos: [{ k: 'la', l: 'Los Ángeles', t: 'chips', req: 1, ops: [['A', 'A · erosión <5 mm'], ['B', 'B · >5 mm sin confluir'], ['C', 'C · confluye <75 %'], ['D', 'D · ≥75 % circunferencia']] }] },
+    esofagitis: { e: 'eda', n: 'Esofagitis por reflujo (Los Ángeles)', ic: '◐', segs: ['esof_inf', 'uge', 'esof_med'],
+      campos: [{ k: 'la', l: 'Clasificación de Los Ángeles', t: 'chips', req: 1, ops: [['A', 'A · erosiones ≤5 mm que no pasan de un pliegue a otro'], ['B', 'B · al menos una >5 mm, sin pasar de un pliegue a otro'], ['C', 'C · continuas entre 2 o más pliegues, <75 % de la circunferencia'], ['D', 'D · ≥75 % de la circunferencia']] }] },
     barrett: { e: 'eda', n: 'Esófago de Barrett', ic: '▤', segs: ['uge', 'esof_inf'],
       campos: [
         { k: 'C', l: 'Praga C (circunferencial)', t: 'num', u: 'cm', req: 1 },
@@ -69,7 +69,7 @@ var LUMEN = (function () {
         { k: 'cameron', l: 'Erosiones de Cameron', t: 'chips', ops: SN }] },
     varices_e: { e: 'eda', n: 'Várices esofágicas', ic: '≋', segs: ['esof_inf', 'esof_med', 'uge'],
       campos: [
-        { k: 'tam', l: 'Tamaño', t: 'chips', req: 1, ops: [['peq', 'Pequeñas (<5 mm)'], ['gra', 'Grandes (≥5 mm)']] },
+        { k: 'paquet', l: 'Clasificación de Paquet', t: 'chips', req: 1, ops: [['I', 'I · mínima protrusión, rectas, 1 cuadrante o telangiectasias'], ['II', 'II · moderada protrusión, 2 cuadrantes, rectas o en rosario'], ['III', 'III · 3 cuadrantes, tortuosas, hasta la mitad de la luz'], ['IV', 'IV · 4 cuadrantes, gruesas, más de la mitad de la luz']] },
         { k: 'rojos', l: 'Signos rojos', t: 'chips', req: 1, ops: SN },
         { k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: [['no', 'No'], ['reciente', 'Estigma reciente'], ['activo', 'Activo']] },
         { k: 'lig', l: 'Ligadura realizada', t: 'chips', ops: SN }] },
@@ -173,6 +173,13 @@ var LUMEN = (function () {
         { k: 'tatuaje', l: 'Marcación con tinta china (tatuaje)', t: 'chips', req: 1, ops: SN }] },
 
     /* ===== AMBOS ===== */
+    gave: { e: 'eda', n: 'Ectasia vascular antral (GAVE)', ic: '⁂', segs: ['antro', 'piloro'],
+      campos: [
+        { k: 'patron', l: 'Patrón', t: 'chips', req: 1, ops: [['estriado', 'Estriado («estómago en sandía»)'], ['difuso', 'Difuso (en panal)'], ['nodular', 'Nodular']] },
+        { k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: [['no', 'No'], ['anemia', 'Anemia o sangrado lento'], ['activo', 'Sangrado activo']] },
+        { k: 'contexto', l: 'Contexto clínico', t: 'chips', ops: [['cirrosis', 'Cirrosis'], ['esclero', 'Esclerosis sistémica'], ['erc', 'Insuficiencia renal crónica'], ['ninguno', 'Ninguno conocido']] },
+        { k: 'trat', l: 'Tratamiento endoscópico', t: 'chips', req: 1, ops: [['no', 'No'], ['apc', 'Argón plasma (APC)'], ['lig', 'Ligadura con bandas'], ['rfa', 'Radiofrecuencia']] },
+        { k: 'bx', l: 'Biopsias', t: 'chips', ops: SN }] },
     angio: { e: 'ambos', n: 'Angiodisplasia', ic: '✶', segs: null,
       campos: [{ k: 'n', l: 'Cantidad', t: 'num', u: 'lesiones', req: 1 },
         { k: 'sangrado', l: 'Sangrado', t: 'chips', req: 1, ops: SN },
@@ -220,6 +227,7 @@ var LUMEN = (function () {
     if (!t) return f;
     t.campos.forEach(function (c) {
       if (!c.req) return;
+      if (c.k === 'paquet' && h.d.tam) return; /* informe viejo con tamaño en mm */
       var v = h.d[c.k];
       if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) f.push(c.l);
     });
@@ -316,10 +324,12 @@ var LUMEN = (function () {
   };
 
   EV.varices_e = function (d) {
-    var r = R({ refs: ['Baveno VII'] });
-    var gra = d.tam === 'gra';
-    r.titulo = 'Várices esofágicas ' + (gra ? 'grandes' : 'pequeñas') + (d.rojos === 'si' ? ' con signos rojos' : '');
-    r.tecnico = 'Várices esofágicas ' + (gra ? 'grandes (≥5 mm)' : 'pequeñas (<5 mm)') + ', signos rojos: ' + d.rojos + ', sangrado: ' + d.sangrado + (d.lig === 'si' ? '. Se realiza ligadura con bandas.' : '.');
+    var r = R({ refs: ['Paquet', 'Baveno VII'] });
+    /* Paquet III-IV se toman como «grandes» para la conducta de Baveno VII; los datos viejos traen tamaño en mm */
+    var pq = d.paquet || '', gra = pq ? (pq === 'III' || pq === 'IV') : d.tam === 'gra';
+    var desc = pq ? 'grado ' + pq + ' de Paquet' : (gra ? 'grandes (≥5 mm)' : 'pequeñas (<5 mm)');
+    r.titulo = 'Várices esofágicas ' + (pq ? 'Paquet ' + pq : (gra ? 'grandes' : 'pequeñas')) + (d.rojos === 'si' ? ' con signos rojos' : '');
+    r.tecnico = 'Várices esofágicas ' + desc + (pq ? ' (' + ({ I: 'mínima protrusión, rectas, en un cuadrante', II: 'moderada protrusión, en dos cuadrantes', III: 'tortuosas, en tres cuadrantes, hasta la mitad de la luz', IV: 'gruesas, en cuatro cuadrantes, más de la mitad de la luz' })[pq] + ')' : '') + ', signos rojos: ' + d.rojos + ', sangrado: ' + d.sangrado + (d.lig === 'si' ? '. Se realiza ligadura con bandas.' : '.');
     r.dx = 'Hipertensión portal con várices esofágicas';
     r.paciente = 'Hay venas dilatadas en el esófago, por aumento de la presión en la circulación del hígado.';
     r.significa = 'Pueden sangrar. Hay tratamientos que bajan mucho ese riesgo.';
@@ -680,6 +690,26 @@ var LUMEN = (function () {
     return r;
   };
 
+  EV.gave = function (d) {
+    var r = R({ refs: ['GAVE'] }), PAT = { estriado: 'patrón estriado («estómago en sandía»)', difuso: 'patrón difuso (en panal)', nodular: 'patrón nodular' }, TR = { apc: 'argón plasma', lig: 'ligadura con bandas', rfa: 'radiofrecuencia' };
+    var sangra = d.sangrado === 'anemia' || d.sangrado === 'activo';
+    r.titulo = 'Ectasia vascular antral (GAVE), ' + PAT[d.patron];
+    r.tecnico = 'Ectasia vascular gástrica antral, ' + PAT[d.patron] + '. Sangrado: ' + ({ no: 'no', anemia: 'anemia o sangrado lento', activo: 'activo' })[d.sangrado] + '.' + (TR[d.trat] ? ' Se trata con ' + TR[d.trat] + '.' : '') + (d.bx === 'si' ? ' Se toman biopsias.' : '');
+    r.dx = 'Ectasia vascular gástrica antral (GAVE)';
+    r.nivel = d.sangrado === 'activo' ? 3 : d.sangrado === 'anemia' ? 2 : 1;
+    r.paciente = 'En la parte final del estómago hay vasos sanguíneos chiquitos dilatados (se lo llama «estómago en sandía»).';
+    r.significa = 'Pueden sangrar de a poco y dar anemia. Si pasa, se tratan con la cámara.';
+    r.tratamiento = sangra ? ['Tratamiento endoscópico: argón plasma (APC) de primera elección; alternativas: ligadura con bandas o radiofrecuencia', 'Hierro (oral o endovenoso) y control de hemoglobina'] : ['Sin tratamiento endoscópico si no hay anemia ni sangrado', 'Control de hemoglobina'];
+    if (sangra && TR[d.trat]) { r.seguimiento = 'Nuevas sesiones cada 4 a 6 semanas hasta controlar la anemia.'; r.meses = 1; }
+    else r.seguimiento = 'Control de hemoglobina; nueva endoscopía si aparece anemia o sangrado.';
+    r.pronostico = 'Suele necesitar varias sesiones; puede volver a aparecer.';
+    if (sangra && !TR[d.trat]) alerta(r, 'warn', 'GAVE con anemia o sangrado sin tratamiento endoscópico registrado: si no se trató, dejarlo explicado.');
+    if (d.contexto === 'cirrosis') alerta(r, 'info', 'Con cirrosis: diferenciar de la gastropatía hipertensiva portal (predomina en fondo y cuerpo, en mosaico). El GAVE no mejora con betabloqueantes ni con TIPS.');
+    if (d.patron === 'nodular' && d.bx !== 'si') alerta(r, 'info', 'Patrón nodular: las biopsias ayudan a confirmarlo y a descartar otras lesiones.');
+    r.diferencial = ['Gastropatía hipertensiva portal', 'Gastritis erosiva'];
+    return r;
+  };
+
   EV.angio = function (d, ctx, seg) {
     var r = R({ refs: [] });
     r.titulo = (num(d.n) > 1 ? d.n + ' angiodisplasias' : 'Angiodisplasia') + ' en ' + segNombre(seg).toLowerCase();
@@ -844,17 +874,23 @@ var LUMEN = (function () {
     sinVer.forEach(function (s) { alertas.push({ tipo: 'warn', txt: s.n + ': sin evaluar (marcar normal o cargar hallazgo).', donde: 'Recorrido' }); });
 
     /* completitud */
-    var total = 0, hecho = 0;
-    var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'];
-    reqP.forEach(function (k) { total++; if (p[k]) hecho++; });
+    var total = 0, hecho = 0, faltan = [];
+    var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'], NOMP = { nombre: 'Apellido y nombre del paciente', edad: 'Edad', fecha: 'Fecha del estudio', indicacion: 'Indicación', endoscopista: 'Endoscopista', consentimiento: 'Consentimiento informado' };
+    reqP.forEach(function (k) { total++; if (p[k]) hecho++; else faltan.push({ txt: NOMP[k], pes: 'paciente' }); });
     total += segs.length; hecho += segs.length - sinVer.length;
-    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length; total += rq; hecho += rq - faltantes(h).length; });
-    if (est.tipo === 'vcc') { total += 4; var b = (est.calidad || {}).boston || {}; hecho += (b.d != null && b.d !== '' ? 1 : 0) + (b.t != null && b.t !== '' ? 1 : 0) + (b.i != null && b.i !== '' ? 1 : 0) + ((est.calidad || {}).ciego ? 1 : 0); }
-    else { total += 1; hecho += (est.calidad || {}).visual ? 1 : 0; }
+    sinVer.forEach(function (s) { faltan.push({ txt: s.n + ': sin evaluar (marcar Normal o cargar el hallazgo)', pes: 'segmento', seg: s.id }); });
+    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length, fl = faltantes(h); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
+    if (est.tipo === 'vcc') {
+      total += 4; var b = (est.calidad || {}).boston || {}, bd = b.d != null && b.d !== '', bt = b.t != null && b.t !== '', bi = b.i != null && b.i !== '', ci = !!(est.calidad || {}).ciego;
+      hecho += (bd ? 1 : 0) + (bt ? 1 : 0) + (bi ? 1 : 0) + (ci ? 1 : 0);
+      if (!bd) faltan.push({ txt: 'Boston del colon derecho', pes: 'calidad' }); if (!bt) faltan.push({ txt: 'Boston del colon transverso', pes: 'calidad' }); if (!bi) faltan.push({ txt: 'Boston del colon izquierdo', pes: 'calidad' }); if (!ci) faltan.push({ txt: 'Si se llegó al ciego', pes: 'calidad' });
+    }
+    else { total += 1; if ((est.calidad || {}).visual) hecho += 1; else faltan.push({ txt: 'Calidad de la visualización (Buena / Regular / Mala)', pes: 'calidad' }); }
+    total += 1; if ((est.cierre || {}).firma || est.firmado) hecho += 1; else faltan.push({ txt: 'Firma del endoscopista (dibujarla o subir la imagen guardada)', pes: 'cierre' });
     var completitud = total ? Math.round(100 * hecho / total) : 0;
 
     var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
-    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, sinVer: sinVer, errores: errores, version: VERSION };
+    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, version: VERSION };
   }
 
   /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
@@ -870,6 +906,14 @@ var LUMEN = (function () {
     return l.join('\n');
   }
 
-  return { VERSION: VERSION, SEG: SEG, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, vigilanciaColon: vigilanciaColon };
+  /* Orden topográfico: el mismo de la columna «Recorrido»; en la misma estación, lo más importante primero */
+  function ordenRecorrido(hs, tipo) {
+    var idx = {}; (SEG[tipo] || []).forEach(function (s, i) { idx[s.id] = i; });
+    return hs.map(function (h, i) { return [h, i]; }).sort(function (a, b) {
+      var x = idx[a[0].seg], y = idx[b[0].seg]; x = x == null ? 99 : x; y = y == null ? 99 : y;
+      return (x - y) || ((b[0].nivel || 0) - (a[0].nivel || 0)) || (a[1] - b[1]);
+    }).map(function (p) { return p[0]; });
+  }
+  return { VERSION: VERSION, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, vigilanciaColon: vigilanciaColon };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

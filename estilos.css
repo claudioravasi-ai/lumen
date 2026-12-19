@@ -433,3 +433,10 @@ body.noche .chip.multi.on { background: var(--cian); border-color: #8ff0e5; colo
 body.noche .chip.on .paris-ic path[stroke="#8796a3"] { stroke: #04211e; }
 body.noche .seda-op.on small { color: #0b3d38; }
 body.noche .interr button.on { background: var(--n0); border-color: var(--n0); color: #fff; font-weight: 700; }
+
+/* 0.3.5 · «Firmar» incompleto: se ve apagado pero dice qué falta */
+#bFirmar.apagado { opacity: .55; filter: saturate(.4); }
+.faltan-lista { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.faltan-lista .falta-ir { text-align: left; justify-content: flex-start; min-height: 44px; white-space: normal; line-height: 1.3; }
+
+.sm-caja small { font-size: 12px; }

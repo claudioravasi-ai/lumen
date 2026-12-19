@@ -5,9 +5,9 @@ App para el informe diario de VEDA y VCC: el endoscopista recorre la «línea» 
 - **Informe médico** (descripción por segmento, frascos numerados, diagnóstico, pronóstico, tratamiento aconsejado y seguimiento con fecha).
 - **Versión para el paciente** (qué vimos, qué significa, qué sigue, próximo control y señales de alarma).
 - **Segunda mirada**: revisión automática de coherencia (p. ej. NICE 1 con «adenoma», WASP ≥2, JNET 2B resecado en fragmentos, Forrest IIa sin hemostasia, Barrett sin Seattle, Boston inadecuado, retirada < 6 min) + segunda opinión con IA gratuita (IA del navegador Chrome o copiar a Gemini) usando un resumen **sin nombre, DNI ni fechas**.
-- **Clasificaciones**: París, LST, NICE, JNET, Kudo, WASP, Los Ángeles, Praga, Hill, Forrest, Baveno/Sarin, Kimura-Takemoto, VS/MESDA-G, EREFS, Boston, Mayo, Rutgeerts, Goligher.
+- **Clasificaciones**: París, LST, NICE, JNET, Kudo, WASP, Los Ángeles, Praga, Hill, Forrest, Paquet/Baveno/Sarin, Kimura-Takemoto, VS/MESDA-G, EREFS, Boston, Mayo, Rutgeerts, Goligher.
 
-El botón **Firmar** se enciende recién cuando el informe está 100 % completo (todas las estaciones evaluadas y los datos obligatorios). Si hay advertencias importantes, pide confirmación y deja constancia.
+El botón **Firmar** firma recién cuando el informe está 100 % completo (todas las estaciones evaluadas, los datos obligatorios y la firma del endoscopista). Mientras falte algo se ve apagado; al tocarlo muestra la lista de lo que falta y cada renglón lleva al lugar donde se completa. Si hay advertencias importantes, pide confirmación y deja constancia.
 
 Guías del motor (las mismas ya verificadas en METRIA): ESGE 2020 / USMSTF 2020 (pólipos), ESGE 2019 (preparación), ESGE 2023 (Barrett), MAPS III 2025 (estómago), ACG 2022 (ERGE), ESGE 2021 (HDA), Baveno VII, ECCO.
 Rastreo de bajo riesgo: 10 años (ESGE) o 5 años (criterio del consultorio), se elige en «4 · Cierre».
@@ -21,6 +21,14 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Informe firmado bloqueado**: para cambiarlo, «Modificar informe» con motivo obligatorio; la versión firmada queda guardada y la nueva dice quién, cuándo y por qué.
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
+
+## 0.3.5 (19-12-2026)
+- «Firmar» apagado ya no queda mudo: al tocarlo muestra «Para firmar falta completar» con cada dato que falta (paciente, calidad, estaciones sin evaluar, campos de cada hallazgo y la firma del endoscopista); cada renglón lleva a su lugar. Debajo del círculo dice cuántos datos faltan. La firma dibujada o subida ahora cuenta en el porcentaje (antes llegaba al 100 % sin firma y el botón no hacía nada).
+- Várices esofágicas con la clasificación de **Paquet** (I a IV, con su explicación). I-II se toman como pequeñas y III-IV como grandes para la conducta de Baveno VII. Los informes viejos con «pequeñas/grandes» siguen valiendo igual.
+- Esofagitis con la clasificación de **Los Ángeles** escrita en cada opción (A a D).
+- Nuevo hallazgo del antro y el píloro: **GAVE (ectasia vascular antral)**, con patrón (estriado, difuso, nodular), sangrado, contexto (cirrosis, esclerodermia, insuficiencia renal) y tratamiento (APC, ligadura, radiofrecuencia). Conducta, control al mes si se trató por sangrado y aviso de diferenciarla de la gastropatía hipertensiva portal.
+- PDF rediseñado en «Mapa del recorrido» y «Conclusión»: el mapa ya no tapa el comienzo del esófago, tiene leyenda de colores y un resumen (estaciones revisadas, con hallazgos, frascos). La conclusión va **en el orden del recorrido** (VEDA de esófago a duodeno; VCC como la columna Recorrido), agrupada por órgano, con la estación debajo de cada diagnóstico; el mismo diagnóstico en dos estaciones va en un solo renglón con sus dos números. La numeración del mapa, el detalle y la hoja del paciente siguen ese mismo orden. La conclusión escrita por el endoscopista va aparte, con su título.
+- En el PDF el detalle de hallazgos muestra Paquet, signos rojos, el patrón del GAVE y su tratamiento.
 
 ## 0.3.2 (19-12-2026)
 - «Indicadores» de la solapa Calidad se actualizan mientras se escribe: el aviso «Falta el tiempo de retirada» desaparece apenas se carga el número (antes quedaba hasta cambiar de solapa).

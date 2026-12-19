@@ -118,14 +118,14 @@
     $('#anillo').innerHTML = '<svg width="50" height="50"><circle cx="25" cy="25" r="' + r + '" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="4"/><circle cx="25" cy="25" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round" stroke-dasharray="' + per + '" stroke-dashoffset="' + (per * (1 - c / 100)) + '"/></svg><b>' + c + '%</b>';
     var txt;
     if (S.est.firmado) txt = 'Firmado ' + new Date(S.est.firmado.cuando).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
-    else if (c < 100) txt = 'Falta completar para poder firmar';
+    else if (c < 100) { var nf = (S.ev.faltan || []).length; txt = nf ? 'Faltan ' + nf + ' dato' + (nf > 1 ? 's' : '') + ' para firmar · tocá «Firmar» para verlos' : 'Falta completar para poder firmar'; }
     else txt = S.ev.errores ? S.ev.errores + ' advertencia(s) por revisar' : 'Completo y coherente';
     $('#anilloTxt').textContent = txt;
     var pr = S.est.paciente || {}, ya = [];
     if (pr.fecha) ya.push('la fecha de hoy'); if (pr.endoscopista) ya.push('el endoscopista (' + pr.endoscopista + ')');
     var expl = c + ' % de los datos necesarios para firmar.' + (ya.length && !S.est.firmado && c < 100 ? ' Ya vienen cargados ' + ya.join(' y ') + '; por eso no arranca en 0 %.' : '');
     $('#anillo').title = expl; $('#anilloTxt').title = expl; $('#anillo').setAttribute('aria-label', expl);
-    var b = $('#bFirmar'); b.disabled = !S.est.firmado && c < 100; b.textContent = S.est.firmado ? (S.historico ? 'Versión anterior' : 'Modificar informe') : (S.est.modificacion ? 'Firmar versión ' + (S.est.version || 2) : 'Firmar informe'); b.classList.toggle('modif', !!S.est.firmado); if (S.historico) b.disabled = true;
+    var b = $('#bFirmar'), incompleto = !S.est.firmado && c < 100; b.disabled = false; b.classList.toggle('apagado', incompleto); b.setAttribute('aria-disabled', incompleto ? 'true' : 'false'); b.title = incompleto ? 'Todavía falta completar: tocá para ver qué' : ''; b.textContent = S.est.firmado ? (S.historico ? 'Versión anterior' : 'Modificar informe') : (S.est.modificacion ? 'Firmar versión ' + (S.est.version || 2) : 'Firmar informe'); b.classList.toggle('modif', !!S.est.firmado); if (S.historico) { b.classList.add('apagado'); b.title = 'Versión anterior: no se firma'; }
     var p = $('#pillAlertas'), n = S.ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).length;
     p.textContent = n; p.classList.toggle('oculto', !n);
     var nErr = S.ev.alertas.filter(function (a) { return a.tipo === 'err'; }).length, txt = n ? n + ' aviso' + (n > 1 ? 's' : '') + ' para revisar: ' + nErr + ' importante' + (nErr === 1 ? '' : 's') + ' y ' + (n - nErr) + ' a revisar. Tocá «2.ª mirada por IA» para ver el detalle.' : '';
@@ -244,7 +244,7 @@
     wasp: 'Criterios con luz BLI / NBI para reconocer la lesión serrada sésil. Con 2 o más de los 4 signos, lo más probable es una lesión serrada.',
     moco: 'Capa de moco amarillenta pegada a la lesión: típica de la lesión serrada sésil.',
     forrest: 'Riesgo de que la úlcera vuelva a sangrar: Ia / Ib sangrado activo · IIa vaso visible · IIb coágulo · IIc mancha plana · III base limpia.',
-    la: 'Gravedad de la esofagitis por reflujo: de A (erosiones menores de 5 mm) a D (75 % o más de la circunferencia).',
+    la: 'Clasificación de Los Ángeles de la esofagitis por reflujo: A erosiones de hasta 5 mm · B alguna de más de 5 mm · C continuas entre pliegues, menos del 75 % · D 75 % o más de la circunferencia.',
     C: 'Barrett (Praga): C = largo de la parte que rodea todo el esófago, en cm.',
     M: 'Barrett (Praga): M = largo máximo, contando las lengüetas, en cm.',
     hill: 'Cómo cierra la válvula del cardias vista en retrovisión: I normal a IV hernia abierta.',
@@ -262,6 +262,8 @@
     dl: 'Criterios de cáncer gástrico temprano con aumento (MESDA-G / VS): una línea de demarcación con patrón irregular sugiere cáncer.',
     ims: 'Parte del sistema VS (superficie): un patrón irregular sugiere cáncer.',
     imv: 'Parte del sistema VS (vasos): un patrón irregular sugiere cáncer.',
+    paquet: 'Grado de las várices esofágicas según cuánto protruyen y cuántos cuadrantes ocupan: I mínimas · II moderadas · III tortuosas hasta la mitad de la luz · IV más de la mitad. Para la conducta (Baveno VII), I-II se toman como pequeñas y III-IV como grandes.',
+    patron: 'Aspecto del GAVE: estriado = bandas rojas que van hacia el píloro («estómago en sandía»); difuso = manchas rojas en panal; nodular = pequeños nódulos rojos.',
     dist: 'Medida con el endoscopio desde el margen anal (MA), en cm: ubica la lesión para el cirujano o el próximo control.',
     tatuaje: 'Marca con tinta china (carbón) inyectada junto a la lesión, para encontrarla en la cirugía o en el control.',
     E: 'Escala EREFS de esofagitis eosinofílica: Edema, anillos (Rings), Exudados, surcos (Furrows) y estenosis (Stricture).'
@@ -390,7 +392,7 @@
     });
     h += '</table>';
     if (ev.frascos.length) h += '<h4>Muestras para anatomía patológica</h4><ul>' + ev.frascos.map(function (f) { return '<li>Frasco ' + f.n + ': ' + esc(f.txt) + '</li>'; }).join('') + '</ul>';
-    var dxs = ev.hallazgos.filter(function (x) { return !x.incompleto && x.dx; });
+    var dxs = L.ordenRecorrido(ev.hallazgos.filter(function (x) { return !x.incompleto && x.dx; }), e.tipo);
     h += '<h4>Diagnóstico endoscópico</h4>' + (dxs.length ? '<ol>' + dxs.map(function (x) { return '<li><span class="nivel n' + x.nivel + '"></span>' + esc(x.dx) + '</li>'; }).join('') + '</ol>' : '<p>' + (vcc ? 'Videocolonoscopía' : 'Videoendoscopía alta') + ' sin hallazgos patológicos.</p>') + (e.cierre.conclusion ? '<p>' + esc(e.cierre.conclusion) + '</p>' : '');
     var pron = dxs.filter(function (x) { return x.pronostico; });
     if (pron.length) h += '<h4>Pronóstico</h4><ul>' + pron.map(function (x) { return '<li>' + esc(x.pronostico) + ' <span class="meta">(' + esc(x.titulo) + ')</span></li>'; }).join('') + '</ul>';
@@ -428,7 +430,7 @@
     h += '<div class="sec">El recorrido</div><div class="minilinea">' + L.SEG[e.tipo].map(function (s) { var st = estadoSeg(s.id); return '<div class="m" style="--c:' + (st.n >= 0 ? COLORES[st.n] : 'var(--sin)') + '"><i></i>' + esc(s.c) + '</div>'; }).join('') + '</div>';
     var hs = ev.hallazgos.filter(function (x) { return !x.incompleto; });
     if (!hs.length) h += '<div class="pac-card" style="--c:var(--n0)"><h3>Todo lo que se revisó está normal</h3><p>No encontramos lesiones.</p></div>';
-    hs.sort(function (a, b) { return b.nivel - a.nivel; }).forEach(function (x) {
+    L.ordenRecorrido(hs, e.tipo).forEach(function (x) {
       h += '<div class="pac-card" style="--c:' + COLORES[x.nivel] + '"><h3><span class="nivel n' + x.nivel + '"></span>' + esc(x.segNombre) + '</h3>' +
         '<div class="q">Qué vimos</div><p>' + esc(x.paciente) + '</p>' +
         '<div class="q">Qué significa</div><p>' + esc(x.significa) + '</p>' +
@@ -916,7 +918,17 @@
   function alCambiarCuenta() { nubeLista = true; pintarNube(); if (perfil() && aplicarPerfil(S.est)) escribir(CLAVE, S.est); refrescar(); if (sinCuenta()) irMovil('colEditor'); }
   if (LUMEN_NUBE.hayConfig()) { LUMEN_NUBE.alCambiar(alCambiarCuenta); LUMEN_NUBE.iniciar().then(alCambiarCuenta, alCambiarCuenta); }
   $('#bIA').onclick = function () { S.vista = 'segunda'; pintarInforme(); irMovil('colInforme'); var c = $('#colInforme'); if (c && window.innerWidth > 760) c.scrollIntoView({ behavior: 'smooth' }); };
-  $('#bFirmar').onclick = function () { if (S.est.firmado) modificar(); else firmar(); };
+  function verFaltan() {
+    if (document.querySelector('.velo .faltan-lista')) return; /* doble toque: una sola ventana */
+    var f = S.ev.faltan || [];
+    dialogo('<h3>Para firmar falta completar</h3><p class="meta">El informe está al ' + S.ev.completitud + ' %. Tocá cada renglón para ir a completarlo.</p><div class="faltan-lista">' + f.slice(0, 40).map(function (x, i) { return '<button class="btn falta-ir" data-fi="' + i + '">' + esc(x.txt) + ' →</button>'; }).join('') + '</div>' + (f.length > 40 ? '<p class="meta">… y ' + (f.length - 40) + ' más.</p>' : '') + '<div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
+      v.addEventListener('click', function (e) {
+        var bt = e.target.closest('[data-fi]'); if (!bt) return; var x = f[+bt.dataset.fi]; v.remove();
+        S.pes = x.pes; if (x.seg) S.seg = x.seg; escribir(CLAVE, S.est); refrescar(); irMovil('colEditor'); window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+  }
+  $('#bFirmar').onclick = function () { if (S.historico) { toast('Estás viendo una versión anterior: no se firma. Abrí la versión vigente desde «Guardados».'); return; } if (S.est.firmado) modificar(); else if (S.ev.completitud < 100) verFaltan(); else firmar(); };
   $('#bNormales').onclick = function () { var n = 0; L.SEG[S.est.tipo].forEach(function (s) { if (!S.est.vistos[s.id] && !S.est.hallazgos.some(function (h) { return h.seg === s.id; })) { S.est.vistos[s.id] = 1; n++; } }); cambio(); toast(n ? n + ' estaciones marcadas como normales.' : 'No quedaban estaciones sin evaluar.'); };
   window.addEventListener('afterprint', function () { delete document.body.dataset.imp; });
 
