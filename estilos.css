@@ -426,3 +426,10 @@ body.noche .hoja .deslinde, body.noche .hoja .aviso-ia { background: #f4f7fa; }
 .sec small { font-size: 12px; }
 @media (max-width: 900px), (pointer: coarse) { .chip { min-width: 44px; justify-content: center; text-align: center; } }
 .catalogo button small { font-size: 12px; }
+
+/* modo noche: la opción marcada se tiene que ver (chips, Sí/No, sedación) */
+body.noche .chip.on, body.noche .seda-op.on { background: var(--cian); border-color: var(--cian); color: #04211e; font-weight: 700; }
+body.noche .chip.multi.on { background: var(--cian); border-color: #8ff0e5; color: #04211e; }
+body.noche .chip.on .paris-ic path[stroke="#8796a3"] { stroke: #04211e; }
+body.noche .seda-op.on small { color: #0b3d38; }
+body.noche .interr button.on { background: var(--n0); border-color: var(--n0); color: #fff; font-weight: 700; }
