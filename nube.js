@@ -143,6 +143,20 @@ var LUMEN_NUBE = (function () {
   /* firma del médico en su cuenta (firmas/{uid}): la ve solo él, en cualquier equipo */
   function leerFirma() { return iniciar().then(function (ok) { if (!ok || !usuario || !medico) return null; return fs.collection('firmas').doc(usuario.uid).get().then(function (d) { return d.exists ? d.data().d : null; }, function () { return null; }); }); }
   function guardarFirma(dato) { return iniciar().then(function (ok) { if (!ok || !usuario || !medico) return false; return fs.collection('firmas').doc(usuario.uid).set({ d: dato, uid: usuario.uid, cuando: Date.now() }).then(function () { return true; }, function () { return false; }); }); }
+  /* borra un borrador SIN firmar de la nube; solo el médico que lo subió (las reglas lo exigen igual) */
+  function borrarBorrador(clave) {
+    return iniciar().then(function (ok) {
+      if (!ok || !usuario || !medico) throw new Error('sin sesión');
+      var refI = fs.collection('informes').doc(clave), refC = fs.collection('cuerpos').doc(clave);
+      return refI.get().then(function (d) {
+        if (!d.exists) return 'no-estaba';
+        var x = d.data();
+        if (x.firmado) throw new Error('firmado');
+        if (x.uid !== usuario.uid) throw new Error('ajeno');
+        return refC.get().then(function (c) { return c.exists ? refC.delete() : null; }).then(function () { return refI.delete(); }).then(function () { return 'borrado'; });
+      });
+    });
+  }
   function alCambiar(f) { avisos.push(f); }
-  return { hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
+  return { hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
 })();
