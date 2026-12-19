@@ -48,8 +48,10 @@
 
   /* ---------- guardar y evaluar ---------- */
   /* la opinión de la IA es un anexo orientativo: agregarla o quitarla no anula la firma */
-  function guardarIA() { LUMEN_FIRMA.registrar(S.est.id, S.est.ia ? 'Opinión de IA agregada' : 'Opinión de IA quitada', S.est.ia ? S.est.ia.fuente : '', quien()); escribir(CLAVE, S.est); if (S.est.firmado) guardarEnLista(); refrescar(true); }
-  function quien() { var p = S.est.paciente || {}, c = S.est.cierre || {}, yo = perfil(); return [p.endoscopista, c.matricula ? 'M.P. ' + c.matricula : '', yo ? 'cuenta ' + yo.email : ''].filter(Boolean).join(' · '); }
+  function guardarIA() { LUMEN_FIRMA.registrar(S.est.id, S.est.ia ? 'Opinión de IA agregada' : 'Opinión de IA quitada', S.est.ia ? S.est.ia.fuente : '', quienAud()); escribir(CLAVE, S.est); if (S.est.firmado) guardarEnLista(); refrescar(true); }
+  /* quién, para lo impreso (sin correo) y para la auditoría (con la cuenta) */
+  function quien() { var p = S.est.paciente || {}, c = S.est.cierre || {}; return [p.endoscopista, c.matricula ? 'M.P. ' + c.matricula : ''].filter(Boolean).join(' · '); }
+  function quienAud() { var yo = perfil(); return [quien(), yo ? 'cuenta ' + yo.email : ''].filter(Boolean).join(' · '); }
   /* ---------- quién está en la app: perfil de la cuenta y su firma ---------- */
   function perfil() { if (typeof LUMEN_NUBE === 'undefined') return null; var st = LUMEN_NUBE.estado(); return st.habilitado ? { nombre: st.medico.nombre || '', matricula: st.medico.matricula || '', email: st.usuario, uid: st.uid } : null; }
   function claveFirma() { var yo = perfil(); return yo ? CLAVE_FIRMA + '.' + yo.uid : CLAVE_FIRMA; }
@@ -96,7 +98,9 @@
       rd.readAsDataURL(file);
     });
   }
+  function indicadoresCalidad() { return (S.ev.calidad.ok.length ? '<p>' + S.ev.calidad.ok.map(function (t) { return '<span class="sello ok">' + esc(t) + '</span>'; }).join(' ') + '</p>' : '') + S.ev.calidad.alertas.map(alertaHTML).join(''); }
   function cambio(sinEditor) {
+    if (sinCuenta()) { var prev0 = leer(CLAVE); if (prev0) S.est = prev0; refrescar(); irMovil('colEditor'); toast('Ingresá con tu cuenta para escribir un informe.'); return; }
     if (S.est.firmado) { var prev = leer(CLAVE); if (prev && prev.id === S.est.id) S.est = prev; refrescar(); toast('El informe está firmado y bloqueado. Para cambiarlo tocá «Modificar informe» y escribí el motivo.'); return; }
     escribir(CLAVE, S.est);
     refrescar(sinEditor);
@@ -104,7 +108,7 @@
   function refrescar(sinEditor) {
     S.ev = L.evaluar(S.est);
     pintarTipo(); pintarLinea(); pintarAnillo(); pintarInforme();
-    if (!sinEditor) pintarEditor();
+    if (!sinEditor) pintarEditor(); else { var ic = $('#indCalidad'); if (ic) ic.innerHTML = indicadoresCalidad(); }
   }
 
   /* ---------- barra ---------- */
@@ -120,6 +124,8 @@
     var b = $('#bFirmar'); b.disabled = !S.est.firmado && c < 100; b.textContent = S.est.firmado ? (S.historico ? 'Versión anterior' : 'Modificar informe') : (S.est.modificacion ? 'Firmar versión ' + (S.est.version || 2) : 'Firmar informe'); b.classList.toggle('modif', !!S.est.firmado); if (S.historico) b.disabled = true;
     var p = $('#pillAlertas'), n = S.ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).length;
     p.textContent = n; p.classList.toggle('oculto', !n);
+    var nErr = S.ev.alertas.filter(function (a) { return a.tipo === 'err'; }).length, txt = n ? n + ' aviso' + (n > 1 ? 's' : '') + ' para revisar: ' + nErr + ' importante' + (nErr === 1 ? '' : 's') + ' y ' + (n - nErr) + ' a revisar. Tocá «2.ª mirada por IA» para ver el detalle.' : '';
+    p.title = txt; p.setAttribute('aria-label', txt); var tb = p.closest('button'); if (tb) tb.title = txt || 'Segunda mirada por IA: sin avisos';
   }
 
   /* ---------- la línea ---------- */
@@ -156,7 +162,7 @@
       campo('Apellido y nombre', inp('paciente.nombre', p.nombre, 'text', ' autocomplete="off"'), { req: 1, falta: f('nombre'), ancho: 1 }) +
       campo('DNI', inp('paciente.dni', p.dni, 'text', ' inputmode="numeric"')) +
       campo('Fecha de nacimiento', inp('paciente.nac', p.nac, 'date')) +
-      campo('Edad', inp('paciente.edad', p.edad, 'number', ' min="0" max="120"'), { req: 1, falta: f('edad') }) +
+      campo('Edad', inp('paciente.edad', p.edad, 'text', ' inputmode="numeric" autocomplete="off"'), { req: 1, falta: f('edad') }) +
       campo('Sexo', sel('paciente.sexo', p.sexo, [['F', 'Femenino'], ['M', 'Masculino'], ['X', 'Otro']])) +
       campo('Cobertura', inp('paciente.cobertura', p.cobertura)) +
       campo('N.º de afiliado', inp('paciente.afiliado', p.afiliado)) +
@@ -194,31 +200,84 @@
         campo('Ciego alcanzado', chipsK('calidad.ciego', q.ciego, [['si', 'Sí'], ['no', 'No']]), { req: 1, falta: !q.ciego }) +
         campo('Íleon explorado', chipsK('calidad.ileon', q.ileon, [['si', 'Sí'], ['no', 'No']])) +
         campo('Retrovisión rectal', chipsK('calidad.retro', q.retro, [['si', 'Sí'], ['no', 'No']])) +
-        campo('Tiempo de retirada (min)', inp('calidad.retirada', q.retirada, 'number', ' min="0" step="0.5"')) +
+        campo('Tiempo de retirada (min)', inp('calidad.retirada', q.retirada, 'text', ' inputmode="decimal" autocomplete="off" placeholder="ej.: 8"')) +
         (q.ciego === 'no' ? campo('Motivo de estudio incompleto', inp('calidad.motivo', q.motivo), { ancho: 1 }) : '') +
         '</div>';
     } else {
       h += '<div class="sec">Calidad de la endoscopía alta</div><div class="grilla">' +
         campo('Visualización', chipsK('calidad.visual', q.visual, [['buena', 'Buena'], ['regular', 'Regular'], ['mala', 'Mala']]), { req: 1, falta: !q.visual }) +
         campo('Retrovisión (cardias/fondo)', chipsK('calidad.retro', q.retro, [['si', 'Sí'], ['no', 'No']])) +
-        campo('Duración (min)', inp('calidad.tiempo', q.tiempo, 'number', ' min="0"')) +
-        campo('Fotos documentadas', inp('calidad.fotos', q.fotos, 'number', ' min="0"')) +
+        campo('Duración (min)', inp('calidad.tiempo', q.tiempo, 'text', ' inputmode="decimal" autocomplete="off"')) +
+        campo('Fotos documentadas', inp('calidad.fotos', q.fotos, 'text', ' inputmode="numeric" autocomplete="off"')) +
         '</div>';
     }
-    h += '<div class="sec">Indicadores</div>' + (S.ev.calidad.ok.length ? '<p>' + S.ev.calidad.ok.map(function (t) { return '<span class="sello ok">' + esc(t) + '</span>'; }).join(' ') + '</p>' : '') +
-      S.ev.calidad.alertas.map(alertaHTML).join('') +
+    h += '<div class="sec">Indicadores</div><div id="indCalidad">' + indicadoresCalidad() + '</div>' +
       '<p style="margin-top:14px"><button class="btn prim" data-ir="segmento">Seguir: recorrido y hallazgos →</button></p>';
     return h;
   }
 
+  /* dibujito de cada forma de París (perfil de la mucosa) */
+  var PARIS_SVG = (function () {
+    var L = '#8796a3', C = '#e07a5f', base = '<path d="M1 14H35" stroke="' + L + '" stroke-width="1.6" fill="none"/>';
+    function s(x) { return '<svg class="paris-ic" viewBox="0 0 36 20" width="36" height="20" aria-hidden="true">' + x + '</svg>'; }
+    return {
+      '0-Ip': s(base + '<rect x="16.8" y="8" width="2.4" height="6" fill="' + C + '"/><circle cx="18" cy="6.2" r="4.6" fill="' + C + '"/>'),
+      '0-Isp': s(base + '<path d="M12 14Q13.5 11.5 13.5 9Q13.5 3 18 3Q22.5 3 22.5 9Q22.5 11.5 24 14Z" fill="' + C + '"/>'),
+      '0-Is': s(base + '<path d="M9 14Q9 4 18 4Q27 4 27 14Z" fill="' + C + '"/>'),
+      '0-IIa': s(base + '<path d="M7 14L9.5 10.5H26.5L29 14Z" fill="' + C + '"/>'),
+      '0-IIb': s(base + '<rect x="8" y="12.6" width="20" height="2.8" rx="1" fill="' + C + '"/>'),
+      '0-IIc': s('<path d="M1 14H9L11 17H25L27 14H35" stroke="' + L + '" stroke-width="1.6" fill="none"/><path d="M11 17H25" stroke="' + C + '" stroke-width="2.6"/>'),
+      '0-III': s('<path d="M1 14H11L13 18.4Q18 20 23 18.4L25 14H35" stroke="' + L + '" stroke-width="1.6" fill="none"/><path d="M13.4 18.2Q18 19.6 22.6 18.2" stroke="' + C + '" stroke-width="2.6" fill="none"/>')
+    };
+  })();
+  /* qué significa cada sigla (para el clínico que no es endoscopista) */
+  var AYUDA = {
+    paris: 'Forma de la lesión: 0-Ip con pie, 0-Is sésil, 0-IIa / IIb / IIc levemente elevada, plana o deprimida, 0-III excavada.',
+    lst: 'Lesión de extensión lateral: de 10 mm o más y que crece a lo ancho. Granular (G) o no granular (NG); la NG pseudodeprimida tiene más riesgo de invasión.',
+    nice: 'Clasificación con luz BLI / NBI sin aumento: 1 = hiperplásico o serrado · 2 = adenoma · 3 = cáncer con invasión profunda.',
+    jnet: 'Clasificación japonesa con aumento: 1 = hiperplásico o serrado · 2A = adenoma de bajo grado · 2B = alto grado o invasión superficial · 3 = invasión profunda.',
+    kudo: 'Patrón de las criptas (pit pattern): I-II no neoplásico · III-IV adenoma · V-I irregular (posible cáncer) · V-N sin estructura (invasión profunda).',
+    wasp: 'Criterios con luz BLI / NBI para reconocer la lesión serrada sésil. Con 2 o más de los 4 signos, lo más probable es una lesión serrada.',
+    moco: 'Capa de moco amarillenta pegada a la lesión: típica de la lesión serrada sésil.',
+    forrest: 'Riesgo de que la úlcera vuelva a sangrar: Ia / Ib sangrado activo · IIa vaso visible · IIb coágulo · IIc mancha plana · III base limpia.',
+    la: 'Gravedad de la esofagitis por reflujo: de A (erosiones menores de 5 mm) a D (75 % o más de la circunferencia).',
+    C: 'Barrett (Praga): C = largo de la parte que rodea todo el esófago, en cm.',
+    M: 'Barrett (Praga): M = largo máximo, contando las lengüetas, en cm.',
+    hill: 'Cómo cierra la válvula del cardias vista en retrovisión: I normal a IV hernia abierta.',
+    cameron: 'Erosiones alargadas en el cuello de una hernia hiatal grande; pueden causar anemia.',
+    kimura: 'Hasta dónde llega la atrofia del estómago: C-1 a C-3 (antro y cuerpo bajo) y O-1 a O-3 (sube por el cuerpo); cuanto más extensa, más riesgo de cáncer.',
+    eggim: 'Puntaje de metaplasia intestinal vista con luz BLI / NBI en 5 zonas del estómago (0 a 10); 5 o más = riesgo alto de cáncer gástrico.',
+    sydney: 'Protocolo de biopsias gástricas (antro, incisura y cuerpo, en frascos aparte) para estadificar la gastritis (OLGA / OLGIM).',
+    seattle: 'Biopsias de Barrett en los 4 cuadrantes cada 2 cm, para buscar displasia.',
+    sarin: 'Tipo de várices gástricas: GOV1 y GOV2 siguen a las esofágicas; IGV1 e IGV2 son aisladas.',
+    rojos: 'Marcas rojas sobre las várices (manchas, rayas): más riesgo de sangrado.',
+    gol: 'Grado de las hemorroides: I no salen · II salen y vuelven solas · III hay que reducirlas con la mano · IV no se reducen.',
+    mayo: 'Actividad de la colitis ulcerosa: 0 inactiva · 1 leve (enrojecimiento) · 2 moderada (erosiones) · 3 grave (úlceras, sangrado espontáneo).',
+    ext: 'Extensión de la colitis (Montreal): E1 solo recto · E2 hasta el ángulo esplénico · E3 más allá.',
+    rut: 'Recurrencia del Crohn en el íleon después de la cirugía: i0 (nada) a i4 (lesiones difusas o estenosis); desde i2 se considera recurrencia.',
+    dl: 'Criterios de cáncer gástrico temprano con aumento (MESDA-G / VS): una línea de demarcación con patrón irregular sugiere cáncer.',
+    ims: 'Parte del sistema VS (superficie): un patrón irregular sugiere cáncer.',
+    imv: 'Parte del sistema VS (vasos): un patrón irregular sugiere cáncer.',
+    dist: 'Medida con el endoscopio desde el margen anal (MA), en cm: ubica la lesión para el cirujano o el próximo control.',
+    tatuaje: 'Marca con tinta china (carbón) inyectada junto a la lesión, para encontrarla en la cirugía o en el control.',
+    E: 'Escala EREFS de esofagitis eosinofílica: Edema, anillos (Rings), Exudados, surcos (Furrows) y estenosis (Stricture).'
+  };
   function campoHallazgo(h, c) {
     var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), fa = c.req && vacio;
     var inner;
-    if (c.t === 'chips') inner = '<div class="chips">' + c.ops.map(function (o) { return '<button type="button" class="chip' + (String(v) === String(o[0]) ? ' on' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    if (c.t === 'chips') inner = '<div class="chips">' + c.ops.map(function (o) { return '<button type="button" class="chip' + (String(v) === String(o[0]) ? ' on' : '') + (c.k === 'paris' && PARIS_SVG[o[0]] ? ' chip-paris' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-v="' + esc(o[0]) + '">' + (c.k === 'paris' && PARIS_SVG[o[0]] ? PARIS_SVG[o[0]] : '') + esc(o[1]) + '</button>'; }).join('') + '</div>';
     else if (c.t === 'multi') inner = '<div class="chips">' + c.ops.map(function (o) { var on = (v || []).indexOf(o[0]) >= 0; return '<button type="button" class="chip multi' + (on ? ' on' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-m="1" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
-    else if (c.t === 'num') inner = '<input type="number" inputmode="decimal" step="any" data-h="' + h.id + '" data-c="' + c.k + '" value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(c.u || '') + '">';
+    else if (c.t === 'num') inner = '<input type="text" inputmode="decimal" autocomplete="off" data-num="1" data-h="' + h.id + '" data-c="' + c.k + '" value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(c.u || '') + '">';
     else inner = '<textarea data-h="' + h.id + '" data-c="' + c.k + '">' + esc(v || '') + '</textarea>';
-    return campo(esc(c.l) + (c.u && c.t === 'num' ? ' (' + esc(c.u) + ')' : ''), inner, { req: c.req, falta: fa });
+    var et = esc(c.l) + (c.u && c.t === 'num' ? ' (' + esc(c.u) + ')' : '');
+    if (AYUDA[c.k]) {
+      var abierta = S.ayudaVer && S.ayudaVer[c.k];
+      et += ' <button type="button" class="q-ayuda' + (abierta ? ' on' : '') + '" data-ayuda="' + c.k + '" aria-expanded="' + (abierta ? 'true' : 'false') + '" title="Qué significa" aria-label="Qué significa ' + esc(c.l) + '">?</button>';
+      inner = '<small class="ayuda' + (abierta ? ' ver' : '') + '">' + esc(AYUDA[c.k]) + '</small>' + inner;
+    }
+    var bloque = campo(et, inner, { req: c.req, falta: fa });
+    if (c.k === 'histo') bloque = '<div class="futuro"><div class="futuro-t">Para completar más adelante · no forma parte de este informe</div><p>Se carga cuando llega la biopsia. Hoy se informa la impresión óptica.' + (S.est.firmado ? '' : ' Si el informe ya está firmado, se carga con «Modificar informe».') + '</p>' + bloque + '</div>';
+    return (c.sec ? '<div class="sec sec-sub">' + esc(c.sec) + '</div>' : '') + bloque;
   }
 
   function edSegmento() {
@@ -249,9 +308,9 @@
     var c = S.est.cierre, h = '';
     if (S.est.tipo === 'vcc') {
       h += '<div class="sec">Cómo calcular la próxima colonoscopía</div>' +
-        '<div class="ajuste"><b>1. Tabla que se usa después de sacar pólipos</b><p>Define en cuánto tiempo repetir la colonoscopía según cuántos pólipos, de qué tamaño y de qué tipo.</p>' + chipsK('guia', S.est.guia, [['esge', 'Europea · ESGE 2020'], ['us', 'Norteamericana · USMSTF 2020']]) +
+        '<div class="ajuste"><b>1. Tabla que se usa después de sacar pólipos</b><p>Define en cuánto tiempo repetir la colonoscopía según cuántos pólipos, de qué tamaño y de qué tipo. <b>Al elegir la guía, los intervalos se calculan solos.</b></p>' + chipsK('guia', S.est.guia, [['esge', 'Europea · ESGE 2020'], ['us', 'Norteamericana · USMSTF 2020']]) +
         '<small>' + (S.est.guia === 'us' ? 'Escalonada: 1-2 adenomas chicos → 7-10 años; 3-4 → 3-5 años; serrados chicos → 5-10 años.' : 'Simple: alto riesgo → 3 años; bajo riesgo → vuelve al rastreo común.') + '</small></div>' +
-        '<div class="ajuste"><b>2. Cuándo repetir si salió normal o de bajo riesgo</b><p>Solo cambia estos casos; los de alto riesgo (3 años, 1 año, 6 meses) no se tocan.</p>' + chipsK('rastreoMeses', S.est.rastreoMeses, [[120, 'A los 10 años (lo que dice la guía)'], [60, 'A los 5 años (criterio de la unidad)']]) + '</div>';
+        '<div class="ajuste"><b>2. Cuándo repetir si salió normal o de bajo riesgo</b><p>Es opcional y no depende de la guía: las dos dicen 10 años para la colonoscopía normal. Solo cambia la normal y la de bajo riesgo (con USMSTF, solo la normal o con hiperplásicos chicos); los de alto riesgo (3 años, 1 año, 6 meses) no se tocan.</p>' + chipsK('rastreoMeses', S.est.rastreoMeses, [[120, 'A los 10 años (lo que dice la guía)'], [60, 'A los 5 años (criterio de la unidad)']]) + '</div>';
     }
     h += '<div class="grilla" style="margin-top:12px">' + campo('Institución / servicio (encabezado)', inp('cierre.institucion', c.institucion != null ? c.institucion : AJ.institucion), { ancho: 1 }) + '</div>' +
       '<div class="sec">Agregados del endoscopista</div><div class="grilla">' +
@@ -263,13 +322,21 @@
       '<div class="fotos">' + (S.est.fotos || []).map(function (f, i) { return '<div style="position:relative"><img src="' + f + '" alt="Imagen ' + (i + 1) + '"><button class="btn chico peligro" style="position:absolute;top:4px;right:4px" data-foto="' + i + '">✕</button></div>'; }).join('') + '</div>' +
       '<p><label class="btn">Agregar imágenes<input type="file" accept="image/*" multiple id="fFotos" style="display:none"></label></p>' +
       '<div class="sec">Firma</div><div class="grilla">' + campo('Matrícula', inp('cierre.matricula', c.matricula)) + campo('Especialidad', inp('cierre.especialidad', c.especialidad || 'Gastroenterología / Endoscopía digestiva')) + '</div>' +
-      (c.firma ? '<p><img src="' + c.firma + '" style="height:70px;border:1px solid var(--linea);border-radius:8px;background:#fff"> <button class="btn chico" data-firma="borrar">Cambiar firma</button></p>' :
+      (c.firma ? '<p><img src="' + c.firma + '" style="height:70px;border:1px solid var(--linea);border-radius:8px;background:#fff"> <button class="btn chico" data-firma="borrar">Cambiar firma</button></p><p class="pie-firma"><b>' + esc(firmante(S.est) || 'Falta el nombre del endoscopista') + '</b>' + (function () { var m = (!S.est.firmado && perfil() && perfil().matricula) || c.matricula; return m ? ' · M.P. ' + esc(m) : ''; })() + '</p>' + (S.est.firmado ? '' : '<p class="meta">La imagen es solo el dibujo de tu firma. El <b>código y el QR de autenticidad</b> se generan cuando tocás <b>«Firmar informe»</b> (arriba a la derecha).</p>') :
         '<canvas class="lienzo" id="lienzo"></canvas><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn chico" data-firma="limpiar">Limpiar</button><button class="btn chico prim" data-firma="usar">Usar esta firma</button><button class="btn chico" data-firma="guardar">Usar y recordar como mi firma</button><label class="btn chico">Subir imagen de mi firma<input type="file" accept="image/*" id="fFirma" style="display:none"></label>' + (miFirma() ? '<button class="btn chico" data-firma="mia">Usar mi firma guardada</button>' : '') + '</p>') +
       '<div class="aviso-ia">' + (perfil() ? 'Firmás como <b>' + esc(perfil().nombre || perfil().email) + '</b> (' + esc(perfil().email) + '). Lo firmado se guarda en este equipo y en la base de la Unidad.' : 'Sin cuenta: los datos quedan solo en este equipo. Entrá con «☁ Ingresar» para guardarlos en la base de la Unidad.') + '</div>';
     return h;
   }
 
+  /* con base de la Unidad: sin cuenta no se escribe (salvo los ejemplos) */
+  var nubeLista = false;
+  function sinCuenta() { return typeof LUMEN_NUBE !== 'undefined' && LUMEN_NUBE.hayConfig() && !perfil() && !esEjemplo(S.est) && !S.est.firmado; }
+  function pantallaIngreso() {
+    return nubeLista ? '<div class="ingreso-req"><div class="ir-led"></div><h3>Ingresá para escribir un informe</h3><p>Los informes de la Unidad se escriben con la cuenta de cada endoscopista: así quedan firmados a su nombre y guardados en la base.</p><p><button class="btn prim" data-ingreso="entrar">Ingresar</button> <button class="btn" data-ingreso="ejemplos">Ver ejemplos para practicar</button></p><p class="meta">Los ejemplos se pueden usar sin cuenta: no se guardan ni se suben.</p></div>'
+      : '<div class="ingreso-req"><p class="meta">Comprobando tu cuenta…</p></div>';
+  }
   function pintarEditor() {
+    if (sinCuenta()) { $$('#pesEditor button').forEach(function (b) { b.classList.toggle('on', false); }); $('#editor').innerHTML = pantallaIngreso(); return; }
     $$('#pesEditor button').forEach(function (b) { b.classList.toggle('on', b.dataset.p === S.pes); });
     var f = { paciente: edPaciente, calidad: edCalidad, segmento: edSegmento, cierre: edCierre }[S.pes];
     $('#editor').innerHTML = (S.est.firmado ? '<div class="candado"><span>🔒</span><div><b>' + (S.historico ? 'Versión anterior (reemplazada)' : 'Informe firmado y bloqueado') + '</b><small>' + (S.historico ? 'Se conserva tal como se firmó.' : 'Para cambiar algo tocá «Modificar informe» y escribí el motivo.') + '</small></div>' + (S.historico ? '' : '<button class="btn chico" data-modif="1">Modificar</button>') + '</div>' : '') + '<div class="' + (S.est.firmado ? 'bloq' : '') + '">' + f() + '</div>';
@@ -301,7 +368,7 @@
     var e = S.est, p = e.paciente, ev = S.ev, vcc = e.tipo === 'vcc', q = e.calidad;
     var h = '<div class="hoja"><div class="meta">' + esc(e.cierre.institucion != null ? e.cierre.institucion : AJ.institucion) + '</div>' +
       '<h1>' + (vcc ? 'Informe de videocolonoscopía' : 'Informe de videoendoscopía digestiva alta') + '</h1>' +
-      (e.firmado ? '<span class="sello ok">Firmado' + (e.version > 1 ? ' · v' + e.version : '') + '</span> ' : '<span class="sello">Borrador' + (e.version > 1 ? ' · v' + e.version : '') + '</span> ') + (e.modificacion ? '<div class="modif-app"><b>Modificado</b> por ' + esc(e.modificacion.por || '—') + ' el ' + horaCorta(e.modificacion.cuando) + ' · <b>Motivo:</b> ' + esc(e.modificacion.motivo) + (e.modificacion.codigoAnterior ? ' · reemplaza la versión ' + e.modificacion.versionAnterior + ' (' + esc(e.modificacion.codigoAnterior) + ')' : '') + '</div>' : '') + (p.urgente === 'si' ? '<span class="sello">Urgente</span>' : '') +
+      (e.firmado ? '<span class="sello ok">Firmado' + (e.version > 1 ? ' · v' + e.version : '') + '</span> ' : '<span class="sello">Borrador' + (e.version > 1 ? ' · v' + e.version : '') + '</span> ') + (e.modificacion ? '<div class="modif-app"><b>Modificado</b> por ' + esc(String(e.modificacion.por || '—').replace(/ · cuenta \S+/, '')) + ' el ' + horaCorta(e.modificacion.cuando) + ' · <b>Motivo:</b> ' + esc(e.modificacion.motivo) + (e.modificacion.codigoAnterior ? ' · reemplaza la versión ' + e.modificacion.versionAnterior + ' (' + esc(e.modificacion.codigoAnterior) + ')' : '') + '</div>' : '') + (p.urgente === 'si' ? '<span class="sello">Urgente</span>' : '') +
       '<h4>Paciente</h4><table><tr><td><b>' + esc(p.nombre || '—') + '</b>' + (p.dni ? ' · DNI ' + esc(p.dni) : '') + '</td><td>' + (p.edad ? esc(p.edad) + ' años' : '') + (p.sexo ? ' · ' + ({ F: 'femenino', M: 'masculino', X: 'otro' })[p.sexo] : '') + '</td></tr>' +
       '<tr><td>Fecha: ' + fechaLarga(p.fecha) + (p.hIni ? ' · ' + esc(p.hIni) + (p.hFin ? '-' + esc(p.hFin) : '') : '') + '</td><td>' + (p.cobertura ? esc(p.cobertura) + (p.afiliado ? ' · ' + esc(p.afiliado) : '') : '') + '</td></tr></table>' +
       '<h4>Indicación</h4><p>' + esc(p.indicacion || '—') + (p.antecedentes ? '<br><span class="meta">Antecedentes: ' + esc(p.antecedentes) + '</span>' : '') + '</p>' +
@@ -334,13 +401,13 @@
     else if (e.cierre.compl === 'no') h += '<p class="meta">Sin complicaciones inmediatas.</p>';
     if ((e.fotos || []).length) h += '<h4>Imágenes</h4><div class="fotos">' + e.fotos.map(function (f) { return '<img src="' + f + '">'; }).join('') + '</div>';
     var alSM = ev.alertas.filter(function (a) { return a.tipo !== 'info'; });
-    h += '<h4>Segunda mirada</h4><div class="sm-caja"><div><b>Revisión automática</b>' + (alSM.length ? '<ul>' + alSM.slice(0, 5).map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul>' + (alSM.length > 5 ? '<small>+ ' + (alSM.length - 5) + ' más en la app</small>' : '') : '<p>Sin incoherencias: clasificaciones, conducta e intervalo según guías.</p>') + '</div>' +
+    h += '<h4>Segunda mirada por IA</h4><div class="sm-caja"><div><b>Revisión automática</b>' + (alSM.length ? '<ul>' + alSM.slice(0, 5).map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul>' + (alSM.length > 5 ? '<small>+ ' + (alSM.length - 5) + ' más en la app</small>' : '') : '<p>Sin incoherencias: clasificaciones, conducta e intervalo según guías.</p>') + '</div>' +
       (e.ia ? '<div class="sm-ia"><b>Opinión de la IA (orientativa)</b><p style="white-space:pre-line">' + esc(limpiarIA(e.ia.texto)) + '</p><small>' + esc(e.ia.fuente) + ' · resumen sin datos personales · no reemplaza el criterio médico</small></div>' : '') + '</div>';
     var refs = []; dxs.forEach(function (x) { (x.refs || []).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); }); });
     h += '<div class="aviso-optico">Los diagnósticos ópticos realizados con el endoscopio y la cromoendoscopía digital (BLI, LCI, FICE) son orientativos y no definitivos: deben ser corroborados o rectificados por histopatología o por el estudio que el médico tratante considere conveniente.</div>';
     h += '<p class="meta" style="font-size:11.5px">Informe médico hospitalario emitido en el marco de la Ley 17.132 (ejercicio de la medicina), la Ley 26.529 y su modificatoria 26.742 (derechos del paciente, historia clínica y consentimiento informado) y la Ley 25.326 (protección de datos personales; los datos de salud son datos sensibles). Documento confidencial que integra la historia clínica.</p>';
     if (refs.length) h += '<p class="meta" style="margin-top:12px;font-size:11.5px">Clasificaciones y guías: ' + esc(refs.join(' · ')) + '.</p>';
-    h += '<div class="firma"><div>' + (e.cierre.firma ? '<img src="' + e.cierre.firma + '">' : '<div style="height:50px"></div>') + '<div style="border-top:1px solid var(--tinta);padding-top:4px;min-width:220px">' + esc(e.cierre.especialidad || '') + (e.cierre.matricula ? ' · M.P. ' + esc(e.cierre.matricula) : '') + '</div></div></div>';
+    h += '<div class="firma"><div>' + (e.cierre.firma ? '<img src="' + e.cierre.firma + '">' : '<div style="height:50px"></div>') + '<div style="border-top:1px solid var(--tinta);padding-top:4px;min-width:220px">' + (firmante(e) ? '<b>' + esc(firmante(e)) + '</b><br>' : '') + esc(e.cierre.especialidad || '') + (e.cierre.matricula ? ' · M.P. ' + esc(e.cierre.matricula) : '') + '</div></div></div>';
     h += '<div id="selloApp"></div>';
     h += '<p class="no-imp" style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn prim" data-imp="ambas">PDF completo (médico + paciente)</button><button class="btn" data-imp="medico">Solo hoja del médico</button></p></div>';
     return h;
@@ -380,7 +447,7 @@
     var ev = S.ev, orden = { err: 0, warn: 1, info: 2 };
     var al = ev.alertas.slice().sort(function (a, b) { return orden[a.tipo] - orden[b.tipo]; });
     var cuenta = { err: 0, warn: 0, info: 0 }; al.forEach(function (a) { cuenta[a.tipo]++; });
-    var h = '<div class="hoja"><h1>Segunda mirada</h1><p class="meta">Revisión automática de coherencia, clasificaciones, calidad y guías. Ayuda a precisar; la decisión es del médico.</p>' +
+    var h = '<div class="hoja"><h1>Segunda mirada por IA</h1><p class="meta">Revisión automática de coherencia, clasificaciones, calidad y guías, más la opinión opcional de una IA. Ayuda a precisar; la decisión es del médico.</p><div class="deslinde"><b>Deslinde de responsabilidad.</b> La segunda mirada por IA es una herramienta de <b>apoyo</b> a la decisión clínica: combina una revisión automática según guías y clasificaciones y, si se la pide, la opinión de una IA generativa sobre un resumen <u>sin datos personales</u>. No es un dispositivo médico certificado, no ve las imágenes y puede omitir o sugerir de más. <b>No reemplaza el criterio, el diagnóstico ni la responsabilidad del médico</b>, que revisa cada sugerencia y decide; el diagnóstico definitivo lo dan la anatomía patológica u otros estudios que indique el médico tratante. Sirve solo para precisar hallazgos, diferenciales o datos que puedan aportar al estudio actual.</div>' +
       '<p><span class="sello" style="background:#fff1f3;color:#9f1239">' + cuenta.err + ' importantes</span> <span class="sello">' + cuenta.warn + ' a revisar</span> <span class="sello" style="background:#eef6fb;color:#1d5d8f">' + cuenta.info + ' sugerencias</span></p>';
     h += al.length ? al.map(alertaHTML).join('') : '<div class="alert info"><span class="ic">✓</span><div>Sin incoherencias detectadas.</div></div>';
     var dif = ev.hallazgos.filter(function (x) { return (x.diferencial || []).length; });
@@ -394,7 +461,7 @@
       (S.est.ia ? '<div class="res"><b>Opinión guardada en el informe</b> · ' + esc(S.est.ia.fuente) + '\n\n' + esc(S.est.ia.texto) + '</div><button class="btn osc chico" data-ia="quitar">Quitar del informe</button>' : '') +
       '<details style="margin-top:10px"' + (S.est.ia ? '' : ' open') + '><summary style="cursor:pointer;font-size:13px"><b>Para que quede en el informe:</b> copiá la respuesta de la IA y pegala acá</summary><textarea id="iaPegar" style="width:100%;min-height:120px;margin-top:8px;border-radius:10px;border:0;padding:10px;font-size:16px;color:#0d1b26;background:#fff" placeholder="Pegar la respuesta de la IA"></textarea><button class="btn prim chico" data-ia="pegar">Guardar en el informe</button></details>' +
       '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">Ver el resumen anónimo que se usa</summary><div class="res">' + esc(resumen) + '</div></details></div>' +
-      '<div class="aviso-ia">La IA no reemplaza al médico: puede equivocarse y no ve las imágenes. Usala como una segunda lectura para pensar diferenciales, no como diagnóstico.</div></div>';
+      '<div class="aviso-ia">La IA no reemplaza al médico: puede equivocarse y no ve las imágenes. Usala como una segunda lectura para pensar diferenciales, no como diagnóstico. Lo que pegues queda en el informe como «orientativo», bajo tu responsabilidad.</div></div>';
     return h;
   }
 
@@ -520,7 +587,7 @@
   }
   function verPDF(modo) {
     var e = S.est;
-    LUMEN_FIRMA.registrar(e.id, 'PDF abierto', modo === 'paciente' ? 'versión paciente' : modo === 'medico' ? 'hoja del médico' : 'completo', quien());
+    LUMEN_FIRMA.registrar(e.id, 'PDF abierto', modo === 'paciente' ? 'versión paciente' : modo === 'medico' ? 'hoja del médico' : 'completo', quienAud());
     selloDatos(e).then(function (sd) { verPDF2(modo, sd); });
   }
   function verPDF2(modo, sd) {
@@ -533,7 +600,7 @@
     cap.addEventListener('click', function (x) {
       var b = x.target.closest('[data-vp]'); if (!b) return;
       if (b.dataset.vp === 'cerrar') { cap.remove(); return; }
-      LUMEN_FIRMA.registrar(e.id, 'PDF impreso o guardado', modo, quien());
+      LUMEN_FIRMA.registrar(e.id, 'PDF impreso o guardado', modo, quienAud());
       try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (err) { var w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); w.focus(); w.print(); } }
     });
   }
@@ -542,8 +609,10 @@
     v.addEventListener('click', function (e) { if (e.target === v || e.target.dataset.cerrar) v.remove(); });
     document.body.appendChild(v); if (alAbrir) alAbrir(v); return v;
   }
+  function firmante(e) { return (e.firmado && e.firmado.nombre) || (e.firmado ? (e.paciente || {}).endoscopista : ((perfil() && perfil().nombre) || (e.paciente || {}).endoscopista)) || ''; }
+  function esEjemplo(x) { return !!x && (x.ejemplo || /^paciente de ejemplo/i.test((x.paciente ? x.paciente.nombre : x.nombre) || '')); }
   function guardarEnLista(est) {
-    est = est || S.est; var ev = L.evaluar(est);
+    est = est || S.est; if (esEjemplo(est)) return Promise.resolve(); var ev = L.evaluar(est);
     return LUMEN_DB.guardar(est, { nivel: ev.nivelMax, resumen: (ev.conclusion || []).slice(0, 2).join(' · ') }).then(function () { nubeSync(); }, function () { toast('No se pudo guardar en la base de este equipo.'); });
   }
   /* pasa la lista vieja (localStorage) a la base, una sola vez */
@@ -555,6 +624,13 @@
   function modificar() {
     if (S.historico) { toast('Esta es una versión anterior: se modifica la vigente.'); return; }
     var f = S.est.firmado;
+    var hayBase = typeof LUMEN_NUBE !== 'undefined' && LUMEN_NUBE.hayConfig(), yo = perfil();
+    if (hayBase) {
+      var quienFirmo = f.nombre || (S.est.paciente || {}).endoscopista || 'el médico que lo firmó';
+      if (!yo) { dialogo('<h3>Ingresá para modificar</h3><p>Un informe firmado solo lo puede modificar <b>' + esc(quienFirmo) + '</b>' + (f.usuario ? ' (' + esc(f.usuario) + ')' : '') + ', con su cuenta.</p><p class="meta">Tocá «Ingresar» arriba y entrá con esa cuenta.</p><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button><button class="btn prim" id="mIngresar">Ingresar</button></div>', function (v) { v.querySelector('#mIngresar').onclick = function () { v.remove(); verNube(); }; }); LUMEN_FIRMA.registrar(S.est.id, 'Intento de modificación sin cuenta', 'bloqueado', ''); return; }
+      var mismo = f.uid ? f.uid === yo.uid : LUMEN_DB.norm(quienFirmo) === LUMEN_DB.norm(yo.nombre || '');
+      if (!mismo) { dialogo('<h3>No podés modificar este informe</h3><p>Lo firmó <b>' + esc(quienFirmo) + '</b>' + (f.usuario ? ' (' + esc(f.usuario) + ')' : '') + '. Solo esa cuenta puede modificarlo.</p><p class="meta">Estás como ' + esc(yo.nombre || yo.email) + '. Si hace falta corregirlo, pedíselo a quien lo firmó.</p><div class="pie"><button class="btn prim" data-cerrar="1">Entendido</button></div>'); LUMEN_FIRMA.registrar(S.est.id, 'Intento de modificación de otra cuenta', 'bloqueado', yo.email); return; }
+    }
     dialogo('<h3>Modificar informe firmado</h3><p class="meta">La versión firmada (' + esc(f.codigo || '') + ') queda guardada tal cual. Se crea la versión ' + ((S.est.version || 1) + 1) + ' y el informe va a decir quién lo modificó, cuándo y por qué.</p>' +
       '<label class="campo"><span>Motivo de la modificación (obligatorio)</span><textarea id="mMotivo" rows="3" placeholder="Ej.: se corrigió el tamaño del pólipo del sigma; llegó la histología"></textarea></label>' +
       '<p class="meta">Modifica: <b>' + esc(quien() || 'el endoscopista firmante') + '</b></p><div class="pie"><button class="btn" data-cerrar="1">Cancelar</button><button class="btn prim" id="mOk">Modificar</button></div>', function (v) {
@@ -567,7 +643,7 @@
             var vAnt = S.est.version || 1;
             S.est.modificacion = { motivo: mot, por: quien(), cuando: Date.now(), versionAnterior: vAnt, codigoAnterior: f.codigo || '', historial: (S.est.modificacion && S.est.modificacion.historial || []).concat(S.est.modificacion ? [{ v: vAnt, motivo: S.est.modificacion.motivo, por: S.est.modificacion.por, cuando: S.est.modificacion.cuando }] : []) };
             S.est.version = vAnt + 1; S.est.firmado = null;
-            LUMEN_FIRMA.registrar(S.est.id, 'Modificación iniciada (versión ' + S.est.version + ')', 'Motivo: ' + mot + ' · reemplaza ' + (f.codigo || ''), quien());
+            LUMEN_FIRMA.registrar(S.est.id, 'Modificación iniciada (versión ' + S.est.version + ')', 'Motivo: ' + mot + ' · reemplaza ' + (f.codigo || ''), quienAud());
             escribir(CLAVE, S.est); v.remove(); refrescar(); toast('Versión ' + S.est.version + ' abierta. Al terminar, volvé a firmar.');
           });
         };
@@ -612,7 +688,7 @@
           v.querySelector('#nEntrar').onclick = function () {
             msg.textContent = 'Entrando…';
             LUMEN_NUBE.entrar(v.querySelector('#nMail').value.trim(), v.querySelector('#nClave').value).then(function (e) {
-              v.remove(); toast('Listo: entraste como ' + (e.medico.nombre || e.usuario) + '.'); alEntrar(); LUMEN_FIRMA.registrar('', 'Ingreso a la base en línea', e.usuario, quien()).then(function () { nubeSync(true); });
+              v.remove(); toast('Listo: entraste como ' + (e.medico.nombre || e.usuario) + '.'); alEntrar(); LUMEN_FIRMA.registrar('', 'Ingreso a la base en línea', e.usuario, quienAud()).then(function () { nubeSync(true); });
             }, function (e) { msg.textContent = /password|credential|user-not-found|invalid/i.test(e.code || e.message) ? 'Correo o contraseña incorrectos.' : (e.message || 'No se pudo entrar.'); });
           };
           v.querySelector('#nOlvide').onclick = function () { var m = v.querySelector('#nMail').value.trim(); if (!m) { msg.textContent = 'Escribí tu correo primero.'; return; } LUMEN_NUBE.olvide(m).then(function () { msg.textContent = 'Te mandamos un correo para crear una contraseña nueva.'; }, function () { msg.textContent = 'No se pudo mandar el correo.'; }); };
@@ -622,11 +698,12 @@
     LUMEN_DB.pendientes().then(function (l) {
       dialogo('<h3>Estás en LUMEN como</h3><div class="yo-tarjeta"><span class="yo grande">' + esc(iniciales(st.medico.nombre || st.usuario)) + '</span><div><b>' + esc(st.medico.nombre || st.usuario) + '</b>' + (st.medico.matricula ? '<br>M.P. ' + esc(st.medico.matricula) : '') + '<br><small class="meta">' + esc(st.usuario) + '</small></div></div><div class="sec">Mi firma</div>' + (miFirma() ? '<p><img src="' + miFirma() + '" style="height:60px;background:#fff;border:1px solid var(--linea);border-radius:8px;padding:4px"></p>' : '<p class="meta">Todavía no guardaste tu firma.</p>') + '<p><label class="btn chico">Subir imagen de mi firma<input type="file" accept="image/*" id="fFirma" style="display:none"></label></p><p class="meta">' + (l.length ? l.length + ' informe(s) de este equipo esperan subir.' : 'Todo lo de este equipo está en la nube.') + ' Se sube solo cuando guardás, firmás o abrís «Guardados».</p><div class="pie"><button class="btn" id="nSalir">Salir</button><button class="btn prim" id="nSubir">Subir ahora</button></div>', function (v) {
         v.querySelector('#nSubir').onclick = function () { v.remove(); nubeSync(true); };
-        v.querySelector('#nSalir').onclick = function () { LUMEN_FIRMA.registrar('', 'Salida de la base en línea', st.usuario, quien()); LUMEN_NUBE.salir().then(function () { v.remove(); pintarNube(); toast('Saliste de la base en línea. Lo que hagas queda en este equipo hasta que vuelvas a entrar.'); }); };
+        v.querySelector('#nSalir').onclick = function () { LUMEN_FIRMA.registrar('', 'Salida de la base en línea', st.usuario, quienAud()); LUMEN_NUBE.salir().then(function () { v.remove(); var actual = S.est; (esEjemplo(actual) ? Promise.resolve() : guardarEnLista(actual)).then(function () { S.est = nuevo(actual.tipo); S.ia = { estado: '', texto: '' }; escribir(CLAVE, S.est); refrescar(); pintarNube(); }); toast('Saliste. El informe en curso quedó guardado y la pantalla se limpió.'); }); };
       });
     });
   }
   function verGuardados() {
+    if (LUMEN_NUBE.hayConfig() && !perfil()) { toast('Ingresá con tu cuenta para ver los informes guardados.'); verNube(); return; }
     dialogo('<h3>Base de informes de este equipo</h3><div class="busca-base"><input id="gTxt" type="search" placeholder="Apellido, nombre o DNI" autocomplete="off"><div class="bb-fila"><label>Desde<input id="gDesde" type="date"></label><label>Hasta<input id="gHasta" type="date"></label></div><div class="bb-fila"><input id="gEndo" list="gEndos" placeholder="Endoscopista firmante"><datalist id="gEndos"></datalist><label class="bb-chk"><input id="gFirm" type="checkbox"> Solo firmados</label></div></div><div id="gRes" class="lista-guardados"></div><p class="meta" id="gEsp"></p><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
       var t, nBusq = 0;
       function nivelTxt(x) { return '<span class="nivel n' + (x.nivel || 0) + '"></span>'; }
@@ -639,7 +716,7 @@
           if (turno !== nBusq) return;
           var porClave = {}; r[0].forEach(function (x) { x.local = true; porClave[x.clave] = x; });
           r[1].forEach(function (x) { if (porClave[x.clave]) porClave[x.clave].enNube = true; else porClave[x.clave] = x; });
-          var l = Object.keys(porClave).map(function (k) { return porClave[k]; }), ult = {};
+          var l = Object.keys(porClave).map(function (k) { return porClave[k]; }).filter(function (x) { return !esEjemplo(x); }), ult = {};
           l.forEach(function (x) { if (!ult[x.id] || x.version > ult[x.id]) ult[x.id] = x.version; });
           l.forEach(function (x) { x.vigente = x.version === ult[x.id]; });
           l.sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || '') || b.cuando - a.cuando; });
@@ -647,29 +724,34 @@
         });
       }
       LUMEN_DB.buscar({}).then(function (l) { var e = {}; l.forEach(function (x) { if (x.endoscopistaTxt) e[x.endoscopistaTxt] = 1; }); v.querySelector('#gEndos').innerHTML = Object.keys(e).map(function (n) { return '<option value="' + esc(n) + '">'; }).join(''); });
+      LUMEN_DB.borrarEjemplos().then(function (n) { if (n) buscar(); });
       LUMEN_DB.espacio().then(function (q) { if (q) v.querySelector('#gEsp').textContent = 'Espacio usado por LUMEN en este equipo: ' + (q.usage / 1048576).toFixed(1) + ' MB.'; });
       v.addEventListener('input', function () { clearTimeout(t); t = setTimeout(buscar, 200); });
       v.addEventListener('change', buscar);
       v.addEventListener('click', function (e) {
         var a = e.target.closest('[data-gabrir]'), q = e.target.closest('[data-gquitar]');
-        if (a) { a.textContent = a.dataset.local === '1' ? 'Abriendo…' : 'Trayendo…'; (a.dataset.local === '1' ? Promise.resolve() : LUMEN_NUBE.traer(a.dataset.gabrir)).then(function () { return LUMEN_DB.abrir(a.dataset.gabrir); }).then(function (x) { S.est = x; S.historico = a.dataset.vig !== '1'; S.seg = null; S.pes = 'segmento'; S.vista = 'medico'; escribir(CLAVE, S.est); LUMEN_FIRMA.registrar(x.id, a.dataset.local === '1' ? 'Estudio abierto desde la base' : 'Estudio traído de la nube y abierto', 'versión ' + (x.version || 1), quien()); v.remove(); refrescar(); }, function (err) { a.textContent = 'Ver estudio'; toast(err.message || 'No se pudo abrir.'); }); }
-        if (q) { if (!confirm('¿Borrar este borrador? Los informes firmados no se pueden borrar. Queda constancia en la auditoría.')) return; var id = q.dataset.gquitar.split('@')[0]; LUMEN_DB.borrarBorrador(q.dataset.gquitar).then(function () { LUMEN_FIRMA.registrar(id, 'Borrador eliminado de la base', '', quien()); buscar(); }); }
+        if (a) { a.textContent = a.dataset.local === '1' ? 'Abriendo…' : 'Trayendo…'; (a.dataset.local === '1' ? Promise.resolve() : LUMEN_NUBE.traer(a.dataset.gabrir)).then(function () { return LUMEN_DB.abrir(a.dataset.gabrir); }).then(function (x) { S.est = x; S.historico = a.dataset.vig !== '1'; S.seg = null; S.pes = 'segmento'; S.vista = 'medico'; escribir(CLAVE, S.est); LUMEN_FIRMA.registrar(x.id, a.dataset.local === '1' ? 'Estudio abierto desde la base' : 'Estudio traído de la nube y abierto', 'versión ' + (x.version || 1), quienAud()); v.remove(); refrescar(); }, function (err) { a.textContent = 'Ver estudio'; toast(err.message || 'No se pudo abrir.'); }); }
+        if (q) { if (!confirm('¿Borrar este borrador? Los informes firmados no se pueden borrar. Queda constancia en la auditoría.')) return; var id = q.dataset.gquitar.split('@')[0]; LUMEN_DB.borrarBorrador(q.dataset.gquitar).then(function () { LUMEN_FIRMA.registrar(id, 'Borrador eliminado de la base', '', quienAud()); buscar(); }); }
       });
       nubeSync(); buscar(); setTimeout(function () { v.querySelector('#gTxt').focus(); }, 50);
     });
   }
 
   function firmar() {
+    if (sinCuenta()) { toast('Ingresá con tu cuenta para firmar.'); verNube(); return; }
     var errs = S.ev.alertas.filter(function (a) { return a.tipo === 'err'; });
     function hacer() {
+      if (S.firmando || S.est.firmado) return; S.firmando = true;
+      var yo0 = perfil(); if (yo0) { if (yo0.nombre) S.est.paciente.endoscopista = yo0.nombre; if (yo0.matricula) S.est.cierre.matricula = yo0.matricula; }
       if (S.est.modificacion) { S.est.modificacion.cuando = Date.now(); S.est.modificacion.por = quien(); }
       LUMEN_FIRMA.huella(S.est).then(function (h) {
         var c = S.est.cierre, cod = LUMEN_FIRMA.codigo(h);
-        S.est.firmado = { cuando: Date.now(), advertencias: errs.length, codigo: cod, huella: h, matricula: c.matricula || '', especialidad: c.especialidad || '' }; var yo = perfil(); if (yo) { S.est.firmado.usuario = yo.email; S.est.firmado.uid = yo.uid; }
+        S.est.firmado = { cuando: Date.now(), advertencias: errs.length, codigo: cod, huella: h, matricula: c.matricula || '', especialidad: c.especialidad || '', nombre: S.est.paciente.endoscopista || '' }; var yo = perfil(); if (yo) { S.est.firmado.usuario = yo.email; S.est.firmado.uid = yo.uid; }
         escribir(CLAVE, S.est); guardarEnLista(); refrescar();
-        LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : ''), quien()).then(function () { nubeSync(); });
-        toast('Informe firmado: código ' + cod + '. Queda en el registro de auditoría.');
-      });
+        LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : ''), quienAud()).then(function () { nubeSync(); });
+        S.firmando = false;
+        toast(esEjemplo(S.est) ? 'Ejemplo firmado (código ' + cod + '): sirve para practicar; no se guarda ni se registra en la base.' : 'Informe firmado: código ' + cod + '. Queda en el registro de auditoría.');
+      }, function () { S.firmando = false; toast('No se pudo firmar. Probá de nuevo.'); });
     }
     if (!S.est.cierre.firma || !S.est.paciente.endoscopista) { S.pes = 'cierre'; pintarEditor(); irMovil('colEditor'); toast('Falta la firma del endoscopista.'); return; }
     if (!errs.length) return hacer();
@@ -684,8 +766,8 @@
     { t: 'VCC · LST-NG pseudodeprimida (para ver la segunda mirada)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo C', edad: 71, sexo: 'M', indicacion: 'Test de sangre oculta positivo.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700z', tec: ['bli', 'zoom'] }); e.calidad = { boston: { d: 2, t: 2, i: 3 }, ciego: 'si', retro: 'si', retirada: 5 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'transv', d: { mm: 28, n: 1, paris: '0-IIc', lst: 'NGPD', nice: '2', jnet: '2B', imp: 'adenoma', res: 'emrf', completa: 'dudosa', recup: 'si', tatuaje: 'no' } }, { id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 11, n: 1, paris: '0-IIa', nice: '1', imp: 'hp', res: 'fria', recup: 'si' } }]; return e; } }
   ];
   function verEjemplos() {
-    dialogo('<h3>Casos de ejemplo</h3><p class="meta">Pacientes ficticios para ver cómo trabaja la app. Reemplazan el estudio en pantalla.</p><div class="lista-guardados">' + EJEMPLOS.map(function (x, i) { return '<button data-ej="' + i + '">' + esc(x.t) + '</button>'; }).join('') + '</div><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
-      v.addEventListener('click', function (e) { var b = e.target.closest('[data-ej]'); if (!b) return; S.est = EJEMPLOS[+b.dataset.ej].f(); S.seg = null; S.pes = 'segmento'; S.vista = 'medico'; S.ia = { estado: '', texto: '' }; escribir(CLAVE, S.est); v.remove(); refrescar(); });
+    dialogo('<h3>Casos de ejemplo</h3><p class="meta">Pacientes ficticios para ver cómo trabaja la app. Reemplazan el estudio en pantalla. <b>No se guardan en «Guardados» ni se suben a la base</b>, aunque los firmes.</p><div class="lista-guardados">' + EJEMPLOS.map(function (x, i) { return '<button data-ej="' + i + '">' + esc(x.t) + '</button>'; }).join('') + '</div><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
+      v.addEventListener('click', function (e) { var b = e.target.closest('[data-ej]'); if (!b) return; S.est = EJEMPLOS[+b.dataset.ej].f(); S.est.ejemplo = true; S.seg = null; S.pes = 'segmento'; S.vista = 'medico'; S.ia = { estado: '', texto: '' }; escribir(CLAVE, S.est); v.remove(); refrescar(); });
     });
   }
 
@@ -696,6 +778,14 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button, [data-ir]'); if (!t) return;
     var d = t.dataset;
+    if (d.ayuda) {
+      e.preventDefault();
+      S.ayudaVer = S.ayudaVer || {};
+      var ab = !S.ayudaVer[d.ayuda]; S.ayudaVer[d.ayuda] = ab;
+      t.classList.toggle('on', ab); t.setAttribute('aria-expanded', ab ? 'true' : 'false');
+      var cp = t.closest('.campo'), sm = cp && cp.querySelector('.ayuda'); if (sm) sm.classList.toggle('ver', ab);
+      return;
+    }
     if (d.t && t.parentNode.id === 'tipo') {
       if (d.t === S.est.tipo) return;
       if (S.est.hallazgos.length || S.est.firmado) { if (!confirm('¿Empezar un estudio ' + (d.t === 'vcc' ? 'de colon' : 'alto') + ' para el mismo paciente? El actual queda en «Guardados».')) return; guardarEnLista(); var p = S.est.paciente; S.est = nuevo(d.t, { nombre: p.nombre, dni: p.dni, nac: p.nac, edad: p.edad, sexo: p.sexo, cobertura: p.cobertura, afiliado: p.afiliado, antecedentes: p.antecedentes, antiag: p.antiag, fecha: p.fecha, endoscopista: p.endoscopista, sedacion: p.sedacion, anestesia: p.anestesia, consentimiento: '' }); }
@@ -731,6 +821,7 @@
       if (!cv.dataset.usado) { toast('Firmá en el recuadro primero.'); return; }
       S.est.cierre.firma = cv.toDataURL('image/png'); if (d.firma === 'guardar') { recordarFirma(S.est.cierre.firma); toast('Firma guardada' + (perfil() ? ' en tu cuenta.' : ' en este equipo.')); } cambio(); return;
     }
+    if (d.ingreso) { if (d.ingreso === 'entrar') verNube(); else verEjemplos(); return; }
     if (d.modif) { modificar(); return; }
     if (d.imp) { verPDF(d.imp); return; }
     if (d.aud === 'todo') { $$('.sa-linea li.mas').forEach(function (li) { li.classList.remove('mas'); }); t.closest('li').remove(); return; }
@@ -761,27 +852,45 @@
     }
   });
   document.addEventListener('change', function (e) {
+    if (e.target.dataset && e.target.dataset.num && e.target.dataset.h) {
+      var mh = String(e.target.value).replace(',', '.').match(/\d+(\.\d+)?/), lh = mh ? mh[0] : '';
+      if (lh !== e.target.value) { e.target.value = lh; var hh = S.est.hallazgos.filter(function (x) { return x.id === e.target.dataset.h; })[0]; if (hh) { hh.d[e.target.dataset.c] = lh; cambio(); } if (!lh) toast('Escribí solo el número (por ejemplo 8).'); }
+      return;
+    }
+    if (e.target.dataset && /^(calidad\.(retirada|tiempo|fotos)|paciente\.edad)$/.test(e.target.dataset.k || '')) {
+      var m = String(e.target.value).replace(',', '.').match(/\d+(\.\d+)?/), lim = e.target.value;
+      lim = m ? m[0] : ''; if (lim !== e.target.value) { e.target.value = lim; setP(e.target.dataset.k, lim); cambio(); if (!lim) toast('Escribí solo el número (por ejemplo 8).'); }
+      return;
+    }
     if (e.target.id === 'fFotos') { cargarFotos(e.target.files); return; }
     if (e.target.id === 'fFirma' && e.target.files[0]) {
       procesarFirma(e.target.files[0]).then(function (dato) {
         dialogo('<h3>Así queda tu firma</h3><p style="text-align:center"><img src="' + dato + '" style="max-width:100%;height:90px;background:#fff;border:1px solid var(--linea);border-radius:10px;padding:6px"></p><p class="meta">Se sacó el fondo y se recortó. Si no se ve bien, probá con otra foto: tinta oscura, papel blanco y buena luz.</p><div class="pie"><button class="btn" data-cerrar="1">Cancelar</button>' + (S.est.firmado ? '' : '<button class="btn" id="fiSolo">Usar solo en este informe</button>') + '<button class="btn prim" id="fiMia">Guardar como mi firma</button></div>', function (v) {
           var solo = v.querySelector('#fiSolo');
           if (solo) solo.onclick = function () { S.est.cierre.firma = dato; v.remove(); cambio(); };
-          v.querySelector('#fiMia').onclick = function () { recordarFirma(dato); if (!S.est.firmado) S.est.cierre.firma = dato; $$('.velo').forEach(function (x) { x.remove(); }); toast('Firma guardada' + (perfil() ? ' en tu cuenta: se usa sola en tus informes nuevos.' : ' en este equipo.')); if (!S.est.firmado) cambio(); else refrescar(); };
+          v.querySelector('#fiMia').onclick = function () { recordarFirma(dato); if (!S.est.firmado) S.est.cierre.firma = dato; $$('.velo').forEach(function (x) { x.remove(); }); toast('Firma guardada' + (perfil() ? ' en tu cuenta: se usa sola en tus informes nuevos.' : ' en este equipo.') + (S.est.firmado ? '' : ' El QR aparece al tocar «Firmar informe».')); if (!S.est.firmado) cambio(); else refrescar(); };
         });
       }, function (err) { toast(err.message); });
       e.target.value = ''; return;
     }
     if (e.target.dataset.h || e.target.tagName === 'SELECT') pintarEditor();
   });
-  $('#bNuevo').onclick = function () { if (S.est.hallazgos.length && !S.est.firmado && !confirm('¿Empezar un estudio nuevo? El borrador actual se guarda en «Guardados».')) return; if (S.est.paciente.nombre) guardarEnLista(); S.est = nuevo(S.est.tipo); S.seg = null; S.pes = 'paciente'; S.ia = { estado: '', texto: '' }; cambio(); irMovil('colEditor'); };
+  $('#bNuevo').onclick = function () { if (LUMEN_NUBE.hayConfig() && !perfil()) { irMovil('colEditor'); toast('Ingresá con tu cuenta para empezar un informe nuevo.'); verNube(); return; } if (S.est.hallazgos.length && !S.est.firmado && !esEjemplo(S.est) && !confirm('¿Empezar un estudio nuevo? El borrador actual se guarda en «Guardados».')) return; if (S.est.paciente.nombre) guardarEnLista(); S.est = nuevo(S.est.tipo); S.seg = null; S.pes = 'paciente'; S.ia = { estado: '', texto: '' }; cambio(); irMovil('colEditor'); };
   $('#bEjemplos').onclick = verEjemplos;
   $('#bGuardados').onclick = verGuardados;
+  function ponerNoche(on) {
+    document.body.classList.toggle('noche', on);
+    var b = $('#bNoche'); if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.innerHTML = on ? '☀︎ Día' : '☾ Sala'; b.title = on ? 'Volver a la pantalla clara' : 'Modo noche para la sala a oscuras'; }
+    var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = on ? '#05090c' : '#0b1f2a';
+  }
+  try { ponerNoche(localStorage.getItem('lumen.noche') === '1'); } catch (x) {}
+  if ($('#bNoche')) $('#bNoche').onclick = function () { var on = !document.body.classList.contains('noche'); ponerNoche(on); try { localStorage.setItem('lumen.noche', on ? '1' : ''); } catch (x) {} toast(on ? 'Modo noche: pantalla oscura para la sala. El PDF sale igual que siempre.' : 'Pantalla clara.'); };
   migrarLista();
   $('#bNube').onclick = verNube;
   window.addEventListener('online', function () { pintarNube(); nubeSync(); });
   window.addEventListener('offline', pintarNube);
-  if (LUMEN_NUBE.hayConfig()) { LUMEN_NUBE.alCambiar(pintarNube); LUMEN_NUBE.iniciar().then(pintarNube, pintarNube); }
+  function alCambiarCuenta() { nubeLista = true; pintarNube(); if (perfil() && aplicarPerfil(S.est)) escribir(CLAVE, S.est); refrescar(); if (sinCuenta()) irMovil('colEditor'); }
+  if (LUMEN_NUBE.hayConfig()) { LUMEN_NUBE.alCambiar(alCambiarCuenta); LUMEN_NUBE.iniciar().then(alCambiarCuenta, alCambiarCuenta); }
   $('#bIA').onclick = function () { S.vista = 'segunda'; pintarInforme(); irMovil('colInforme'); var c = $('#colInforme'); if (c && window.innerWidth > 760) c.scrollIntoView({ behavior: 'smooth' }); };
   $('#bFirmar').onclick = function () { if (S.est.firmado) modificar(); else firmar(); };
   $('#bNormales').onclick = function () { var n = 0; L.SEG[S.est.tipo].forEach(function (s) { if (!S.est.vistos[s.id] && !S.est.hallazgos.some(function (h) { return h.seg === s.id; })) { S.est.vistos[s.id] = 1; n++; } }); cambio(); toast(n ? n + ' estaciones marcadas como normales.' : 'No quedaban estaciones sin evaluar.'); };

@@ -27,6 +27,7 @@
   <button class="btn osc chico" id="bEjemplos">Ejemplos</button>
   <button class="btn osc chico" id="bGuardados">Guardados</button>
   <button class="btn osc chico oculto" id="bNube">☁ Nube</button>
+  <button class="btn osc chico" id="bNoche" aria-pressed="false" title="Modo noche para la sala a oscuras">☾ Sala</button>
   <button class="btn osc chico ia-btn" id="bIA">✦ Segunda mirada IA</button>
   <div class="firmar">
     <div class="anillo" id="anillo"></div>
@@ -52,11 +53,12 @@
   </section>
 
   <section class="col-informe panel pegado" id="colInforme">
-    <nav class="seg-inf" id="pesInforme" role="tablist">
+    <div class="seg-titulo" id="segTitulo">Vista del informe del estudio · <b>elegí cómo verlo</b></div>
+    <nav class="seg-inf" id="pesInforme" role="tablist" aria-labelledby="segTitulo">
       <span class="seg-luz" aria-hidden="true"></span>
       <button data-vista="medico" class="on" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span>Médico</span></button>
       <button data-vista="paciente" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>Paciente</span></button>
-      <button data-vista="segunda" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>2.ª mirada</span><span class="pill oculto" id="pillAlertas"></span></button>
+      <button data-vista="segunda" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="dos">2.ª mirada<br>por IA</span><span class="pill oculto" id="pillAlertas"></span></button>
       <button data-vista="tablas" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span>Escalas</span></button>
     </nav>
     <div id="informe"></div>

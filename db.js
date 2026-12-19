@@ -93,7 +93,7 @@ var LUMEN_DB = (function () {
     return tx(['informes'], 'readwrite', function (t) { var s = t.objectStore('informes'), g = s.get(clave); g.onsuccess = function () { if (g.result && !g.result.firmado) s.delete(clave); }; });
   }
   /* ---- apoyo para la nube ---- */
-  function pendientes() { return todas().then(function (l) { return l.filter(function (x) { return x.nube !== 1; }); }); }
+  function pendientes() { return todas().then(function (l) { return l.filter(function (x) { return x.nube !== 1 && !/^paciente de ejemplo/i.test(x.nombre || ''); }); }); }
   function fila(clave) { return tx(['informes'], 'readonly', function (t) { return t.objectStore('informes').get(clave); }); }
   function marcarSubido(clave, cuandoGuardado) {
     return tx(['informes'], 'readwrite', function (t) { var s = t.objectStore('informes'), g = s.get(clave); g.onsuccess = function () { var x = g.result; if (x && x.guardado === cuandoGuardado) { x.nube = 1; s.put(x); } }; });
@@ -110,9 +110,17 @@ var LUMEN_DB = (function () {
   }
   function auditoriaPendientes() { return auditoriaTodo().then(function (l) { return l.filter(function (e) { return !e.nube; }); }); }
   function auditoriaMarcar(n) { return tx(['auditoria'], 'readwrite', function (t) { var s = t.objectStore('auditoria'), g = s.get(n); g.onsuccess = function () { if (g.result) { g.result.nube = 1; s.put(g.result); } }; }); }
+  /* los casos de ejemplo son ficticios: no ocupan lugar en la base de este equipo */
+  function borrarEjemplos() {
+    return tx(['informes'], 'readwrite', function (t) {
+      var o = { result: 0 }, c = t.objectStore('informes').openCursor();
+      c.onsuccess = function () { var cur = c.result; if (!cur) return; if (/^paciente de ejemplo/i.test(cur.value.nombre || '')) { cur.delete(); o.result++; } cur.continue(); };
+      return o;
+    }).catch(function () { return 0; });
+  }
   function espacio() { return navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve(null); }
   /* copia espejo de la auditoría: solo agrega, nunca borra */
   function auditoriaPut(e) { return tx(['auditoria'], 'readwrite', function (t) { var s = t.objectStore('auditoria'), g = s.get(e.n); g.onsuccess = function () { if (!g.result) s.put(e); }; }); }
   function auditoriaTodo() { return tx(['auditoria'], 'readonly', function (t) { return t.objectStore('auditoria').getAll(); }); }
-  return { pendientes: pendientes, fila: fila, marcarSubido: marcarSubido, fotoDato: fotoDato, tieneFoto: tieneFoto, guardarDesdeNube: guardarDesdeNube, auditoriaPendientes: auditoriaPendientes, auditoriaMarcar: auditoriaMarcar, auditoriaPut: auditoriaPut, auditoriaTodo: auditoriaTodo, guardar: guardar, buscar: buscar, versiones: versiones, abrir: abrir, porCodigo: porCodigo, borrarBorrador: borrarBorrador, espacio: espacio, norm: norm };
+  return { pendientes: pendientes, fila: fila, marcarSubido: marcarSubido, fotoDato: fotoDato, tieneFoto: tieneFoto, guardarDesdeNube: guardarDesdeNube, auditoriaPendientes: auditoriaPendientes, auditoriaMarcar: auditoriaMarcar, auditoriaPut: auditoriaPut, auditoriaTodo: auditoriaTodo, guardar: guardar, buscar: buscar, versiones: versiones, abrir: abrir, porCodigo: porCodigo, borrarBorrador: borrarBorrador, borrarEjemplos: borrarEjemplos, espacio: espacio, norm: norm };
 })();

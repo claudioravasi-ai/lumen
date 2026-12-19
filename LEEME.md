@@ -22,6 +22,26 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.2 (19-12-2026)
+- «Indicadores» de la solapa Calidad se actualizan mientras se escribe: el aviso «Falta el tiempo de retirada» desaparece apenas se carga el número (antes quedaba hasta cambiar de solapa).
+- Tiempo de retirada, duración, fotos y edad aceptan «14 min» o «7,5»: al salir del casillero queda solo el número; teclado numérico en el celular.
+- Los casos de «Ejemplos» no se guardan en «Guardados» ni se suben a la base, aunque se firmen; los que ya estaban en este equipo se borran solos al abrir «Guardados».
+- Debajo de la firma (pantalla, informe y PDF) va el nombre y la matrícula de quien firma; con cuenta conectada, al firmar se toman los de la cuenta.
+- «Segunda mirada por IA» (solapa «2.ª mirada IA», informe y PDF) con deslinde de responsabilidad: herramienta de apoyo, no dispositivo médico certificado, no reemplaza criterio, diagnóstico ni responsabilidad del médico; el diagnóstico definitivo es de anatomía patológica u otros estudios.
+- «Modificar informe» solo con la cuenta que firmó: sin cuenta pide ingresar; con otra cuenta lo bloquea. Cada intento queda en la auditoría.
+- Con base de la Unidad, sin cuenta no se escribe ni se firma ni se ve «Guardados»: aparece «Ingresá para escribir un informe»; los ejemplos siguen libres. Al salir, el informe en curso se guarda y la pantalla se limpia.
+- Reglas: la versión 2 en adelante de un informe solo la crea la cuenta que subió la anterior; «reemplazada por» solo lo marca quien firmó (hay que volver a publicar `firestore.rules`).
+- Arriba de las solapas Médico / Paciente / 2.ª mirada por IA / Escalas: «Vista del informe del estudio · elegí cómo verlo».
+- El número rojo de «2.ª mirada por IA» explica al pasar el mouse cuántos avisos son importantes y cuántos a revisar.
+- Pólipos de colon: secciones «Descripción óptica · cromoendoscopia digital (BLI / LCI)», «Descripción óptica de lesión serrada» e «Impresión y conducta»; distancia al margen anal (MA) y «Marcación con tinta china (tatuaje)».
+- Cada sigla (París, LST, NICE, JNET, Kudo, WASP, Forrest, Los Ángeles, Praga, Hill, Kimura, EGGIM, Sydney, Seattle, Sarin, Goligher, Mayo, Montreal, Rutgeerts, MESDA-G/VS, EREFS…) tiene debajo su explicación para el clínico; en el informe, NICE/JNET/Kudo/WASP van con su significado.
+- «Anatomía patológica (cuando llegue)» en un recuadro aparte: para completar más adelante, no forma parte del informe de hoy.
+- Diseño (19-12): letra mínima de 12 px; botones de 44 px para el dedo en celular y tablet; la explicación de cada sigla se abre con «?» (queda abierta mientras se trabaja); dibujo de cada forma de París en sus botones; botón «☾ Sala» para el modo noche (la pantalla se oscurece, la hoja del informe sigue clara y el PDF sale igual; se recuerda en ese equipo).
+- PDF: si el informe ocupa más de una hoja A4, la continuación se imprime con su margen y sin partir tarjetas ni renglones.
+- «Cómo calcular la próxima colonoscopía»: al elegir ESGE o USMSTF los intervalos se calculan solos; la opción de 10 o 5 años para la colonoscopía normal es aparte y opcional.
+- Revisión HUMANOIDE/FUNCIÓN/DISEÑO (19-12): doble toque en «Firmar» ya no firma dos veces; el correo del médico no sale impreso (solo en la auditoría); sin cuenta, «Nuevo» pide ingresar y en el celular se ve primero «Ingresá»; celular de 320 px y acostado sin nada que se salga; tamaños de hallazgos aceptan «12 mm» o «7,5».
+- En «4 · Cierre», debajo de la firma: aclara que el código y el QR se generan al tocar «Firmar informe».
+
 ## 0.3.1 (19-12-2026)
 - Botón de la cuenta con LED: verde = conectado, naranja = hay informes sin subir, rojo = sin cuenta o sin conexión; muestra iniciales y nombre de quien entró.
 - Al entrar, los informes nuevos se completan con nombre, matrícula y firma de la cuenta. La firma queda en la cuenta (`firmas/{uid}`) y sirve en cualquier equipo.

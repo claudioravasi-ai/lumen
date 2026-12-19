@@ -51,6 +51,7 @@ var LUMEN_NUBE = (function () {
       if (!ok || !usuario || !medico) return { informes: 0, auditoria: 0, errores: 0, sinSesion: true };
       var r = { informes: 0, auditoria: 0, errores: 0 };
       return LUMEN_DB.pendientes().then(function (l) {
+        l.sort(function (a, b) { return (a.version || 1) - (b.version || 1); }); /* la versión anterior sube primero */
         return l.reduce(function (p, x) { return p.then(function () { return subirFila(x).then(function () { r.informes++; }, function (e) { r.errores++; r.ultimoError = e && e.message; }); }); }, Promise.resolve());
       }).then(function () { return LUMEN_DB.auditoriaPendientes(); }).then(function (l) {
         return l.reduce(function (p, e) { return p.then(function () { return subirAuditoria(e).then(function () { r.auditoria++; }, function () { r.errores++; }); }); }, Promise.resolve());
@@ -81,7 +82,7 @@ var LUMEN_NUBE = (function () {
         b.set(refC, { est: JSON.stringify(est), firmado: !!x.firmado, uid: uid });
         b.set(refI, liv);
         if (x.firmado && est.firmado && est.firmado.codigo) {
-          b.set(fs.collection('verificaciones').doc(est.firmado.codigo), { codigo: est.firmado.codigo, h: est.firmado.huella.slice(0, 16), cuando: est.firmado.cuando, matricula: est.firmado.matricula || '', tipo: est.tipo, version: est.version || 1, reemplazadaPor: '', unidad: 'Unidad de Endoscopía Digestiva · HRU' });
+          b.set(fs.collection('verificaciones').doc(est.firmado.codigo), { codigo: est.firmado.codigo, uid: uid, h: est.firmado.huella.slice(0, 16), cuando: est.firmado.cuando, matricula: est.firmado.matricula || '', tipo: est.tipo, version: est.version || 1, reemplazadaPor: '', unidad: 'Unidad de Endoscopía Digestiva · HRU' });
         }
         return b.commit().then(function () {
           var m = est.modificacion;

@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.1';
+  var VERSION = '0.3.2';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -133,18 +133,19 @@ var LUMEN = (function () {
       campos: [
         { k: 'mm', l: 'Tamaño', t: 'num', u: 'mm', req: 1 },
         { k: 'n', l: 'Lesiones iguales en este segmento', t: 'num', u: 'lesiones', req: 1 },
+        { k: 'dist', l: 'Distancia al margen anal (MA)', t: 'num', u: 'cm' },
         { k: 'paris', l: 'París', t: 'chips', req: 1, ops: PARIS },
         { k: 'lst', l: 'LST (si ≥10 mm y plana)', t: 'chips', ops: [['no', 'No corresponde'], ['GH', 'LST-G homogénea'], ['GNM', 'LST-G nodular mixta'], ['NGFE', 'LST-NG elevada plana'], ['NGPD', 'LST-NG pseudodeprimida']] },
-        { k: 'nice', l: 'NICE', t: 'chips', ops: [['1', '1'], ['2', '2'], ['3', '3']] },
+        { k: 'nice', l: 'NICE (BLI, sin magnificación)', sec: 'Descripción óptica · cromoendoscopia digital (BLI / LCI)', t: 'chips', ops: [['1', '1'], ['2', '2'], ['3', '3']] },
         { k: 'jnet', l: 'JNET (BLI con magnificación)', t: 'chips', ops: [['1', '1'], ['2A', '2A'], ['2B', '2B'], ['3', '3']] },
         { k: 'kudo', l: 'Kudo (criptas)', t: 'chips', ops: [['I', 'I'], ['II', 'II'], ['II-O', 'II-O'], ['IIIS', 'III-S'], ['IIIL', 'III-L'], ['IV', 'IV'], ['VI', 'V-I'], ['VN', 'V-N']] },
-        { k: 'wasp', l: 'Signos WASP', t: 'multi', ops: [['nube', 'Superficie nubosa'], ['borde', 'Bordes indistintos'], ['forma', 'Forma irregular'], ['puntos', 'Puntos oscuros en criptas']] },
+        { k: 'wasp', l: 'Signos WASP (cuantos más, más probable lesión serrada sésil)', sec: 'Descripción óptica de lesión serrada', t: 'multi', ops: [['nube', 'Superficie nubosa'], ['borde', 'Bordes indistintos'], ['forma', 'Forma irregular'], ['puntos', 'Puntos oscuros en criptas']] },
         { k: 'moco', l: 'Capa de moco (mucus cap)', t: 'chips', ops: SN },
-        { k: 'imp', l: 'Impresión óptica', t: 'chips', req: 1, ops: [['hp', 'Hiperplásico'], ['ssl', 'Lesión serrada sésil'], ['adenoma', 'Adenoma'], ['tsa', 'Adenoma serrado tradicional'], ['ca', 'Sospecha de cáncer']] },
+        { k: 'imp', l: 'Impresión óptica', sec: 'Impresión y conducta', t: 'chips', req: 1, ops: [['hp', 'Hiperplásico'], ['ssl', 'Lesión serrada sésil'], ['adenoma', 'Adenoma'], ['tsa', 'Adenoma serrado tradicional'], ['ca', 'Sospecha de cáncer']] },
         { k: 'res', l: 'Resección', t: 'chips', req: 1, ops: [['fria', 'Asa fría'], ['caliente', 'Asa caliente'], ['pinza', 'Pinza'], ['emrb', 'EMR en bloque'], ['emrf', 'EMR fragmentada'], ['esd', 'ESD'], ['bx', 'Solo biopsia'], ['no', 'No resecado']] },
         { k: 'completa', l: 'Resección', t: 'chips', ops: [['si', 'Completa'], ['dudosa', 'Dudosa'], ['no', 'Incompleta']] },
         { k: 'recup', l: 'Pieza recuperada', t: 'chips', ops: SN },
-        { k: 'tatuaje', l: 'Tatuaje', t: 'chips', ops: SN },
+        { k: 'tatuaje', l: 'Marcación con tinta china (tatuaje)', t: 'chips', ops: SN },
         { k: 'histo', l: 'Anatomía patológica (cuando llegue)', t: 'chips', ops: [['pend', 'Pendiente'], ['hp', 'Hiperplásico'], ['ssl', 'SSL sin displasia'], ['ssld', 'SSL con displasia'], ['tsa', 'Serrado tradicional'], ['at', 'Adenoma tubular BG'], ['atv', 'Tubulovelloso / velloso'], ['dag', 'Displasia de alto grado'], ['ca', 'Carcinoma']] }] },
     diverticulos: { e: 'vcc', n: 'Diverticulosis', ic: '∘', segs: COLON,
       campos: [{ k: 'grado', l: 'Cantidad', t: 'chips', req: 1, ops: [['aisl', 'Aislados'], ['mod', 'Moderados'], ['mult', 'Múltiples']] },
@@ -169,7 +170,7 @@ var LUMEN = (function () {
         { k: 'franq', l: 'Franqueable', t: 'chips', req: 1, ops: SN },
         { k: 'dist', l: 'Distancia al margen anal', t: 'num', u: 'cm' },
         { k: 'bx', l: 'Biopsias', t: 'chips', req: 1, ops: SN },
-        { k: 'tatuaje', l: 'Tatuaje', t: 'chips', req: 1, ops: SN }] },
+        { k: 'tatuaje', l: 'Marcación con tinta china (tatuaje)', t: 'chips', req: 1, ops: SN }] },
 
     /* ===== AMBOS ===== */
     angio: { e: 'ambos', n: 'Angiodisplasia', ic: '✶', segs: null,
@@ -225,7 +226,7 @@ var LUMEN = (function () {
     return f;
   }
 
-  function num(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
+  function num(v) { if (v == null) return null; var m = String(v).replace(',', '.').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; }
   function R(base) {
     return Object.assign({ nivel: 0, titulo: '', tecnico: '', paciente: '', significa: '', dx: '', pronostico: '', tratamiento: [], seguimiento: '', meses: null, alertas: [], diferencial: [], refs: [], muestra: null }, base);
   }
@@ -530,14 +531,17 @@ var LUMEN = (function () {
   EV.polipo = function (d, ctx, seg) {
     var mm = num(d.mm), n = num(d.n) || 1, r = R({ refs: ['París', 'NICE', 'ESGE 2017/2024 polipectomía'] });
     var wasp = (d.wasp || []).length;
-    r.titulo = (n > 1 ? n + ' lesiones' : 'Lesión') + ' ' + d.paris + ' de ' + mm + ' mm en ' + segNombre(seg).toLowerCase();
+    r.titulo = (n > 1 ? n + ' lesiones' : 'Lesión') + ' ' + d.paris + ' de ' + mm + ' mm en ' + segNombre(seg).toLowerCase() + (num(d.dist) ? ' a ' + num(d.dist) + ' cm del margen anal' : '');
     var opt = [];
     if (d.lst && d.lst !== 'no') { opt.push(LST_TXT[d.lst]); r.refs.push('LST (Kudo)'); }
-    if (d.nice) opt.push('NICE ' + d.nice);
-    if (d.jnet) { opt.push('JNET ' + d.jnet); r.refs.push('JNET'); }
-    if (d.kudo) { opt.push('Kudo ' + d.kudo.replace('IIIS', 'III-S').replace('IIIL', 'III-L').replace('VI', 'V-I').replace('VN', 'V-N')); r.refs.push('Kudo'); }
-    if (wasp) { opt.push('WASP ' + wasp + '/4'); r.refs.push('WASP'); }
-    r.tecnico = r.titulo + '. ' + (opt.length ? 'Caracterización óptica: ' + opt.join(', ') + '. ' : '') + 'Impresión: ' + IMP_TXT[d.imp] + '. ' + 'Tratamiento: ' + RES_TXT[d.res] + (d.completa ? ' (' + ({ si: 'completa', dudosa: 'completitud dudosa', no: 'incompleta' })[d.completa] + ')' : '') + (d.recup === 'si' ? ', pieza recuperada' : d.recup === 'no' ? ', pieza no recuperada' : '') + (d.tatuaje === 'si' ? ', tatuaje' : '') + '.' + (d.histo && d.histo !== 'pend' ? ' Histología: ' + HISTO_TXT[d.histo] + '.' : '');
+    var NICE_S = { '1': 'hiperplásico o serrado', '2': 'adenoma', '3': 'invasión profunda' };
+    var JNET_S = { '1': 'hiperplásico o serrado', '2A': 'adenoma de bajo grado', '2B': 'alto grado o invasión superficial', '3': 'invasión profunda' };
+    var KUDO_S = function (k) { return /^(I|II|II-O)$/.test(k) ? 'no neoplásico' : /^(IIIS|IIIL|IV)$/.test(k) ? 'adenoma' : k === 'VI' ? 'posible cáncer' : 'invasión profunda'; };
+    if (d.nice) opt.push('NICE ' + d.nice + ' (' + NICE_S[d.nice] + ')');
+    if (d.jnet) { opt.push('JNET ' + d.jnet + ' (' + JNET_S[d.jnet] + ')'); r.refs.push('JNET'); }
+    if (d.kudo) { opt.push('Kudo ' + d.kudo.replace('IIIS', 'III-S').replace('IIIL', 'III-L').replace('VI', 'V-I').replace('VN', 'V-N') + ' (' + KUDO_S(d.kudo) + ')'); r.refs.push('Kudo'); }
+    if (wasp) { opt.push('WASP ' + wasp + '/4' + (wasp >= 2 ? ' (sugiere lesión serrada)' : '')); r.refs.push('WASP'); }
+    r.tecnico = r.titulo + '. ' + (opt.length ? 'Caracterización óptica: ' + opt.join(', ') + '. ' : '') + 'Impresión: ' + IMP_TXT[d.imp] + '. ' + 'Tratamiento: ' + RES_TXT[d.res] + (d.completa ? ' (' + ({ si: 'completa', dudosa: 'completitud dudosa', no: 'incompleta' })[d.completa] + ')' : '') + (d.recup === 'si' ? ', pieza recuperada' : d.recup === 'no' ? ', pieza no recuperada' : '') + (d.tatuaje === 'si' ? ', marcada con tinta china' : '') + '.' + (d.histo && d.histo !== 'pend' ? ' Histología: ' + HISTO_TXT[d.histo] + '.' : '');
     var h = d.histo && d.histo !== 'pend' ? d.histo : null;
     r.dx = h ? HISTO_TXT[h].charAt(0).toUpperCase() + HISTO_TXT[h].slice(1) : 'Impresión óptica: ' + IMP_TXT[d.imp] + ' (histología pendiente)';
     r.paciente = n > 1 ? 'Encontramos ' + n + ' pólipos de hasta ' + mm + ' mm.' : 'Encontramos un pólipo de ' + mm + ' mm (' + (mm < 10 ? 'pequeño' : mm < 20 ? 'mediano' : 'grande') + ').';
@@ -725,7 +729,7 @@ var LUMEN = (function () {
     });
     var out = { meses: null, texto: '', motivo: '', provisorio: provisorio, alertas: [] };
     if (carcinoma) { out.texto = 'Definido por el equipo oncológico (no aplica la tabla de vigilancia de pólipos).'; out.motivo = 'carcinoma'; return out; }
-    var rastreo = ctx.rastreoMeses || 120, rastreoTxt = rastreo === 120 ? 'a los 10 años' : 'a los ' + (rastreo / 12) + ' años (criterio del consultorio; ESGE 2020 indica 10)';
+    var rastreo = ctx.rastreoMeses || 120, rastreoTxt = rastreo === 120 ? 'a los 10 años' : 'a los ' + (rastreo / 12) + ' años (criterio de la Unidad; la guía indica 10)';
     if (adenomas >= 10) out.alertas.push('10 o más adenomas: asesoramiento genético (descartar poliposis).');
     if (fragm20) { out.meses = 6; out.texto = 'Control del sitio de resección fragmentada a los ' + (guia === 'esge' ? '3-6' : '6') + ' meses; luego control a los 12 meses de ese estudio.'; out.motivo = 'Resección fragmentada ≥20 mm'; return out; }
     if (guia === 'esge') {
