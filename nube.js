@@ -1,0 +1,144 @@
+/* LUMEN · base en línea (Firebase: Authentication + Firestore, plan gratuito Spark).
+   - Solo entran endoscopistas dados de alta en la colección «medicos» (lo controla la regla de seguridad).
+   - Sube cuando alguien guarda, firma, entra o abre «Guardados». No hay nada rodando de fondo.
+   - Los informes firmados, las fotos y la auditoría solo se crean: no se pueden cambiar ni borrar (reglas).
+   - «verificaciones/{código}» guarda solo código, fecha, matrícula, tipo y huella corta: lo lee el QR sin datos del paciente. */
+var LUMEN_NUBE = (function () {
+  var SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+  var cfg = typeof LUMEN_NUBE_CONFIG !== 'undefined' ? LUMEN_NUBE_CONFIG : null;
+  var fb = null, auth = null, fs = null, usuario = null, medico = null, listo = null, subiendo = null, avisos = [];
+  function hayConfig() { return !!(cfg && cfg.apiKey && cfg.projectId); }
+  function cargar(src) { return new Promise(function (ok, mal) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { mal(new Error('No se pudo cargar Firebase (¿sin internet?)')); }; document.head.appendChild(s); }); }
+  function avisar() { avisos.forEach(function (f) { try { f(estado()); } catch (e) { } }); }
+  function iniciar() {
+    if (!hayConfig()) return Promise.resolve(false);
+    if (listo) return listo;
+    listo = (window.firebase && firebase.firestore ? Promise.resolve() : cargar(SDK + 'firebase-app-compat.js').then(function () { return Promise.all([cargar(SDK + 'firebase-auth-compat.js'), cargar(SDK + 'firebase-firestore-compat.js')]); }))
+      .then(function () {
+        fb = firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+        auth = fb.auth(); fs = fb.firestore();
+        return new Promise(function (ok) {
+          var primera = true;
+          auth.onAuthStateChanged(function (u) {
+            usuario = u; medico = null;
+            var p = u ? fs.collection('medicos').doc(u.uid).get().then(function (d) { medico = d.exists && d.data().activo === true ? d.data() : null; }, function () { medico = null; }) : Promise.resolve();
+            p.then(function () { avisar(); if (primera) { primera = false; ok(true); } });
+          });
+        });
+      })
+      .catch(function (e) { listo = null; throw e; });
+    return listo;
+  }
+  function estado() { return { config: hayConfig(), usuario: usuario ? usuario.email : '', uid: usuario ? usuario.uid : '', medico: medico, habilitado: !!(usuario && medico) }; }
+  function entrar(email, clave) {
+    return iniciar().then(function () { return auth.signInWithEmailAndPassword(email, clave); }).then(function () { return iniciar(); }).then(function () {
+      return fs.collection('medicos').doc(auth.currentUser.uid).get();
+    }).then(function (d) {
+      medico = d.exists && d.data().activo === true ? d.data() : null; avisar();
+      if (!medico) throw new Error('La cuenta existe pero no está habilitada como endoscopista de la Unidad. Pedile al administrador que la active.');
+      return estado();
+    });
+  }
+  function salir() { return iniciar().then(function () { return auth.signOut(); }); }
+  function olvide(email) { return iniciar().then(function () { return auth.sendPasswordResetEmail(email); }); }
+  function equipo() { var k = 'lumen.equipo', v = localStorage.getItem(k); if (!v) { v = Math.random().toString(36).slice(2, 10); localStorage.setItem(k, v); } return v; }
+
+  /* sube lo pendiente de este equipo; devuelve { informes, auditoria, errores } */
+  var otraVez = false;
+  function sincronizar() {
+    if (subiendo) { otraVez = true; return subiendo; }
+    subiendo = iniciar().then(function (ok) {
+      if (!ok || !usuario || !medico) return { informes: 0, auditoria: 0, errores: 0, sinSesion: true };
+      var r = { informes: 0, auditoria: 0, errores: 0 };
+      return LUMEN_DB.pendientes().then(function (l) {
+        return l.reduce(function (p, x) { return p.then(function () { return subirFila(x).then(function () { r.informes++; }, function (e) { r.errores++; r.ultimoError = e && e.message; }); }); }, Promise.resolve());
+      }).then(function () { return LUMEN_DB.auditoriaPendientes(); }).then(function (l) {
+        return l.reduce(function (p, e) { return p.then(function () { return subirAuditoria(e).then(function () { r.auditoria++; }, function () { r.errores++; }); }); }, Promise.resolve());
+      }).then(function () { return r; });
+    }).then(function (r) {
+      subiendo = null;
+      if (otraVez) { otraVez = false; return sincronizar().then(function (r2) { return { informes: r.informes + r2.informes, auditoria: r.auditoria + r2.auditoria, errores: r2.errores, sinSesion: r2.sinSesion }; }); }
+      avisar(); return r;
+    }, function (e) { subiendo = null; otraVez = false; throw e; });
+    return subiendo;
+  }
+  function existe(ref) { return ref.get().then(function (d) { return d.exists ? d : null; }); }
+  function subirFila(x) {
+    var uid = usuario.uid, est = x.est, refI = fs.collection('informes').doc(x.clave), refC = fs.collection('cuerpos').doc(x.clave);
+    return existe(refI).then(function (d) {
+      if (d && d.data().firmado) return; /* ya está firmado en la nube: no se toca */
+      /* 1) fotos que falten (una vez cada una) */
+      var ks = (est.fotos || []).map(function (f) { return String(f).slice(5); });
+      return ks.reduce(function (p, k) {
+        return p.then(function () {
+          var rf = fs.collection('fotos').doc(k);
+          return existe(rf).then(function (ya) { if (ya) return; return LUMEN_DB.fotoDato(k).then(function (dato) { if (dato) return rf.set({ d: dato, uid: uid }); }); });
+        });
+      }, Promise.resolve()).then(function () {
+        var liv = {}; ['clave', 'id', 'version', 'tipo', 'fecha', 'dni', 'apellido', 'nombre', 'nombreN', 'endoscopista', 'endoscopistaTxt', 'firmado', 'codigo', 'cuando', 'nivel', 'resumen', 'fotosN'].forEach(function (k) { liv[k] = x[k] === undefined ? null : x[k]; });
+        liv.modificacion = x.modificacion || null; liv.uid = uid; liv.equipo = equipo(); liv.subido = firebase.firestore.FieldValue.serverTimestamp();
+        var b = fs.batch();
+        b.set(refC, { est: JSON.stringify(est), firmado: !!x.firmado, uid: uid });
+        b.set(refI, liv);
+        if (x.firmado && est.firmado && est.firmado.codigo) {
+          b.set(fs.collection('verificaciones').doc(est.firmado.codigo), { codigo: est.firmado.codigo, h: est.firmado.huella.slice(0, 16), cuando: est.firmado.cuando, matricula: est.firmado.matricula || '', tipo: est.tipo, version: est.version || 1, reemplazadaPor: '', unidad: 'Unidad de Endoscopía Digestiva · HRU' });
+        }
+        return b.commit().then(function () {
+          var m = est.modificacion;
+          if (x.firmado && m && m.codigoAnterior && est.firmado && est.firmado.codigo) {
+            var rv = fs.collection('verificaciones').doc(m.codigoAnterior);
+            return existe(rv).then(function (v) { if (v && !v.data().reemplazadaPor) return rv.update({ reemplazadaPor: est.firmado.codigo + ' · v' + (est.version || 2) + ' · ' + m.motivo.slice(0, 140) }); });
+          }
+        });
+      });
+    }).then(function () { return LUMEN_DB.marcarSubido(x.clave, x.guardado); });
+  }
+  function subirAuditoria(e) {
+    var ref = fs.collection('auditoria').doc(equipo() + '-' + e.n);
+    return existe(ref).then(function (d) {
+      if (d) return;
+      return ref.set({ n: e.n, cuando: e.cuando, estudio: e.estudio, evento: e.evento, detalle: e.detalle, quien: e.quien, prev: e.prev, hash: e.hash, equipo: equipo(), uid: usuario.uid });
+    }).then(function () { return LUMEN_DB.auditoriaMarcar(e.n); });
+  }
+
+  /* busca en la nube sin traer cuerpos ni fotos; un filtro va al servidor y el resto se aplica acá */
+  function buscar(f) {
+    return iniciar().then(function (ok) {
+      if (!ok || !usuario || !medico) return [];
+      f = f || {};
+      var txt = LUMEN_DB.norm(f.texto), dig = String(f.texto || '').replace(/\D/g, ''), endo = LUMEN_DB.norm(f.endo), q = fs.collection('informes');
+      if (dig.length >= 6) q = q.where('dni', '==', dig);
+      else if (txt && !dig) { var ap = txt.split(/[ ,]/)[0]; q = q.orderBy('apellido').startAt(ap).endAt(ap + '\uf8ff'); }
+      else if (f.desde || f.hasta) { if (f.desde) q = q.where('fecha', '>=', f.desde); if (f.hasta) q = q.where('fecha', '<=', f.hasta); q = q.orderBy('fecha', 'desc'); }
+      else if (endo) q = q.where('endoscopista', '==', endo);
+      else q = q.orderBy('cuando', 'desc');
+      return q.limit(60).get().then(function (snap) {
+        return snap.docs.map(function (d) { var x = d.data(); x.enNube = true; return x; }).filter(function (x) {
+          if (txt && !(x.nombreN.indexOf(txt) >= 0 || x.apellido.indexOf(txt) === 0 || (dig.length >= 3 && x.dni.indexOf(dig) >= 0))) return false;
+          if (f.desde && x.fecha < f.desde) return false;
+          if (f.hasta && x.fecha > f.hasta) return false;
+          if (endo && x.endoscopista.indexOf(endo) < 0) return false;
+          if (f.soloFirmados && !x.firmado) return false;
+          return true;
+        });
+      });
+    });
+  }
+  /* trae a este equipo un informe de la nube (con sus fotos) para abrirlo */
+  function traer(clave) {
+    return iniciar().then(function () {
+      return Promise.all([fs.collection('informes').doc(clave).get(), fs.collection('cuerpos').doc(clave).get()]);
+    }).then(function (r) {
+      if (!r[0].exists || !r[1].exists) throw new Error('No está en la nube');
+      var fila = r[0].data(), est = JSON.parse(r[1].data().est), ks = (est.fotos || []).map(function (f) { return String(f).slice(5); }), fotos = {};
+      return ks.reduce(function (p, k) {
+        return p.then(function () { return LUMEN_DB.tieneFoto(k).then(function (ya) { if (ya) return; return fs.collection('fotos').doc(k).get().then(function (d) { if (d.exists) fotos[k] = d.data().d; }); }); });
+      }, Promise.resolve()).then(function () { return LUMEN_DB.guardarDesdeNube(fila, est, fotos); });
+    });
+  }
+  function versiones(id) {
+    return iniciar().then(function (ok) { if (!ok || !medico) return []; return fs.collection('informes').where('id', '==', id).get().then(function (s) { return s.docs.map(function (d) { return d.data(); }); }); });
+  }
+  function alCambiar(f) { avisos.push(f); }
+  return { hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, versiones: versiones, alCambiar: alCambiar };
+})();

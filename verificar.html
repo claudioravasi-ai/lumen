@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1f2a">
+<title>LUMEN · Verificar informe</title>
+<link rel="icon" type="image/svg+xml" href="iconos/logo.svg">
+<style>
+:root { --noche:#0b1f2a; --cian:#18b6a8; --tinta:#0d1b26; --gris:#6b7c89; --ok:#12a679; --mal:#e0244e; --av:#f07a1a; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0%, #145b63, #0b1f2a 60%); color: var(--tinta); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; display: grid; place-items: start center; padding: 24px 14px; }
+.caja { width: 100%; max-width: 520px; background: #fff; border-radius: 22px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.cab { display: flex; gap: 12px; align-items: center; padding: 16px 18px; background: var(--noche); color: #e8f4f3; }
+.cab img { width: 40px; height: 40px; }
+.cab b { display: block; font-size: 18px; letter-spacing: .12em; } .cab small { opacity: .8; }
+.estado { padding: 18px; display: flex; gap: 14px; align-items: center; color: #fff; }
+.estado .ic { width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center; font-size: 28px; font-weight: 900; flex: none; }
+.estado b { font-size: 20px; display: block; line-height: 1.2; } .estado span { opacity: .92; font-size: 14px; }
+.ok { background: linear-gradient(120deg, #0b6e4f, var(--ok)); } .mal { background: linear-gradient(120deg, #9f1239, var(--mal)); } .neutro { background: linear-gradient(120deg, #0b1f2a, #145b63); } .av { background: linear-gradient(120deg, #9a3412, var(--av)); }
+dl { margin: 0; padding: 14px 18px; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; }
+dt { color: var(--gris); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; padding-top: 2px; }
+dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+code { font-size: 17px; letter-spacing: .04em; }
+.nota { margin: 0 18px 18px; padding: 12px 14px; background: #f3f6f8; border-radius: 12px; font-size: 14px; color: #3b4b59; }
+.pie { padding: 0 18px 18px; font-size: 12.5px; color: var(--gris); }
+</style>
+</head>
+<body>
+<main class="caja">
+  <div class="cab"><img src="iconos/logo.svg" alt=""><div><b>LUMEN</b><small>Verificación de firma electrónica</small></div></div>
+  <div id="r"></div>
+</main>
+<script src="firma.js"></script>
+<script src="db.js"></script>
+<script src="nube-config.js"></script>
+<script>
+window.addEventListener('hashchange', function () { location.reload(); });
+(function () {
+  var q = {}; location.hash.replace(/^#/, '').split('&').forEach(function (p) { var k = p.split('='); if (k[0]) q[k[0]] = decodeURIComponent(k[1] || ''); });
+  var r = document.getElementById('r');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pintar(clase, ic, titulo, sub, nota) {
+    var f = q.f ? new Date(+q.f).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' }) : '—';
+    r.innerHTML = '<div class="estado ' + clase + '"><span class="ic">' + ic + '</span><div><b>' + titulo + '</b><span>' + sub + '</span></div></div>' +
+      '<dl><dt>Código</dt><dd><code>' + esc(q.c || '—') + '</code></dd><dt>Firmado</dt><dd>' + esc(f) + '</dd><dt>Estudio</dt><dd>' + (q.t === 'vcc' ? 'Videocolonoscopía' : q.t === 'eda' ? 'Videoendoscopía digestiva alta' : '—') + '</dd>' + (q.m ? '<dt>Matrícula</dt><dd>M.P. ' + esc(q.m) + '</dd>' : '') + '<dt>Huella</dt><dd style="font-weight:500;font-family:monospace;font-size:14px">SHA-256 ' + esc(q.h || '—') + '…</dd><dt>Emite</dt><dd>Unidad de Endoscopía Digestiva · HRU</dd></dl>' +
+      '<div class="nota">' + nota + '</div><div class="pie">Firma electrónica en los términos de la Ley 25.506. Por protección de datos (Ley 25.326) esta página no muestra datos del paciente.</div>';
+  }
+  if (!q.c || !q.h) { pintar('av', '?', 'Código incompleto', 'El QR no trae los datos de la firma.', 'Escaneá de nuevo el QR del informe impreso, o pedí la verificación en la Unidad de Endoscopía Digestiva · HRU.'); return; }
+  var C = typeof LUMEN_NUBE_CONFIG !== 'undefined' ? LUMEN_NUBE_CONFIG : null;
+  function enLinea() {
+    if (!C || !C.projectId) return Promise.resolve(null);
+    return fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(C.projectId) + '/databases/(default)/documents/verificaciones/' + encodeURIComponent(q.c) + '?key=' + encodeURIComponent(C.apiKey))
+      .then(function (r) { if (r.status === 404) return { no: true }; if (!r.ok) throw new Error('red'); return r.json(); })
+      .then(function (j) { if (j.no) return j; var f = j.fields || {}, v = function (k) { var x = f[k] || {}; return x.stringValue != null ? x.stringValue : x.integerValue != null ? +x.integerValue : x.doubleValue; }; return { h: v('h'), cuando: v('cuando'), matricula: v('matricula'), tipo: v('tipo'), version: v('version'), reemplazadaPor: v('reemplazadaPor') }; })
+      .catch(function () { return null; });
+  }
+  enLinea().then(function (n) {
+    if (!n) return local();
+    if (n.no) { pintar('av', '?', 'Código no registrado', 'No figura en la base de la Unidad.', 'Puede ser un informe recién firmado que todavía no se subió, o una copia no válida. Consultá a la Unidad de Endoscopía Digestiva · HRU.'); return; }
+    if (n.h !== q.h || (q.f && +q.f !== n.cuando)) { pintar('mal', '!', 'El informe no coincide', 'Los datos del QR no son los registrados.', 'No uses esta copia como válida. Consultá a la Unidad de Endoscopía Digestiva · HRU.'); return; }
+    pintar('ok', '✓', 'Informe auténtico', 'Registrado en la base de la Unidad.', 'Código, fecha y huella coinciden con el informe firmado guardado en la base en línea de la Unidad de Endoscopía Digestiva · HRU.');
+    if (n.reemplazadaPor) r.insertAdjacentHTML('beforeend', '<div class="nota" style="background:#fff4e5;color:#7a3d00"><b>Atención:</b> este informe fue modificado después. Versión vigente: ' + esc(n.reemplazadaPor) + '.</div>');
+  });
+  function local() {
+  (window.indexedDB ? LUMEN_DB.porCodigo(q.c).catch(function () { return null; }) : Promise.resolve(null)).then(function (fila) {
+  var est = fila && fila.est;
+  if (!est) { pintar('neutro', 'i', 'Código de firma leído', 'Este equipo no tiene el original para compararlo.', 'Para corroborar que el contenido no fue cambiado, presentá este código en la Unidad de Endoscopía Digestiva · HRU: allí se compara con el original guardado y su registro de auditoría. En el equipo donde se firmó, esta misma página lo comprueba sola.'); return; }
+  LUMEN_FIRMA.huella(est).then(function (h) {
+    if (h.slice(0, 16) === q.h && h === est.firmado.huella) pintar('ok', '✓', 'Informe auténtico e íntegro', 'Coincide con el original guardado en este equipo.', 'El contenido es exactamente el que se firmó: nadie lo modificó después de la firma.');
+    else pintar('mal', '!', 'El informe no coincide', 'El original guardado cambió después de firmar.', 'No uses esta copia como válida. Consultá a la Unidad de Endoscopía Digestiva · HRU.');
+    LUMEN_DB.versiones(est.id).then(function (vs) { var ult = vs[vs.length - 1]; if (ult && ult.version > (est.version || 1)) r.insertAdjacentHTML('beforeend', '<div class="nota" style="background:#fff4e5;color:#7a3d00"><b>Atención:</b> este informe fue modificado después. Hay una versión ' + ult.version + (ult.codigo ? ' (' + esc(ult.codigo) + ')' : '') + (ult.modificacion ? ' · motivo: ' + esc(ult.modificacion.motivo) : '') + '.</div>'); });
+  });
+  });
+  }
+})();
+</script>
+</body>
+</html>

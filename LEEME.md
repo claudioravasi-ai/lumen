@@ -15,7 +15,24 @@ Rastreo de bajo riesgo: 10 años (ESGE) o 5 años (criterio del consultorio), se
 Tomado de apps anteriores: campos del «Formulario Web definitivo» del HRU (procedimiento, sedación, equipo, tecnología, preparación, hallazgos frecuentes, fotos, firma) y del protocolo de Barrett; formularios de la charla de ChatGPT (pólipos serrados, LST, EMR/ESD, VS/MESDA-G).
 
 ## Datos
-Todo queda en el equipo (localStorage). No hay servidor ni base de datos. No usa la API paga de Claude.
+Todo queda en el equipo, sin servidor y sin la API paga de Claude:
+- **Base de informes** (IndexedDB, `db.js`): una fila por versión, buscador por fecha, DNI, apellido o nombre y endoscopista firmante. Las fotos se guardan aparte en binario, una sola vez aunque haya varias versiones, y se traen solo al tocar «Ver estudio».
+- **Firma electrónica** (`firma.js`, Ley 25.506): código `LUM-XXXX-XXXX-XXXX`, huella SHA-256 del contenido y QR propio (`qr.js`) que abre `verificar.html` (sin datos del paciente).
+- **Informe firmado bloqueado**: para cambiarlo, «Modificar informe» con motivo obligatorio; la versión firmada queda guardada y la nueva dice quién, cuándo y por qué.
+- **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
+- Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
+
+## 0.3.0 (18-12-2026)
+- Base en línea opcional con Firebase (`nube.js`, `nube-config.js`, `firestore.rules`, guía en `GUIA-FIREBASE.md`): ingreso por endoscopista habilitado, subida al guardar/firmar/abrir «Guardados», búsqueda en la nube desde cualquier equipo, fotos solo al abrir, QR verificable desde cualquier celular y aviso de versión reemplazada.
+- Arreglo: en un equipo sin datos la app no arrancaba (0.2.2 sin publicar).
+
+## 0.2.2 (18-12-2026)
+- Firma electrónica con código, huella y QR; página `verificar.html`.
+- Auditoría encadenada imborrable, visible en el informe y descargable.
+- Informe firmado bloqueado: modificar con motivo, versiones guardadas y leyenda «Modificado por … el … · Motivo …» en app y PDF.
+- Base de informes con buscador; fotos solo al abrir el estudio; la lista vieja se pasa sola a la base.
+- PDF: hoja «Segunda mirada» aparte con la opinión de IA completa; leyenda legal (Leyes 17.132, 26.529/26.742, 25.326); todo entra en A4.
+- Diseño: solapas del informe como control segmentado con íconos; tarjetas y sello sin franjas de color.
 
 ## Probar
 - Motor: `jsc pruebas/prueba-motor.js` (32 casos).
