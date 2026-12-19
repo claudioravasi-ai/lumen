@@ -22,6 +22,12 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.1 (19-12-2026)
+- Botón de la cuenta con LED: verde = conectado, naranja = hay informes sin subir, rojo = sin cuenta o sin conexión; muestra iniciales y nombre de quien entró.
+- Al entrar, los informes nuevos se completan con nombre, matrícula y firma de la cuenta. La firma queda en la cuenta (`firmas/{uid}`) y sirve en cualquier equipo.
+- «Subir imagen de mi firma»: saca el fondo, recorta y la guarda. El sello dice con qué cuenta se firmó.
+- Reglas: se agregó `firmas/{uid}` (hay que volver a publicar `firestore.rules`).
+
 ## 0.3.0 (18-12-2026)
 - Base en línea opcional con Firebase (`nube.js`, `nube-config.js`, `firestore.rules`, guía en `GUIA-FIREBASE.md`): ingreso por endoscopista habilitado, subida al guardar/firmar/abrir «Guardados», búsqueda en la nube desde cualquier equipo, fotos solo al abrir, QR verificable desde cualquier celular y aviso de versión reemplazada.
 - Arreglo: en un equipo sin datos la app no arrancaba (0.2.2 sin publicar).
