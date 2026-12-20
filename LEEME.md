@@ -22,6 +22,46 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.7 (20-12-2026) · sin publicar
+
+**Importar un informe ya hecho** (botón «Importar», al lado de «Nuevo»; en la computadora también se puede soltar el PDF encima de la app).
+- Se adjunta el PDF de una VEDA o VCC (o una foto del informe en papel). La app lee sola los datos del paciente, la calidad (Boston, ciego, sedación, técnicas), los hallazgos con sus clasificaciones (París, NICE, tamaño, distancia al margen anal, resección) y la próxima endoscopía.
+- El texto se lee **en el equipo**: no se manda a ningún servidor (pdf.js y Tesseract, gratis; solo se descargan las librerías). Si la descripción viene como imagen, se lee con reconocimiento de letras.
+- Las **fotos del endoscopio** se copian solas (hasta 12; antes el límite era 8). Se descartan la firma, el sello, los logos y el texto escaneado: una foto del endoscopio siempre tiene color.
+- El desarrollo se pasa por la **IA de Chrome del equipo** (gratis) solo para corregir ortografía. Si la IA cambia algún número, se descarta su versión. Si en el equipo no hay IA de Chrome, queda el texto leído y se puede corregir con un botón o a mano.
+- Tarjeta **«Informe importado»** arriba del editor:
+  - las diferencias con lo que sugiere la app (por ejemplo, tu informe: control en 1 año; la guía: 3 años), con «Usar la de mi informe» o «Usar la de la app»;
+  - lo que la app completó por su cuenta, con un enlace a cada lugar;
+  - lo que falta para firmar y el texto leído del archivo.
+- Cada hallazgo importado muestra la frase original del informe.
+- Se firma y se guarda como cualquier informe («Guardados», QR, auditoría con la línea «Informe importado»).
+
+**Próxima endoscopía con criterio del endoscopista** (en «4 · Cierre», para todos los informes):
+- Se elige entre lo que sugiere la app y tu propio intervalo, con su motivo.
+- El PDF del médico y el del paciente usan tu criterio; el del médico aclara «La guía sugería…».
+
+**Descripción del endoscopista**:
+- Es el campo «Desarrollo del informe», en el cierre.
+- Sale en el PDF del médico, arriba de las imágenes (o en la primera hoja si no hay fotos).
+- Con más de 4 fotos, la hoja de imágenes pasa a 3 columnas para que entren las 12.
+
+Repaso DISEÑO, FUNCIÓN y HUMANOIDE (20-12), con arreglos:
+- Celulares bajos (SE, Android chico): la barra de arriba ocupaba más de media pantalla y tapaba el informe; ahí ahora sube con la página.
+- Botones de la tarjeta y de la ventana de error a 44 px; etiqueta «Importado» a 12 px; textos grises con más contraste.
+- Errores del lector siempre en castellano (antes salía «Invalid PDF structure»).
+- Foto de un informe en papel: el nombre ya no arrastra el DNI y avisa que las imágenes del endoscopio hay que agregarlas a mano.
+- Tocar dos veces «Importar» ya no abre dos lecturas a la vez.
+- Mientras falten datos de un hallazgo, la tarjeta no muestra un intervalo provisorio que confunda (decía «10 años»).
+- Tocar una duda lleva directo al casillero que falta, con un destello; la duda queda marcada con ✓.
+- La tarjeta completa se ve en «1 · Paciente»; en las otras pestañas queda un renglón «Revisión del informe importado · ver».
+- Si el médico cambia el intervalo a mano, pasa a decir «Mi criterio».
+- Al modificar un informe firmado, la revisión queda plegada.
+- El botón se llama «Importar informe» para los lectores de pantalla.
+- Fotos del endoscopio soltadas encima de un estudio que se está cargando: se suman a sus imágenes (no se toman como un informe en papel). Un PDF soltado se importa; una sola foto con la pantalla vacía se toma como foto del informe.
+- Comparado con 0.3.6 (20-12): el motor da lo mismo en 2183 estudios (hallazgos, intervalos, alertas, faltantes, texto para la IA y diferenciales) y los PDF de los ejemplos salen con el mismo texto. Lo nuevo de la carga a mano: el bloque «Próxima endoscopía» del cierre (de entrada en «Lo que sugiere la app»), el desarrollo opcional y hasta 12 imágenes.
+
+Probado con un informe de VCC de prueba en PDF: lectura completa, 11 fotos sin la firma, firmado, en Guardados y con PDF del médico y del paciente en A4. Pantallas probadas: celular vertical y horizontal, tablet y computadora, también en modo noche. No se probó en Windows de verdad ni con la IA de Chrome encendida.
+
 ## 0.3.6 (20-12-2026)
 - **PDF rediseñado (VEDA y colonoscopía, hoja del médico y del paciente)**: «atlas» del recorrido con el dibujo anatómico grande al centro (estómago y duodeno con pliegues; marco colónico con haustras, ciego, apéndice e íleon) y las tarjetas de la conclusión repartidas a los dos costados, parejas, cada una unida a su estación con una línea curva del color del hallazgo. Las tarjetas tienen borde completo y el número sobre el borde.
 - «Detalle de hallazgos» con títulos: Topografía · Lesión hallada · Tratamiento realizado.

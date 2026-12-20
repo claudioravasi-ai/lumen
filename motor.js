@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.6';
+  var VERSION = '0.3.7';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -41,6 +41,7 @@ var LUMEN = (function () {
   var ESOFAGO = ['esof_sup', 'esof_med', 'esof_inf', 'uge'];
   var COLON = ['recto', 'sigma', 'desc', 'esplen', 'transv', 'hepat', 'asc', 'ciego'];
 
+  function enLetras(m) { m = +m; if (m < 12) return 'en ' + m + ' mes' + (m > 1 ? 'es' : ''); var a = m / 12; return 'en ' + (a === 1 ? '1 año' : (Number.isInteger(a) ? a : a.toFixed(1).replace('.', ',')) + ' años'); }
   function segNombre(id) {
     var t = SEG.eda.concat(SEG.vcc);
     for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i].n;
@@ -871,6 +872,13 @@ var LUMEN = (function () {
     }
     meses.sort(function (a, b) { return a.m - b.m; });
     var proximo = meses.length ? meses[0] : null;
+    /* criterio del endoscopista (pedido de Claudio, 20-12): si eligió otro intervalo, manda el suyo y queda a la vista lo que sugería la guía */
+    var sugeridoApp = proximo ? { m: proximo.m, por: proximo.por, txt: proximo.txt } : null, criterio = null, ct = (est.cierre || {}).control;
+    if (ct && +ct.meses > 0 && ct.usar !== 'app') {
+      criterio = { meses: +ct.meses, texto: ct.texto || '', origen: ct.origen || 'endoscopista' };
+      proximo = { m: criterio.meses, por: 'Criterio del endoscopista', txt: criterio.texto || ('Control ' + enLetras(criterio.meses) + ', según criterio del endoscopista.') };
+      if (!sugeridoApp || sugeridoApp.m !== criterio.meses) alertas.push({ tipo: 'info', txt: 'Próxima endoscopía por criterio del endoscopista: ' + enLetras(criterio.meses) + '. La guía sugiere ' + (sugeridoApp ? enLetras(sugeridoApp.m) + ' (' + String(sugeridoApp.por || '').toLowerCase() + ')' : 'no programar control por estos hallazgos') + '.', donde: 'Seguimiento' });
+    }
 
     /* segmentos */
     var segs = SEG[est.tipo], vistos = est.vistos || {}, sinVer = [];
@@ -899,7 +907,7 @@ var LUMEN = (function () {
     var completitud = total ? Math.round(100 * hecho / total) : 0;
 
     var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
-    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, version: VERSION };
+    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
   }
 
   /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
@@ -958,6 +966,6 @@ var LUMEN = (function () {
       return (x - y) || ((b[0].nivel || 0) - (a[0].nivel || 0)) || (a[1] - b[1]);
     }).map(function (p) { return p[0]; });
   }
-  return { VERSION: VERSION, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { VERSION: VERSION, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

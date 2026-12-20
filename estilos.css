@@ -448,3 +448,95 @@ body.noche .interr button.on { background: var(--n0); border-color: var(--n0); c
 .est.nocan .punto { border-style: dashed; border-color: var(--gris); color: var(--gris); }
 .est.nocan .punto::after { content: "–"; }
 .est.nocan .sub { color: var(--gris); font-style: italic; }
+
+/* ===== 0.3.7 · importar un informe ya hecho ===== */
+/* «Nuevo · Importar» juntos: las dos formas de empezar un informe */
+.par-nuevo { display: inline-flex; border-radius: 11px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .15); flex: none; }
+.par-nuevo .btn { border: 0; border-radius: 0; }
+.par-nuevo .btn + .btn { border-left: 1px solid rgba(255, 255, 255, .15); }
+.imp-btn { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, rgba(24, 182, 168, .28), rgba(24, 182, 168, .1)) !important; color: #dffaf6 !important; }
+.imp-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.imp-btn:hover { background: linear-gradient(135deg, rgba(24, 182, 168, .45), rgba(24, 182, 168, .18)) !important; }
+/* soltar el PDF encima de la app */
+body.soltar::after { content: "Soltá el informe (PDF o foto) para importarlo"; position: fixed; inset: 12px; z-index: 60; display: grid; place-items: center; border: 3px dashed var(--cian); border-radius: 22px; background: rgba(11, 31, 42, .78); color: #e8f4f3; font-size: 22px; font-weight: 800; letter-spacing: .01em; pointer-events: none; }
+/* ventana de avance */
+.imp-dlg { max-width: 420px; text-align: center; }
+.imp-prog h3 { margin: 6px 0 2px; }
+.imp-arch { margin: 0 0 10px; font-size: 13px; color: var(--tinta2); word-break: break-all; }
+#impPaso { font-weight: 700; margin: 8px 0; }
+.imp-anim { width: 64px; height: 76px; margin: 4px auto 6px; border-radius: 6px 16px 8px 8px; border: 2.5px solid var(--cian2); background: linear-gradient(180deg, #e6f6f4, #fff); position: relative; overflow: hidden; }
+.imp-anim span { position: absolute; left: 0; right: 0; height: 3px; background: var(--cian); box-shadow: 0 0 12px var(--cian); animation: impScan 1.4s ease-in-out infinite alternate; }
+@keyframes impScan { from { top: 8%; } to { top: 88%; } }
+@media (prefers-reduced-motion: reduce) { .imp-anim span { animation: none; top: 50%; } }
+/* tarjeta de revisión arriba del editor */
+.imp-card { border: 1px solid color-mix(in srgb, var(--cian) 40%, var(--linea)); border-radius: 16px; background: linear-gradient(140deg, #eefaf8, #fff 55%); padding: 12px 14px 10px; margin: 0 0 14px; box-shadow: 0 6px 18px -12px rgba(14, 143, 132, .5); }
+.imp-card header { display: flex; align-items: center; gap: 10px; }
+.imp-card header > div { flex: 1; min-width: 0; }
+.imp-card header b { display: block; font-size: 15px; }
+.imp-card header small { display: block; font-size: 12px; color: var(--tinta2); overflow-wrap: anywhere; }
+.imp-ic { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--noche2), var(--cian2)); }
+.imp-card h4 { margin: 12px 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta2); }
+.imp-dif { border: 1px solid #f6c8bc; background: #fff6f2; border-radius: 12px; padding: 8px 11px; margin: 6px 0; }
+.imp-dif.warn { border-color: #f5d89a; background: #fffaf0; }
+.imp-dif.err { border-color: #f4b4c0; background: #fff2f4; }
+.imp-dif > b { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #a33a22; }
+.imp-dif.warn > b { color: #8a5a00; } .imp-dif.err > b { color: #9f1239; }
+.imp-dif p { margin: 3px 0 4px; font-size: 14px; }
+.imp-dif small { display: block; font-size: 12px; color: var(--tinta2); margin-top: 4px; }
+.imp-ok { margin: 10px 0 4px; font-size: 14px; color: #0b6e4f; font-weight: 600; }
+.imp-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.imp-lista button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; border: 1px solid var(--linea); background: #fff; border-radius: 10px; padding: 8px 10px; font-size: 13.5px; min-height: 44px; }
+.imp-lista button span { margin-left: auto; color: var(--gris); font-size: 18px; }
+.imp-lista.falta button { border-color: #f6c8bc; }
+.imp-lista.nada li { font-size: 13px; color: var(--tinta2); padding: 2px 0; }
+.imp-texto { margin-top: 10px; font-size: 13px; }
+.imp-texto summary { cursor: pointer; font-weight: 600; color: var(--tinta2); }
+.imp-texto pre { white-space: pre-wrap; word-break: break-word; font: 12.5px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #f6f8fa; border: 1px solid var(--linea); border-radius: 10px; padding: 8px 10px; max-height: 240px; overflow: auto; }
+.imp-pie { margin: 10px 0 0; font-size: 13px; color: var(--tinta2); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.imp-mini { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px dashed color-mix(in srgb, var(--cian) 50%, var(--linea)); background: #f3fbfa; border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; font-size: 13.5px; font-weight: 600; color: var(--tinta2); text-align: left; min-height: 44px; overflow-wrap: anywhere; }
+.imp-mini span { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; color: #fff; background: var(--cian2); font-size: 13px; }
+/* hallazgo importado: la frase original del informe */
+.imp-frase { margin: 6px 0 8px; padding: 6px 10px; border-radius: 10px; background: #f3fbfa; border: 1px solid #cdeee9; font-size: 13px; color: var(--tinta2); font-style: italic; overflow-wrap: anywhere; }
+.imp-frase span { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--cian2); margin-right: 6px; }
+/* próxima endoscopía: la de la app o la del médico */
+.ctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 10px; }
+.ctrl-op { text-align: left; border: 1.5px solid var(--linea); background: #fff; border-radius: 13px; padding: 9px 12px; min-height: 44px; display: flex; flex-direction: column; gap: 1px; }
+.ctrl-op small { font-size: 12px; color: var(--tinta2); font-weight: 600; }
+.ctrl-op b { font-size: 16px; }
+.ctrl-op em { font-style: normal; font-size: 12px; color: var(--gris); }
+.ctrl-op.on { border-color: var(--cian); background: linear-gradient(135deg, #e6f6f4, #fff); box-shadow: inset 0 0 0 1px var(--cian); }
+.ctrl.mini .ctrl-op { padding: 7px 10px; } .ctrl.mini .ctrl-op b { font-size: 13.5px; }
+@media (max-width: 360px) { .ctrl { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .par-nuevo { order: 0; } }
+/* modo noche */
+body.noche .imp-card { background: linear-gradient(140deg, #10303a, #0d1f28 60%); border-color: #1d5a5a; }
+body.noche .imp-card header small, body.noche .imp-card h4, body.noche .imp-pie { color: #a9c3c8; }
+body.noche .imp-dif { background: #2a1a17; border-color: #6b3a2e; } body.noche .imp-dif.warn { background: #2a2414; border-color: #6b5a26; } body.noche .imp-dif.err { background: #2a1219; border-color: #6b2636; }
+body.noche .imp-dif > b { color: #ffb4a1; } body.noche .imp-dif.warn > b { color: #f2cf7a; } body.noche .imp-dif.err > b { color: #ff9fb3; }
+body.noche .imp-lista button, body.noche .ctrl-op { background: #10232d; border-color: #24414f; color: #e8f4f3; }
+body.noche .ctrl-op.on { background: #0f3a38; border-color: var(--cian); }
+body.noche .imp-frase, body.noche .imp-mini { background: #0f2b31; border-color: #1d5a5a; color: #cfe3e2; }
+body.noche .imp-texto pre { background: #0c1a22; border-color: #24414f; color: #cfe3e2; }
+.imp-prov { display: block; font-style: normal; font-size: 12.5px; color: #8a5a00; margin-top: 2px; }
+body.noche .imp-prov { color: #f2cf7a; }
+.imp-ic svg, .imp-mini span svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 900px), (pointer: coarse) {
+  .imp-card .btn, .imp-pie .btn { min-height: 44px; }
+  .imp-texto summary { min-height: 44px; display: flex; align-items: center; }
+}
+.imp-frase span { font-size: 12px; color: #0b6e66; }
+.ctrl-op em { color: var(--tinta2); }
+@media (max-width: 900px), (pointer: coarse) { [data-k^="cierre.control"] { min-height: 44px; } }
+body.noche .imp-frase span { color: #5fe0d2; }
+body.noche .ctrl-op em { color: #a9c3c8; }
+/* 0.3.7 · celulares bajos (SE, Android chico): la barra ocupaba más de media pantalla y tapaba el informe.
+   Ahí sube con la página; en celulares altos, tablet y computadora sigue fija. */
+@media (max-width: 760px) and (max-height: 700px) { .barra { position: relative; } }
+@media (max-width: 900px), (pointer: coarse) { .imp-dlg .btn { min-height: 44px; } }
+/* al llegar desde la tarjeta: un destello breve marca dónde completar */
+.imp-destello { animation: impDestello 1.6s ease-out; border-radius: 12px; }
+@keyframes impDestello { 0%, 35% { box-shadow: 0 0 0 3px var(--cian); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .imp-destello { animation: none; outline: 3px solid var(--cian); } }
+.imp-lista button.hecho { background: #f3faf6; border-color: #bfe5d2; color: var(--tinta2); }
+.imp-ok-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #0b6e4f; color: #fff; font-size: 13px; }
+body.noche .imp-lista button.hecho { background: #0f2a22; border-color: #1f5a44; color: #cfe3e2; }

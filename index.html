@@ -23,7 +23,11 @@
     <button data-t="vcc">VCC · colon</button>
   </div>
   <span class="esp"></span>
-  <button class="btn osc chico" id="bNuevo">Nuevo</button>
+  <div class="par-nuevo" role="group" aria-label="Empezar un informe">
+    <button class="btn osc chico" id="bNuevo">Nuevo</button>
+    <button class="btn osc chico imp-btn" id="bImportar" aria-label="Importar informe" title="Adjuntar un informe ya hecho (PDF o foto): la app lo lee y completa todo para revisar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M12.5 17v-6M10 13.5l2.5-2.5 2.5 2.5"/></svg>Importar</button>
+  </div>
+  <input type="file" id="fImportar" accept="application/pdf,.pdf,image/*" hidden>
   <button class="btn osc chico" id="bEjemplos">Ejemplos</button>
   <button class="btn osc chico" id="bGuardados">Guardados</button>
   <button class="btn osc chico oculto" id="bNube">☁ Nube</button>
@@ -80,6 +84,7 @@
 <script src="nube-config.js"></script>
 <script src="nube.js"></script>
 <script src="pdf.js"></script>
+<script src="importar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
