@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.10';
+  var VERSION = '0.3.11';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {

@@ -22,7 +22,13 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.10 (20-12-2026) · sin publicar
+## 0.3.11 (20-12-2026) · sin publicar
+
+- **«✎ Marcar» más fácil de encontrar.** En la vista «Informe», arriba de las imágenes, aparece **«✎ Marcar las fotos»**, que lleva directo a «4 · Cierre», donde cada foto tiene su «✎ Marcar». Solo se ve si el informe se puede modificar (borrador o versión nueva en curso).
+- **Informe firmado:** ya no muestra «✎ Marcar» ni «✕» sobre las fotos, porque estaban en gris y no respondían. En su lugar dice: «El informe está firmado: para marcar las fotos tocá «Modificar» (arriba), escribí el motivo y aparece «✎ Marcar» en cada foto».
+- **«Guardados»:** «Ver estudio» y «Borrar» ya no se parten en dos líneas. En celular bajan juntos a su propio renglón.
+
+## 0.3.10 (20-12-2026) · publicada
 
 **Seguir una lesión de un estudio al siguiente.**
 - Al escribir el **DNI** en «1 · Paciente», la app busca los informes **firmados** anteriores de ese paciente, del mismo tipo (VCC o VEDA), en este equipo y, con cuenta, en la base de la Unidad. Muestra hasta los 3 más recientes: fecha, endoscopista, cuántas lesiones hay para controlar y «Ver fotos» (con sus marcas).
