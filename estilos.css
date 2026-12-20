@@ -127,6 +127,26 @@ body.noche .interr button[data-nocan].on { background: #66737e; border-color: #6
 .nivel.n0 { background: var(--n0); } .nivel.n1 { background: var(--n1); } .nivel.n2 { background: var(--n2); } .nivel.n3 { background: var(--n3); }
 .fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .fotos img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; }
+/* marcas sobre la foto (20-12-2026) */
+.fm { position: relative; }
+.fm img { display: block; }
+.fm svg.marcas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; border-radius: 8px; }
+.foto-marcar { position: absolute; left: 4px; bottom: 4px; background: rgba(255, 255, 255, .92); }
+.dialogo.mk { max-width: 760px; }
+.mk-herr { display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-herr .chip { font-size: 15px; padding: 8px 14px; }
+.mk-sep { flex: 1; }
+.mk-pie { position: sticky; bottom: -18px; background: inherit; margin: 10px -18px -18px; padding: 10px 18px 14px; border-top: 1px solid var(--linea); }
+.mk-lienzo { position: relative; display: block; width: fit-content; max-width: 100%; margin: 6px auto 0; line-height: 0; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.mk-lienzo img { display: block; max-width: 100%; max-height: min(58vh, 520px); width: auto; height: auto; border-radius: 10px; -webkit-user-drag: none; }
+.mk-capa { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+.mk-capa svg { width: 100%; height: 100%; display: block; }
+.mk-mm { margin: 6px 0 4px; }
+.mk-mm label { display: flex; align-items: center; gap: 8px; font-weight: 600; flex-wrap: wrap; }
+.mk-mm input { font-size: 16px; width: 90px; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 10px; }
+.mk-ayuda { margin: 8px 0 0; min-height: 2.4em; }
+@media (max-height: 700px), (max-width: 520px) { .mk-lienzo img { max-height: 44vh; } .mk-ayuda { font-size: 13px; } }
+@media (max-height: 460px) { .dialogo.mk { max-height: 94vh; padding-top: 12px; } .dialogo.mk h3 { font-size: 15px; margin-bottom: 4px; } .mk-herr .chip { padding: 5px 11px; font-size: 14px; } .mk-ayuda { min-height: 0; margin-top: 4px; } .mk-lienzo img { max-height: 40vh; } .mk-pie { padding-top: 6px; padding-bottom: 8px; } }
 
 /* versión paciente */
 .pac-hero { border-radius: 16px; padding: 18px; color: #fff; background: linear-gradient(130deg, var(--noche), #145b63); margin-bottom: 14px; }
@@ -540,3 +560,21 @@ body.noche .ctrl-op em { color: #a9c3c8; }
 .imp-lista button.hecho { background: #f3faf6; border-color: #bfe5d2; color: var(--tinta2); }
 .imp-ok-ic { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #0b6e4f; color: #fff; font-size: 13px; }
 body.noche .imp-lista button.hecho { background: #0f2a22; border-color: #1f5a44; color: #cfe3e2; }
+
+/* seguir una lesión de un estudio al siguiente (20-12-2026) */
+.prev-nada { margin: 2px 0 0; }
+.prev-card, .prev-seg { border: 1px solid rgba(24, 182, 168, .45); background: rgba(24, 182, 168, .07); border-radius: 14px; padding: 12px 14px; }
+.prev-seg { margin: 10px 0 12px; }
+.prev-t { font-weight: 700; font-size: 13px; letter-spacing: .02em; margin-bottom: 6px; }
+.prev-card p { margin: 4px 0; }
+.prev-bot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px !important; }
+.prev-est { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--linea); flex-wrap: wrap; }
+.prev-t + .prev-est { border-top: 0; }
+.prev-est small, .prev-l small { display: block; color: var(--gris); font-size: 12.5px; margin-top: 2px; }
+.prev-l { padding: 8px 0; border-top: 1px solid var(--linea); }
+.prev-t + .prev-l { border-top: 0; padding-top: 2px; }
+.prev-l .chips { margin-top: 8px; }
+.prev-aviso { margin: 8px 0 0; }
+.prev-tag { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; font-weight: 700; background: var(--coral); color: #fff; vertical-align: 1px; }
+.prev-tag.ok { background: var(--cian); color: #04211e; }
+.prev-fotos { margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }

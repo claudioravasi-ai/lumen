@@ -22,7 +22,40 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.7 (20-12-2026) · sin publicar
+## 0.3.10 (20-12-2026) · sin publicar
+
+**Seguir una lesión de un estudio al siguiente.**
+- Al escribir el **DNI** en «1 · Paciente», la app busca los informes **firmados** anteriores de ese paciente, del mismo tipo (VCC o VEDA), en este equipo y, con cuenta, en la base de la Unidad. Muestra hasta los 3 más recientes: fecha, endoscopista, cuántas lesiones hay para controlar y «Ver fotos» (con sus marcas).
+- **Sin DNI**, busca por apellido y nombre más fecha de nacimiento, pero **no muestra nada hasta que el médico confirme** «Sí, es el mismo paciente» (o «No es»).
+- Cada lesión anterior (las que no eran normales) aparece en **su estación del recorrido** con el signo ↺ (coral: falta anotar; verde: ya anotada). En esa estación se elige cómo está hoy:
+  - si se había resecado: «Cicatriz sana», «Lesión residual o recidiva» o «No se encontró el sitio»;
+  - si no: «Sin cambios», «Mejoró», «Empeoró o creció» o «No se vio».
+- Si hay recidiva o empeoró, la app recuerda cargarla también como hallazgo (así entra en el tratamiento y en el próximo control).
+- Lo anotado sale en el informe («Control de lesiones de estudios anteriores») y en el PDF del médico, una fila corta por lesión dentro de «Detalle de hallazgos». La firma electrónica también lo cubre.
+- Arreglo: en 0.3.9 (sin publicar) el botón «✎ Marcar» compartía un nombre interno con el botón para pasar a la estación siguiente, y ese botón dejaba de andar. Corregido y probado.
+
+## 0.3.9 (20-12-2026) · sin publicar
+
+**Marcar sobre la foto** (en «4 · Cierre» → Imágenes, botón «✎ Marcar» en cada foto).
+- Tres herramientas: **flecha** (se arrastra desde donde nace hasta la lesión), **círculo** (de una esquina a la otra, rodea la lesión) y **regla** (de punta a punta; se escribe cuántos mm estima el endoscopista: la foto sola no da la medida, se compara con la pinza o el asa abiertas).
+- «Deshacer», «Borrar todas», «Cancelar» y «Guardar marcas». No se guarda una regla sin su medida.
+- Las marcas se guardan aparte: **la foto original no se toca** y se pueden cambiar o quitar mientras el informe no esté firmado.
+- Se ven en la miniatura, en la vista del informe y en la hoja «Imágenes del estudio» del PDF, en amarillo con borde oscuro (se distinguen sobre la mucosa).
+- Forman parte de lo que cubre la firma electrónica (si se cambia una marca, cambia la huella) y viajan con el estudio a «Guardados» y a la base en línea.
+- Probado en celular parado y acostado, tablet, computadora y modo noche.
+
+## 0.3.8 (20-12-2026) · sin publicar
+
+**Explicación para el paciente en potencial** (pedido de Claudio: no se puede asegurar que una lesión sea benigna o que no vaya a transformarse).
+- «Qué vimos» y «Qué significa» ya no afirman certezas: «parece», «podría», «según lo que se sabe hoy». Ejemplos:
+  - pólipo hiperplásico: «Por su aspecto parece un pólipo benigno que, según lo que se sabe hoy, no tendería a transformarse en cáncer. Lo confirma el análisis de la muestra.» (con la anatomía patológica cargada: «El análisis lo informa como…»; sin muestra, sin la última frase);
+  - adenoma o serrado: «Parece ser el tipo de pólipo que, con los años, podría transformarse. Según lo que se sabe hoy, sacarlo completo reduciría mucho ese riesgo.» (si no se sacó: «Por eso conviene sacarlo; su médico le indicará cómo.»);
+  - también Barrett, úlcera, gastritis, pólipos gástricos, estenosis, divertículos, lipoma, candidiasis y tumor de colon.
+- Pie de la hoja del paciente: «Este resumen explica tu informe en palabras simples y según la evidencia médica actual. No reemplaza la consulta con tu médico.»
+- Glosario: «Pólipo: … se saca para estudiarla y para que no crezca».
+- La hoja del paciente sigue entrando en una sola carilla A4 (medido en los 3 ejemplos).
+
+## 0.3.7 (20-12-2026) · publicada
 
 **Importar un informe ya hecho** (botón «Importar», al lado de «Nuevo»; en la computadora también se puede soltar el PDF encima de la app).
 - Se adjunta el PDF de una VEDA o VCC (o una foto del informe en papel). La app lee sola los datos del paciente, la calidad (Boston, ciego, sedación, técnicas), los hallazgos con sus clasificaciones (París, NICE, tamaño, distancia al margen anal, resección) y la próxima endoscopía.

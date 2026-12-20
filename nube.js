@@ -125,6 +125,13 @@ var LUMEN_NUBE = (function () {
       });
     });
   }
+  /* solo el cuerpo de un informe (sin fotos): para mostrar las lesiones de un estudio anterior (20-12-2026) */
+  function cuerpo(clave) {
+    return iniciar().then(function (ok) {
+      if (!ok || !usuario || !medico) return null;
+      return fs.collection('cuerpos').doc(clave).get().then(function (d) { return d.exists ? JSON.parse(d.data().est) : null; });
+    });
+  }
   /* trae a este equipo un informe de la nube (con sus fotos) para abrirlo */
   function traer(clave) {
     return iniciar().then(function () {
@@ -158,5 +165,5 @@ var LUMEN_NUBE = (function () {
     });
   }
   function alCambiar(f) { avisos.push(f); }
-  return { hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
+  return { hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
 })();

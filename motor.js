@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.7';
+  var VERSION = '0.3.10';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -193,7 +193,7 @@ var LUMEN = (function () {
 
   /* ---------- Hallazgos frecuentes de un toque (del formulario HRU) ---------- */
   var SIMPLES = {
-    candida: { e: 'eda', n: 'Candidiasis esofágica', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 1, dx: 'Esofagitis por Candida', tec: 'Placas blanquecinas adheridas en la mucosa esofágica, compatibles con candidiasis.', pac: 'Hay una infección por hongos en el esófago.', sig: 'Se trata con antifúngicos y suele curar en días.', tto: ['Fluconazol oral 14-21 días', 'Buscar causa (corticoides inhalados, inmunosupresión, diabetes)'] },
+    candida: { e: 'eda', n: 'Candidiasis esofágica', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 1, dx: 'Esofagitis por Candida', tec: 'Placas blanquecinas adheridas en la mucosa esofágica, compatibles con candidiasis.', pac: 'Hay una infección por hongos en el esófago.', sig: 'Se trata con antifúngicos y suele mejorar en días.', tto: ['Fluconazol oral 14-21 días', 'Buscar causa (corticoides inhalados, inmunosupresión, diabetes)'] },
     herpes: { e: 'eda', n: 'Úlceras superficiales (sospecha herpes)', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 2, dx: 'Esofagitis viral probable (herpes)', tec: 'Múltiples úlceras pequeñas superficiales de bordes sobreelevados.', pac: 'Hay pequeñas llagas en el esófago, probablemente por un virus.', sig: 'Se confirma con biopsia y tiene tratamiento antiviral.', tto: ['Biopsias de bordes (herpes) y del fondo (CMV)', 'Aciclovir si se confirma'], alerta: 'Tomar biopsias de bordes y fondo para diferenciar herpes de CMV.' },
     schatzki: { e: 'eda', n: 'Anillo de Schatzki', segs: ['esof_inf', 'uge'], nivel: 1, dx: 'Anillo de Schatzki', tec: 'Anillo mucoso fino en la unión escamocolumnar.', pac: 'Hay un anillo fino al final del esófago.', sig: 'Puede trabar la comida; se trata con una dilatación si da síntomas.', tto: ['Dilatación si hay disfagia', 'IBP'] },
     zenker: { e: 'eda', n: 'Divertículo de Zenker', segs: ['esof_sup'], nivel: 2, dx: 'Divertículo faringoesofágico (Zenker)', tec: 'Divertículo en la región faringoesofágica posterior.', pac: 'Hay un pequeño bolsillo en la entrada del esófago.', sig: 'Puede causar atoramientos y regurgitación; tiene tratamiento endoscópico o quirúrgico.', tto: ['Miotomía endoscópica (Z-POEM / septotomía) o cirugía si hay síntomas'] },
@@ -203,9 +203,9 @@ var LUMEN = (function () {
     portal: { e: 'eda', n: 'Gastropatía por hipertensión portal', segs: ['fundus', 'cuerpo'], nivel: 1, dx: 'Gastropatía hipertensiva portal', tec: 'Patrón en mosaico de la mucosa fúndica y corporal.', pac: 'El estómago muestra cambios por presión alta en la circulación del hígado.', sig: 'Puede causar sangrado lento y anemia.', tto: ['Betabloqueante no selectivo si hay sangrado', 'Hierro si hay anemia'] },
     diverticulo_d: { e: 'eda', n: 'Divertículo duodenal', segs: ['d2'], nivel: 0, dx: 'Divertículo duodenal (yuxtapapilar si corresponde)', tec: 'Divertículo en la segunda porción duodenal.', pac: 'Hay un pequeño bolsillo en el duodeno.', sig: 'Es frecuente y casi nunca da problemas.', tto: [] },
     deformidad: { e: 'eda', n: 'Deformidad bulbar cicatricial', segs: ['bulbo', 'piloro'], nivel: 0, dx: 'Secuela de enfermedad ulcerosa', tec: 'Deformidad cicatricial del bulbo duodenal.', pac: 'El duodeno tiene una cicatriz de una úlcera vieja.', sig: 'No requiere tratamiento si no da síntomas.', tto: ['Descartar H. pylori'] },
-    lipoma: { e: 'vcc', n: 'Lipoma submucoso', segs: ['asc', 'ciego', 'transv', 'hepat', 'desc', 'sigma'], nivel: 0, dx: 'Lipoma colónico', tec: 'Lesión subepitelial amarillenta, blanda (signo de la almohadilla positivo), compatible con lipoma.', pac: 'Hay un bultito de grasa en la pared del colon.', sig: 'Es benigno y no requiere tratamiento.', tto: [] },
+    lipoma: { e: 'vcc', n: 'Lipoma submucoso', segs: ['asc', 'ciego', 'transv', 'hepat', 'desc', 'sigma'], nivel: 0, dx: 'Lipoma colónico', tec: 'Lesión subepitelial amarillenta, blanda (signo de la almohadilla positivo), compatible con lipoma.', pac: 'Hay un bultito de grasa en la pared del colon.', sig: 'Por su aspecto sería benigno y, en general, no requiere tratamiento.', tto: [] },
     proctitis_rad: { e: 'vcc', n: 'Proctitis actínica', segs: ['recto', 'sigma'], nivel: 1, dx: 'Proctopatía actínica', tec: 'Telangiectasias y friabilidad rectal compatibles con proctopatía actínica.', pac: 'El recto tiene cambios por una radioterapia previa.', sig: 'Puede sangrar; se trata con argón si es necesario.', tto: ['Argón plasma si sangra', 'Sucralfato en enemas'] },
-    anastomosis: { e: 'vcc', n: 'Anastomosis quirúrgica', segs: COLON.concat(['ileon']), nivel: 0, dx: 'Anastomosis permeable', tec: 'Anastomosis quirúrgica permeable, sin signos de recidiva.', pac: 'Se vio la unión de la cirugía previa y está bien.', sig: 'Es un buen hallazgo.', tto: [] }
+    anastomosis: { e: 'vcc', n: 'Anastomosis quirúrgica', segs: COLON.concat(['ileon']), nivel: 0, dx: 'Anastomosis permeable', tec: 'Anastomosis quirúrgica permeable, sin signos de recidiva.', pac: 'Se vio la unión de la cirugía previa y se ve bien.', sig: 'Es un buen hallazgo.', tto: [] }
   };
   Object.keys(SIMPLES).forEach(function (k) {
     var x = SIMPLES[k];
@@ -250,7 +250,7 @@ var LUMEN = (function () {
     r.tecnico = 'Esofagitis erosiva grado ' + la + ' de Los Ángeles.';
     r.dx = 'Enfermedad por reflujo gastroesofágico erosiva' + (la === 'A' ? ' (LA A: evidencia no concluyente sola, Lyon 2.0)' : ' (evidencia concluyente de reflujo, Lyon 2.0)');
     r.paciente = 'El final del esófago está irritado por el ácido que sube del estómago (reflujo).';
-    r.significa = la === 'A' || la === 'B' ? 'Es una inflamación leve a moderada que suele curarse bien con medicación.' : 'Es una inflamación extensa. Se cura con medicación, pero hay que controlarla.';
+    r.significa = la === 'A' || la === 'B' ? 'Es una inflamación leve a moderada que suele curarse bien con medicación.' : 'Es una inflamación extensa. En general mejora con medicación, pero hay que controlarla.';
     r.tratamiento = ['Inhibidor de la bomba de protones (IBP) 8 semanas' + (la === 'C' || la === 'D' ? ' a dosis plena' : ''), 'Medidas: bajar de peso si corresponde, cenar 3 h antes de acostarse, elevar la cabecera'];
     if (la === 'C' || la === 'D') {
       r.seguimiento = 'Nueva endoscopía tras 8-12 semanas de IBP, para confirmar curación y descartar Barrett por debajo de la inflamación (ACG 2022).';
@@ -269,7 +269,7 @@ var LUMEN = (function () {
     r.titulo = 'Esófago de Barrett C' + (C === null ? '?' : C) + 'M' + (M === null ? '?' : M);
     r.tecnico = 'Mucosa de tipo columnar por encima de la unión gastroesofágica, Praga C' + C + ' M' + M + '.';
     r.paciente = 'Una parte del final del esófago cambió su revestimiento por uno parecido al del estómago, como defensa contra el reflujo.';
-    r.significa = 'Se llama esófago de Barrett. En la gran mayoría nunca se transforma en algo grave, pero conviene vigilarlo.';
+    r.significa = 'Se llama esófago de Barrett. Según lo que se sabe hoy, en la gran mayoría de los casos no llegaría a transformarse en algo grave, pero conviene vigilarlo.';
     r.tratamiento = ['IBP de mantenimiento para controlar el reflujo'];
     r.nivel = 1;
     if (C !== null && M !== null && C > M) alerta(r, 'err', 'Praga C (' + C + ') no puede ser mayor que M (' + M + '). Revisar las medidas.');
@@ -393,7 +393,7 @@ var LUMEN = (function () {
     r.tecnico = 'Úlcera de ' + mm + ' mm en ' + segNombre(seg).toLowerCase() + ', bordes ' + (d.bordes === 'irr' ? 'irregulares/sobreelevados' : 'regulares') + ', Forrest ' + f + '. Riesgo de resangrado sin tratamiento endoscópico: ~' + FORREST_RIESGO[f] + '.' + (d.hemo && d.hemo !== 'no' ? ' Hemostasia: ' + d.hemo + '.' : '');
     r.dx = 'Úlcera péptica' + (f === 'III' || f === 'IIc' ? ' sin estigmas de alto riesgo' : ' con estigmas de alto riesgo de sangrado');
     r.paciente = 'Hay una llaga (úlcera) en ' + (gastrica ? 'el estómago' : (seg === 'bulbo' || seg === 'd2') ? 'el duodeno' : 'el esófago') + '.';
-    r.significa = (f === 'III' || f === 'IIc') ? 'No está sangrando y tiene bajo riesgo de hacerlo. Se cura con medicación.' : 'Tiene signos de haber sangrado o de poder sangrar; por eso se trató durante el estudio.';
+    r.significa = (f === 'III' || f === 'IIc') ? 'No está sangrando y, por su aspecto, tendría bajo riesgo de hacerlo. En general se cura con medicación.' : 'Tiene signos de haber sangrado o de poder sangrar; por eso se trató durante el estudio.';
     var alto = ['Ia', 'Ib', 'IIa'].indexOf(f) >= 0;
     r.nivel = alto ? 3 : f === 'IIb' ? 2 : 1;
     r.tratamiento = [];
@@ -426,7 +426,7 @@ var LUMEN = (function () {
     r.tecnico = (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '') + ' H. pylori: ' + d.hp + '.' + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '');
     r.dx = k === '0' ? 'Gastritis (a definir por histología)' : 'Gastritis crónica atrófica' + (abierta ? ' extensa' : '');
     r.paciente = k === '0' ? 'El estómago muestra irritación.' : 'El revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.';
-    r.significa = abierta || (eggim !== null && eggim >= 5) ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No es grave; se trata la causa si la hay.';
+    r.significa = abierta || (eggim !== null && eggim >= 5) ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No parecería grave; se trata la causa si la hay.';
     r.nivel = abierta || (eggim !== null && eggim >= 5) ? 2 : k === '0' ? 0 : 1;
     if (d.hp === 'pos') { r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP'); r.nivel = Math.max(r.nivel, 1); }
     if (d.hp === 'pend') r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
@@ -452,17 +452,17 @@ var LUMEN = (function () {
     r.paciente = 'Hay ' + (num(d.n) > 1 ? 'pequeñas elevaciones' : 'una pequeña elevación') + ' (pólipo) en el estómago.';
     r.nivel = d.imp === 'adenoma' ? 2 : d.imp === 'fundico' ? 0 : 1;
     if (d.imp === 'fundico') {
-      r.dx = 'Pólipos de glándulas fúndicas'; r.significa = 'Son muy frecuentes y casi siempre benignos; a veces se relacionan con el uso prolongado de protectores gástricos.';
+      r.dx = 'Pólipos de glándulas fúndicas'; r.significa = 'Son muy frecuentes y, según lo que se sabe hoy, casi siempre benignos; a veces se relacionan con el uso prolongado de protectores gástricos.';
       r.seguimiento = 'Sin vigilancia si son esporádicos y <10 mm.';
       if (mm >= 10) alerta(r, 'warn', 'Pólipo fúndico ≥10 mm: resecar para descartar displasia.');
       if (num(d.n) >= 20) alerta(r, 'info', 'Múltiples pólipos fúndicos (≥20): considerar poliposis adenomatosa familiar si es joven; pedir colonoscopía.');
     } else if (d.imp === 'hiper') {
-      r.dx = 'Pólipo hiperplásico gástrico'; r.significa = 'Suele estar ligado a inflamación del estómago; muy rara vez se transforma.';
+      r.dx = 'Pólipo hiperplásico gástrico'; r.significa = 'Suele estar ligado a inflamación del estómago; según lo que se sabe hoy, muy rara vez se transformaría.';
       r.tratamiento.push('Buscar y erradicar H. pylori (puede hacerlos desaparecer)');
       if (mm >= 10 && d.res === 'nada') alerta(r, 'warn', 'Hiperplásico ≥10 mm sin resección: los grandes pueden tener displasia, conviene resecarlos.');
       r.seguimiento = 'Control según la histología y la gastritis de fondo.';
     } else if (d.imp === 'adenoma') {
-      r.dx = 'Adenoma gástrico'; r.significa = 'Es una lesión que puede transformarse con los años; por eso se saca completa.';
+      r.dx = 'Adenoma gástrico'; r.significa = 'Es una lesión que podría transformarse con los años; por eso se busca sacarla completa.';
       r.tratamiento.push('Resección completa (EMR/ESD según tamaño)', 'Biopsias de mucosa de fondo y H. pylori');
       r.seguimiento = 'Control endoscópico al año de la resección y luego según hallazgos (ESGE).'; r.meses = 12;
       if (d.res === 'bx' || d.res === 'nada') alerta(r, 'warn', 'Adenoma gástrico no resecado: planificar resección completa.');
@@ -479,7 +479,7 @@ var LUMEN = (function () {
     r.nivel = sosp ? 3 : 2;
     r.dx = sosp ? 'Sospecha de neoplasia superficial (cáncer temprano / displasia de alto grado)' : 'Lesión superficial de bajo riesgo óptico';
     r.paciente = 'Se vio una zona pequeña con un aspecto distinto al resto.';
-    r.significa = sosp ? 'Tiene características que hay que estudiar ya. Si se confirma, en estadio temprano suele poder sacarse por endoscopía, sin cirugía.' : 'Probablemente no es grave, pero se confirma con biopsia.';
+    r.significa = sosp ? 'Tiene características que hay que estudiar ya. Si se confirma, en estadio temprano suele poder sacarse por endoscopía, sin cirugía.' : 'Probablemente no sea grave, pero se confirma con biopsia.';
     r.tratamiento = sosp ? ['Biopsia dirigida (1-2 muestras, sin destruir la lesión)', 'Si se confirma: ESD en centro con experiencia (criterios de resección curativa)', 'Estadificación según histología'] : ['Biopsia dirigida'];
     r.seguimiento = sosp ? 'Presentar en ateneo; turno preferencial para tratamiento.' : 'Según biopsia.';
     if (sosp) r.meses = 1;
@@ -522,7 +522,7 @@ var LUMEN = (function () {
     r.titulo = 'Estenosis esofágica ' + (mal ? 'de aspecto sospechoso' : 'de aspecto benigno');
     r.tecnico = r.titulo + ', ' + (d.franq === 'si' ? 'franqueable' : 'no franqueable') + ' con el equipo.' + (d.dil === 'si' ? ' Se realiza dilatación.' : '');
     r.nivel = mal ? 3 : 2; r.dx = mal ? 'Estenosis esofágica sospechosa de neoplasia' : 'Estenosis esofágica benigna (péptica, anillo, cáustica)';
-    r.paciente = 'El esófago está más angosto en una zona.'; r.significa = mal ? 'Hay que estudiarla ya: biopsias y estudios por imágenes.' : 'Explica la dificultad para tragar y se trata con dilataciones.';
+    r.paciente = 'El esófago está más angosto en una zona.'; r.significa = mal ? 'Hay que estudiarla ya: biopsias y estudios por imágenes.' : 'Podría explicar la dificultad para tragar; suele tratarse con dilataciones.';
     r.tratamiento = mal ? ['Biopsias múltiples', 'TC de tórax y abdomen', 'Ateneo oncológico'] : ['Dilatación endoscópica progresiva', 'IBP si es péptica'];
     if (mal) alerta(r, 'warn', 'Estenosis de aspecto maligno: asegurar ≥6 biopsias y no dilatar antes de tener diagnóstico.');
     r.seguimiento = mal ? 'Turno preferencial con resultados.' : 'Nueva dilatación según síntomas.';
@@ -571,11 +571,11 @@ var LUMEN = (function () {
       if (d.tatuaje !== 'si' && d.res !== 'fria') alerta(r, 'warn', 'Lesión sospechosa sin tatuaje: dificulta ubicarla en cirugía o en el control.');
     } else if (benigno) {
       r.nivel = 0;
-      r.significa = 'Este tipo de pólipo es benigno y no se transforma en cáncer.';
+      r.significa = h ? 'El análisis lo informa como un pólipo benigno que, según lo que se sabe hoy, no tendería a transformarse en cáncer.' : 'Por su aspecto parece un pólipo benigno que, según lo que se sabe hoy, no tendería a transformarse en cáncer.' + ((d.res === 'no' || d.recup === 'no') ? '' : ' Lo confirma el análisis de la muestra.');
       r.pronostico = 'Excelente.';
     } else {
       r.nivel = (mm >= 20 || h === 'dag' || h === 'atv' || h === 'ssld') ? 2 : 1;
-      r.significa = 'Es el tipo de pólipo que, si se deja muchos años, podría transformarse. Al sacarlo, ese riesgo desaparece.';
+      r.significa = (d.res === 'no' || d.res === 'bx') ? 'Parece ser el tipo de pólipo que, con los años, podría transformarse. Por eso conviene sacarlo; su médico le indicará cómo.' : 'Parece ser el tipo de pólipo que, con los años, podría transformarse. Según lo que se sabe hoy, sacarlo completo reduciría mucho ese riesgo.';
       r.pronostico = d.completa === 'no' || d.completa === 'dudosa' ? 'Bueno si se completa la resección en el control.' : 'Excelente tras resección completa.';
     }
 
@@ -625,7 +625,7 @@ var LUMEN = (function () {
     r.nivel = d.compl === 'no' ? 0 : d.compl === 'sang' ? 3 : 2;
     r.dx = d.compl === 'no' ? 'Enfermedad diverticular no complicada' : 'Enfermedad diverticular complicada';
     r.paciente = 'Hay pequeños "bolsillos" (divertículos) en la pared del colon.';
-    r.significa = d.compl === 'no' ? 'Son muy frecuentes con la edad y no son peligrosos.' : 'Uno de ellos muestra una complicación que se trata.';
+    r.significa = d.compl === 'no' ? 'Son muy frecuentes con la edad y, en general, no son peligrosos.' : 'Uno de ellos muestra una complicación que se trata.';
     r.tratamiento = ['Dieta rica en fibra y buena hidratación', 'Actividad física'];
     r.seguimiento = 'No requiere controles endoscópicos por los divertículos.';
     if (d.compl === 'infl') alerta(r, 'info', 'Inflamación diverticular hallada en colonoscopía: confirmar que no haya diverticulitis aguda (la colonoscopía no se indica en la fase aguda).');
@@ -688,7 +688,7 @@ var LUMEN = (function () {
     r.tecnico = 'Lesión vegetante que compromete ' + d.circ + ' de la circunferencia, ' + (d.franq === 'si' ? 'franqueable' : 'no franqueable') + '. Biopsias: ' + d.bx + '. Tatuaje: ' + d.tatuaje + '.';
     r.nivel = 3; r.dx = 'Lesión sospechosa de neoplasia colorrectal (confirmar por histología)';
     r.paciente = 'Encontramos una lesión que puede ser un tumor. Se tomaron muestras para saber exactamente qué es.';
-    r.significa = 'Es importante completar los estudios rápido. Hoy muchos tumores de colon se curan con el tratamiento adecuado.';
+    r.significa = 'Es importante completar los estudios rápido. Hoy muchos tumores de colon pueden curarse con el tratamiento adecuado.';
     r.tratamiento = ['TC de tórax, abdomen y pelvis', 'CEA', seg === 'recto' ? 'RM de pelvis de alta resolución para estadificar' : 'Estadificación', 'Ateneo multidisciplinario'];
     r.seguimiento = 'Turno preferencial con oncología y cirugía.'; r.meses = 1;
     r.pronostico = 'Depende del estadio (lo define la estadificación).';
