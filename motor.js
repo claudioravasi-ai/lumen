@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.5';
+  var VERSION = '0.3.6';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -438,6 +438,7 @@ var LUMEN = (function () {
     if (d.sydney !== 'si' && k !== '0') alerta(r, 'warn', 'Atrofia sin biopsias Sydney: sin ellas no se puede estadificar OLGA/OLGIM, que define la vigilancia.');
     if (d.sydney === 'si') r.muestra = 'Biopsias Sydney (antro, incisura, cuerpo) para OLGA/OLGIM y H. pylori';
     if (d.hp === 'ne') alerta(r, 'warn', 'H. pylori no evaluado en un paciente con gastritis: es la causa principal y se puede tratar.');
+    if ((d.signos || []).indexOf('nodular') >= 0) r.diferencial = ['Linfoma MALT gástrico'];
     r.pronostico = abierta ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
     return r;
   };
@@ -602,6 +603,12 @@ var LUMEN = (function () {
     if (d.res === 'emrf' && mm >= 20) r.tratamiento.push('Control del sitio de resección a los 3-6 meses (fragmentada ≥20 mm), luego a los 12 meses');
     if (d.completa === 'no' || d.completa === 'dudosa') alerta(r, 'warn', 'Resección ' + (d.completa === 'no' ? 'incompleta' : 'de completitud dudosa') + ': control del sitio a los 3-6 meses.');
     if (d.imp === 'hp' && RECTOSIGMA[seg] && mm <= 5 && d.nice === '1') r.tratamiento.push('Hiperplásico diminuto de rectosigma con NICE 1: puede dejarse sin resecar con alta confianza óptica (estrategia "diagnosticar y no resecar").');
+    /* diferenciales a considerar mientras no hay histología (segunda mirada) */
+    if (!h && !cancer) {
+      if (d.imp === 'ssl') r.diferencial = ['Pólipo hiperplásico', 'Adenoma serrado tradicional'];
+      else if (d.imp === 'hp' && PROXIMAL[seg] && mm >= 10) r.diferencial = ['Lesión serrada sésil'];
+      else if (d.imp === 'adenoma' && (d.jnet === '2B' || d.kudo === 'VI' || d.paris === '0-IIc' || d.lst === 'NGPD')) r.diferencial = ['Adenoma con displasia de alto grado', 'Adenocarcinoma con invasión submucosa superficial (T1)'];
+    }
     if (d.res && d.res !== 'no' && d.recup !== 'no') r.muestra = 'Pólipo ' + d.mm + ' mm, ' + segNombre(seg).toLowerCase() + ' (' + RES_TXT[d.res] + ')';
     if (h && d.imp && !cancer) {
       var concord = { hp: ['hp'], ssl: ['ssl', 'ssld'], adenoma: ['at', 'atv', 'dag'], tsa: ['tsa'] };
@@ -867,9 +874,11 @@ var LUMEN = (function () {
 
     /* segmentos */
     var segs = SEG[est.tipo], vistos = est.vistos || {}, sinVer = [];
+    /* íleon terminal no canulado (pedido de Claudio, 20-12): queda fuera del recorrido y no se pide para firmar */
+    var ileonNoCanulado = est.tipo === 'vcc' && (est.calidad || {}).ileon === 'no' && !(est.hallazgos || []).some(function (h) { return h.seg === 'ileon'; });
     segs.forEach(function (s) {
       var tiene = (est.hallazgos || []).some(function (h) { return h.seg === s.id; });
-      if (!tiene && !vistos[s.id]) sinVer.push(s);
+      if (!tiene && !vistos[s.id] && !(s.id === 'ileon' && ileonNoCanulado)) sinVer.push(s);
     });
     sinVer.forEach(function (s) { alertas.push({ tipo: 'warn', txt: s.n + ': sin evaluar (marcar normal o cargar hallazgo).', donde: 'Recorrido' }); });
 
@@ -877,7 +886,7 @@ var LUMEN = (function () {
     var total = 0, hecho = 0, faltan = [];
     var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'], NOMP = { nombre: 'Apellido y nombre del paciente', edad: 'Edad', fecha: 'Fecha del estudio', indicacion: 'Indicación', endoscopista: 'Endoscopista', consentimiento: 'Consentimiento informado' };
     reqP.forEach(function (k) { total++; if (p[k]) hecho++; else faltan.push({ txt: NOMP[k], pes: 'paciente' }); });
-    total += segs.length; hecho += segs.length - sinVer.length;
+    total += segs.length - (ileonNoCanulado ? 1 : 0); hecho += segs.length - (ileonNoCanulado ? 1 : 0) - sinVer.length;
     sinVer.forEach(function (s) { faltan.push({ txt: s.n + ': sin evaluar (marcar Normal o cargar el hallazgo)', pes: 'segmento', seg: s.id }); });
     (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length, fl = faltantes(h); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
     if (est.tipo === 'vcc') {
@@ -890,7 +899,7 @@ var LUMEN = (function () {
     var completitud = total ? Math.round(100 * hecho / total) : 0;
 
     var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
-    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, version: VERSION };
+    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, version: VERSION };
   }
 
   /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
@@ -906,6 +915,41 @@ var LUMEN = (function () {
     return l.join('\n');
   }
 
+
+  /* Diagnósticos diferenciales: explicación y publicación de respaldo (verificadas en Crossref el 20-12-2026) */
+  var PUB = {
+    baveno: { c: 'de Franchis R, et al. Baveno VII – Renewing consensus in portal hypertension. J Hepatol. 2022;76(4):959-974.', u: 'https://doi.org/10.1016/j.jhep.2021.12.022' },
+    nvugih: { c: 'Gralnek IM, et al. Endoscopic diagnosis and management of nonvariceal upper gastrointestinal hemorrhage (NVUGIH): ESGE Guideline – Update 2021. Endoscopy. 2021;53(3):300-332.', u: 'https://doi.org/10.1055/a-1369-5274' },
+    maastricht: { c: 'Malfertheiner P, et al. Management of Helicobacter pylori infection: the Maastricht VI/Florence consensus report. Gut. 2022;71(9):1724-1762.', u: 'https://doi.org/10.1136/gutjnl-2022-327745' },
+    esd: { c: 'Pimentel-Nunes P, et al. Endoscopic submucosal dissection for superficial gastrointestinal lesions: ESGE Guideline – Update 2022. Endoscopy. 2022;54(6):591-622.', u: 'https://doi.org/10.1055/a-1811-7025' },
+    maps: { c: 'Pimentel-Nunes P, et al. Management of epithelial precancerous conditions and lesions in the stomach (MAPS II): ESGE, EHMSG, ESP y SPED, 2019. Endoscopy. 2019;51(4):365-388.', u: 'https://doi.org/10.1055/a-0859-1883' },
+    xantoma: { c: 'Kitamura S, et al. Clinicopathological assessment of gastric xanthoma as potential predictive marker of gastric cancer. Digestion. 2017;96(4):199-206.', u: 'https://doi.org/10.1159/000481346' },
+    polip: { c: 'Ferlitsch M, et al. Colorectal polypectomy and endoscopic mucosal resection: ESGE Guideline – Update 2024. Endoscopy. 2024;56(7):516-545.', u: 'https://doi.org/10.1055/a-2304-3219' },
+    jnet: { c: 'Sano Y, et al. Narrow-band imaging (NBI) magnifying endoscopic classification of colorectal tumors proposed by the Japan NBI Expert Team. Dig Endosc. 2016;28(5):526-533.', u: 'https://doi.org/10.1111/den.12644' },
+    burgess: { c: 'Burgess NG, et al. Risk stratification for covert invasive cancer among patients referred for colonic endoscopic mucosal resection. Gastroenterology. 2017;153(3):732-742.', u: 'https://doi.org/10.1053/j.gastro.2017.05.047' },
+    wasp: { c: 'IJspeert JEG, et al. Development and validation of the WASP classification system for optical diagnosis of adenomas, hyperplastic polyps and sessile serrated adenomas/polyps. Gut. 2016;65(6):963-970.', u: 'https://doi.org/10.1136/gutjnl-2014-308411' }
+  };
+  var DIFERENCIAL = {
+    'Gastropatía hipertensiva portal': { e: 'Predomina en fondo y cuerpo, con patrón en mosaico, en pacientes con hipertensión portal. El GAVE predomina en el antro con patrón estriado o difuso. La gastropatía portal mejora al bajar la presión portal; el GAVE no.', p: 'baveno' },
+    'Gastritis erosiva': { e: 'Erosiones sin el patrón vascular ordenado del GAVE, en general vinculadas a antiinflamatorios (AINE), alcohol o H. pylori. Si el aspecto es dudoso, las biopsias ayudan.', p: 'nvugih' },
+    'Úlcera neoplásica (bordes irregulares/sobreelevados)': { e: 'Bordes irregulares, sobreelevados o nodulares y pliegues que se cortan o se engrosan al llegar a la úlcera hacen sospechar malignidad: biopsias de los bordes y control hasta la cicatrización.', p: 'nvugih' },
+    'Linfoma gástrico': { e: 'Puede verse como úlceras múltiples o de bordes engrosados y pliegues gruesos. Se confirma con biopsias múltiples y profundas.', p: 'maastricht' },
+    'Linfoma MALT': { e: 'Linfoma de bajo grado ligado a H. pylori: mucosa nodular, erosiones o pliegues engrosados. Se descarta con biopsias; en estadio localizado, erradicar H. pylori es el primer tratamiento.', p: 'maastricht' },
+    'Linfoma MALT gástrico': { e: 'La nodularidad gástrica se asocia sobre todo a H. pylori, pero el linfoma MALT puede tener el mismo aspecto. Las biopsias lo descartan; en estadio localizado, erradicar H. pylori es el primer tratamiento.', p: 'maastricht' },
+    'Adenocarcinoma temprano': { e: 'Lesión con borde de demarcación neto y patrón de superficie o vascular irregular con magnificación. Si se confirma y cumple los criterios, la disección submucosa (ESD) puede ser curativa.', p: 'esd' },
+    'Displasia de alto grado': { e: 'Comparte los signos ópticos del cáncer temprano; la diferencia la da la histología. Se trata con resección endoscópica en bloque.', p: 'esd' },
+    'Gastritis focal': { e: 'Cambio inflamatorio localizado, sin borde de demarcación neto. La biopsia dirigida lo diferencia de una neoplasia.', p: 'maps' },
+    'Metaplasia intestinal': { e: 'Placas blanquecinas o grisáceas, más visibles con cromoendoscopía digital. Las biopsias Sydney permiten estadificarla (OLGIM) y definir la vigilancia.', p: 'maps' },
+    'Xantoma': { e: 'Placa amarillenta bien delimitada y benigna. Se asocia a atrofia y a mayor riesgo de cáncer gástrico: conviene revisar con cuidado el resto del estómago.', p: 'xantoma' },
+    'Adenocarcinoma con invasión submucosa profunda': { e: 'Patrón de superficie o vascular amorfo (NICE 3 / JNET 3), depresión o pérdida de la estructura. No se reseca por endoscopía: biopsia, tatuaje y estadificación.', p: 'polip' },
+    'Adenoma con displasia de alto grado': { e: 'JNET 2B o un componente deprimido orientan a displasia de alto grado o invasión superficial. Se prefiere la resección en bloque para que la patología evalúe los márgenes.', p: 'jnet' },
+    'Adenocarcinoma con invasión submucosa superficial (T1)': { e: 'La morfología LST-NG pseudodeprimida y el componente 0-IIc concentran el riesgo de cáncer encubierto. La resección en bloque permite medir la invasión (menos de 1000 µm puede ser curativa).', p: 'burgess' },
+    'Pólipo hiperplásico': { e: 'Suele ser pequeño, pálido y distal, sin signos WASP. La lesión serrada sésil es más proximal, con capa de moco, bordes imprecisos, superficie nubosa y puntos oscuros dentro de las criptas.', p: 'wasp' },
+    'Adenoma serrado tradicional': { e: 'Más frecuente en el colon distal, protruido y con superficie en «piña» o en helecho. Tiene potencial de displasia: se reseca completo.', p: 'polip' },
+    'Lesión serrada sésil': { e: 'Un «hiperplásico» de 10 mm o más en colon proximal tiene alta probabilidad de ser lesión serrada sésil: buscar los signos WASP y resecar completo con margen.', p: 'wasp' }
+  };
+  function infoDiferencial(n) { var x = DIFERENCIAL[n]; if (!x) return null; var pb = PUB[x.p]; return { explica: x.e, cita: pb.c, url: pb.u }; }
+
   /* Orden topográfico: el mismo de la columna «Recorrido»; en la misma estación, lo más importante primero */
   function ordenRecorrido(hs, tipo) {
     var idx = {}; (SEG[tipo] || []).forEach(function (s, i) { idx[s.id] = i; });
@@ -914,6 +958,6 @@ var LUMEN = (function () {
       return (x - y) || ((b[0].nivel || 0) - (a[0].nivel || 0)) || (a[1] - b[1]);
     }).map(function (p) { return p[0]; });
   }
-  return { VERSION: VERSION, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, vigilanciaColon: vigilanciaColon };
+  return { VERSION: VERSION, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

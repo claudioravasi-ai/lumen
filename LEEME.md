@@ -22,6 +22,16 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.6 (20-12-2026)
+- **PDF rediseñado (VEDA y colonoscopía, hoja del médico y del paciente)**: «atlas» del recorrido con el dibujo anatómico grande al centro (estómago y duodeno con pliegues; marco colónico con haustras, ciego, apéndice e íleon) y las tarjetas de la conclusión repartidas a los dos costados, parejas, cada una unida a su estación con una línea curva del color del hallazgo. Las tarjetas tienen borde completo y el número sobre el borde.
+- «Detalle de hallazgos» con títulos: Topografía · Lesión hallada · Tratamiento realizado.
+- **Próxima endoscopía sugerida** resaltada (calendario con mes y año, motivo, «provisorio hasta la patología»). **Muestras de anatomía patológica** en un recuadro azul destacado, con los frascos numerados y el n.º del hallazgo del mapa. El tratamiento y las muestras se acomodan solos para que no queden huecos.
+- Firma más grande; el pie se compacta cuando lleva el sello con QR para que todo entre en una hoja (probado: el QR impreso se lee).
+- Segunda mirada: alertas sin repetir y **diagnósticos diferenciales explicados con su fuente** (cita y enlace DOI, verificados en Crossref).
+- **«Guardados» ordenados por apellido** de la A a la Z.
+- Colonoscopía: botón **«No canulado»** en el íleon terminal. La estación queda fuera del 100 % y se puede firmar igual; el informe dice «Íleon terminal no canulado».
+- Sin sombras difuminadas al imprimir (algunos visores las mostraban como cuadrados grises).
+
 ## 0.3.5 (19-12-2026)
 - «Firmar» apagado ya no queda mudo: al tocarlo muestra «Para firmar falta completar» con cada dato que falta (paciente, calidad, estaciones sin evaluar, campos de cada hallazgo y la firma del endoscopista); cada renglón lleva a su lugar. Debajo del círculo dice cuántos datos faltan. La firma dibujada o subida ahora cuenta en el porcentaje (antes llegaba al 100 % sin firma y el botón no hacía nada).
 - Várices esofágicas con la clasificación de **Paquet** (I a IV, con su explicación). I-II se toman como pequeñas y III-IV como grandes para la conducta de Baveno VII. Los informes viejos con «pequeñas/grandes» siguen valiendo igual.

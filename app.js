@@ -137,6 +137,7 @@
     var hs = S.ev.hallazgos.filter(function (h) { return h.seg === id; });
     if (hs.length) { var n = Math.max.apply(null, hs.map(function (h) { return h.nivel || 0; })); return { cls: 'hall', n: n, cant: hs.length, sub: hs.map(function (h) { return h.titulo; }).join(' · ') }; }
     if (S.est.vistos[id]) return { cls: 'normal', n: 0, sub: 'Normal' };
+    if (id === 'ileon' && S.ev.ileonNoCanulado) return { cls: 'nocan', n: -1, sub: 'No canulado' };
     return { cls: '', n: -1, sub: 'Sin evaluar' };
   }
   function pintarLinea() {
@@ -202,7 +203,7 @@
         '</div><p><span class="total">' + (comp ? tot : '–') + '/9</span> ' + (comp ? (S.ev.calidad.adecuada ? '<span class="sello ok">Adecuada</span>' : '<span class="sello">Inadecuada: repetir dentro del año</span>') : '') + '</p>' +
         '<div class="sec">Extensión</div><div class="grilla">' +
         campo('Ciego alcanzado', chipsK('calidad.ciego', q.ciego, [['si', 'Sí'], ['no', 'No']]), { req: 1, falta: !q.ciego }) +
-        campo('Íleon explorado', chipsK('calidad.ileon', q.ileon, [['si', 'Sí'], ['no', 'No']])) +
+        campo('Íleon terminal canulado', chipsK('calidad.ileon', q.ileon, [['si', 'Sí'], ['no', 'No canulado']])) +
         campo('Retrovisión rectal', chipsK('calidad.retro', q.retro, [['si', 'Sí'], ['no', 'No']])) +
         campo('Tiempo de retirada (min)', inp('calidad.retirada', q.retirada, 'text', ' inputmode="decimal" autocomplete="off" placeholder="ej.: 8"')) +
         (q.ciego === 'no' ? campo('Motivo de estudio incompleto', inp('calidad.motivo', q.motivo), { ancho: 1 }) : '') +
@@ -293,8 +294,9 @@
     var hs = S.est.hallazgos.filter(function (h) { return h.seg === s.id; });
     var normal = !!S.est.vistos[s.id] && !hs.length;
     var h = '<div class="segcab"><div><div class="sub" style="font-size:12px;color:var(--gris)">' + esc(s.g) + ' · estación ' + (idx + 1) + ' de ' + segs.length + '</div><h3>' + esc(s.n) + '</h3></div><span class="esp"></span>' +
-      '<div class="interr"><button data-normal="1" class="' + (normal ? 'on' : '') + '">Normal</button></div></div>';
+      '<div class="interr"><button data-normal="1" class="' + (normal ? 'on' : '') + '">Normal</button>' + (s.id === 'ileon' ? '<button data-nocan="1" class="' + (S.ev.ileonNoCanulado ? 'on' : '') + '" title="El íleon no se canuló: la estación queda fuera del recorrido y no se pide para firmar">No canulado</button>' : '') + '</div></div>';
     if (normal) h += '<p class="meta" style="color:var(--tinta2)">Se informará: «' + esc(NORMAL[s.id]) + '»</p>';
+    if (s.id === 'ileon' && S.ev.ileonNoCanulado) h += '<p class="meta" style="color:var(--tinta2)">Se informará: «Íleon terminal no canulado». La estación no cuenta para el 100 %: podés firmar igual.</p>';
     hs.forEach(function (x) {
       var r = S.ev.hallazgos.filter(function (y) { return y.id === x.id; })[0] || {}, t = L.TIPOS[x.tipo];
       h += '<div class="tarjeta n' + (r.incompleto ? '' : r.nivel) + '"><header><b>' + esc(t.n) + '</b>' + (r.incompleto ? '<span class="sello">Faltan ' + r.incompleto.length + '</span>' : '<span class="sello ok">' + esc(NIVEL_TXT[r.nivel]) + '</span>') + '<button class="btn chico peligro" data-borrar="' + x.id + '">Quitar</button></header>' +
@@ -387,7 +389,7 @@
     h += '<h4>Descripción</h4><table>';
     L.SEG[e.tipo].forEach(function (s) {
       var hs = ev.hallazgos.filter(function (x) { return x.seg === s.id && !x.incompleto; });
-      var txt = hs.length ? hs.map(function (x) { return '<span class="nivel n' + x.nivel + '"></span>' + esc(x.tecnico); }).join('<br>') : (e.vistos[s.id] ? esc(NORMAL[s.id]) : '<span style="color:var(--n3)">No evaluado</span>');
+      var txt = hs.length ? hs.map(function (x) { return '<span class="nivel n' + x.nivel + '"></span>' + esc(x.tecnico); }).join('<br>') : (e.vistos[s.id] ? esc(NORMAL[s.id]) : s.id === 'ileon' && ev.ileonNoCanulado ? 'No canulado.' : '<span style="color:var(--n3)">No evaluado</span>');
       h += '<tr><th style="width:32%">' + esc(s.n) + '</th><td>' + txt + '</td></tr>';
     });
     h += '</table>';
@@ -714,6 +716,8 @@
       });
     });
   }
+  /* «Ramírez, Silvia» → «ramirez»; sin coma se toma la primera palabra; sin nombre va al final */
+  function apellidoClave(n) { n = String(n || '').trim(); if (!n) return '\uffff'; return (n.indexOf(',') >= 0 ? n.split(',')[0] : n.split(/\s+/)[0]).trim(); }
   function verGuardados() {
     if (LUMEN_NUBE.hayConfig() && !perfil()) { toast('Ingresá con tu cuenta para ver los informes guardados.'); verNube(); return; }
     dialogo('<h3>Base de informes de este equipo</h3><div class="busca-base"><input id="gTxt" type="search" placeholder="Apellido, nombre o DNI" autocomplete="off"><div class="bb-fila"><label>Desde<input id="gDesde" type="date"></label><label>Hasta<input id="gHasta" type="date"></label></div><div class="bb-fila"><input id="gEndo" list="gEndos" placeholder="Endoscopista firmante"><datalist id="gEndos"></datalist><label class="bb-chk"><input id="gFirm" type="checkbox"> Solo firmados</label></div></div><div id="gRes" class="lista-guardados"></div><p class="meta" id="gEsp"></p><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
@@ -731,8 +735,9 @@
           var l = Object.keys(porClave).map(function (k) { return porClave[k]; }).filter(function (x) { return !esEjemplo(x); }), ult = {};
           l.forEach(function (x) { if (!ult[x.id] || x.version > ult[x.id]) ult[x.id] = x.version; });
           l.forEach(function (x) { x.vigente = x.version === ult[x.id]; });
-          l.sort(function (a, b) { return (b.fecha || '').localeCompare(a.fecha || '') || b.cuando - a.cuando; });
-          v.querySelector('#gRes').innerHTML = l.length ? '<p class="meta">' + l.length + ' resultado' + (l.length > 1 ? 's' : '') + '. Las fotos se traen solo al tocar «Ver estudio».</p>' + l.slice(0, 80).map(fila).join('') : '<p class="meta">No hay informes que coincidan.</p>';
+          /* por apellido (A-Z, sin importar tildes ni mayúsculas); el mismo paciente, del estudio más nuevo al más viejo (pedido de Claudio, 20-12) */
+          l.sort(function (a, b) { return apellidoClave(a.nombre).localeCompare(apellidoClave(b.nombre), 'es', { sensitivity: 'base' }) || (a.nombre || '').localeCompare(b.nombre || '', 'es', { sensitivity: 'base' }) || (b.fecha || '').localeCompare(a.fecha || '') || b.cuando - a.cuando; });
+          v.querySelector('#gRes').innerHTML = l.length ? '<p class="meta">' + l.length + ' resultado' + (l.length > 1 ? 's' : '') + ', por apellido de la A a la Z. Las fotos se traen solo al tocar «Ver estudio».</p>' + l.slice(0, 80).map(fila).join('') : '<p class="meta">No hay informes que coincidan.</p>';
         });
       }
       LUMEN_DB.buscar({}).then(function (l) { var e = {}; l.forEach(function (x) { if (x.endoscopistaTxt) e[x.endoscopistaTxt] = 1; }); v.querySelector('#gEndos').innerHTML = Object.keys(e).map(function (n) { return '<option value="' + esc(n) + '">'; }).join(''); });
@@ -824,11 +829,12 @@
     if (d.seg) { S.seg = d.seg; S.pes = 'segmento'; pintarLinea(); pintarEditor(); irMovil('colEditor'); return; }
     /* moverse entre estaciones o solapas NO es modificar el informe: solo cuenta si de verdad se marcó algo nuevo */
     var marco = false;
-    if (d.marcar && !S.est.firmado && !S.est.vistos[d.marcar] && !S.est.hallazgos.some(function (h) { return h.seg === d.marcar; })) { S.est.vistos[d.marcar] = 1; marco = true; }
+    if (d.marcar && !S.est.firmado && !(d.marcar === 'ileon' && S.ev.ileonNoCanulado) && !S.est.vistos[d.marcar] && !S.est.hallazgos.some(function (h) { return h.seg === d.marcar; })) { S.est.vistos[d.marcar] = 1; marco = true; }
     if (d.irseg) { S.seg = d.irseg; S.pes = 'segmento'; if (marco) cambio(); else { escribir(CLAVE, S.est); refrescar(); } window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (d.ir) { S.pes = d.ir; if (marco) cambio(); else pintarEditor(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    if (d.normal) { if (S.est.hallazgos.some(function (h) { return h.seg === S.seg; })) { toast('Quitá los hallazgos para marcarla normal.'); return; } S.est.vistos[S.seg] = S.est.vistos[S.seg] ? 0 : 1; cambio(); return; }
-    if (d.add) { S.est.hallazgos.push({ id: uid(), tipo: d.add, seg: S.seg, d: {} }); delete S.est.vistos[S.seg]; cambio(); return; }
+    if (d.normal) { if (S.est.hallazgos.some(function (h) { return h.seg === S.seg; })) { toast('Quitá los hallazgos para marcarla normal.'); return; } S.est.vistos[S.seg] = S.est.vistos[S.seg] ? 0 : 1; if (S.seg === 'ileon' && S.est.vistos.ileon) S.est.calidad.ileon = 'si'; cambio(); return; }
+    if (d.nocan) { if (S.est.hallazgos.some(function (h) { return h.seg === 'ileon'; })) { toast('Quitá los hallazgos del íleon para marcarlo no canulado.'); return; } if (S.est.calidad.ileon === 'no') S.est.calidad.ileon = ''; else { S.est.calidad.ileon = 'no'; delete S.est.vistos.ileon; } cambio(); return; }
+    if (d.add) { S.est.hallazgos.push({ id: uid(), tipo: d.add, seg: S.seg, d: {} }); delete S.est.vistos[S.seg]; if (S.seg === 'ileon') S.est.calidad.ileon = 'si'; cambio(); return; }
     if (d.borrar) { S.est.hallazgos = S.est.hallazgos.filter(function (h) { return h.id !== d.borrar; }); cambio(); return; }
     if (d.h && d.c) {
       var h = S.est.hallazgos.filter(function (x) { return x.id === d.h; })[0];
@@ -929,7 +935,7 @@
     });
   }
   $('#bFirmar').onclick = function () { if (S.historico) { toast('Estás viendo una versión anterior: no se firma. Abrí la versión vigente desde «Guardados».'); return; } if (S.est.firmado) modificar(); else if (S.ev.completitud < 100) verFaltan(); else firmar(); };
-  $('#bNormales').onclick = function () { var n = 0; L.SEG[S.est.tipo].forEach(function (s) { if (!S.est.vistos[s.id] && !S.est.hallazgos.some(function (h) { return h.seg === s.id; })) { S.est.vistos[s.id] = 1; n++; } }); cambio(); toast(n ? n + ' estaciones marcadas como normales.' : 'No quedaban estaciones sin evaluar.'); };
+  $('#bNormales').onclick = function () { var n = 0; L.SEG[S.est.tipo].forEach(function (s) { if (!S.est.vistos[s.id] && !(s.id === 'ileon' && S.ev.ileonNoCanulado) && !S.est.hallazgos.some(function (h) { return h.seg === s.id; })) { S.est.vistos[s.id] = 1; n++; } }); cambio(); toast(n ? n + ' estaciones marcadas como normales.' : 'No quedaban estaciones sin evaluar.'); };
   window.addEventListener('afterprint', function () { delete document.body.dataset.imp; });
 
   refrescar();
