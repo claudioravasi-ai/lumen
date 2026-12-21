@@ -195,19 +195,19 @@ var LUMEN = (function () {
 
   /* ---------- Hallazgos frecuentes de un toque (del formulario HRU) ---------- */
   var SIMPLES = {
-    candida: { e: 'eda', n: 'Candidiasis esofágica', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 1, dx: 'Esofagitis por Candida', tec: 'Placas blanquecinas adheridas en la mucosa esofágica, compatibles con candidiasis.', pac: 'Hay una infección por hongos en el esófago.', sig: 'Se trata con antifúngicos y suele mejorar en días.', tto: ['Fluconazol oral 14-21 días', 'Buscar causa (corticoides inhalados, inmunosupresión, diabetes)'] },
+    candida: { e: 'eda', n: 'Candidiasis esofágica', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 1, dx: 'Esofagitis por Candida', tec: 'Placas blanquecinas adheridas en la mucosa esofágica, compatibles con candidiasis.', pac: 'Hay una infección por hongos en el esófago.', sig: 'Se trata con antifúngicos y suele mejorar en días.', tto: ['Fluconazol oral 200-400 mg/día por 14-21 días: siempre tratamiento sistémico (IDSA 2016)', 'Buscar causa (corticoides inhalados, inmunosupresión, diabetes)'], refs: ['IDSA 2016 candidiasis'] },
     herpes: { e: 'eda', n: 'Úlceras superficiales (sospecha herpes)', segs: ['esof_sup', 'esof_med', 'esof_inf'], nivel: 2, dx: 'Esofagitis viral probable (herpes)', tec: 'Múltiples úlceras pequeñas superficiales de bordes sobreelevados.', pac: 'Hay pequeñas llagas en el esófago, probablemente por un virus.', sig: 'Se confirma con biopsia y tiene tratamiento antiviral.', tto: ['Biopsias de bordes (herpes) y del fondo (CMV)', 'Aciclovir si se confirma'], alerta: 'Tomar biopsias de bordes y fondo para diferenciar herpes de CMV.' },
     schatzki: { e: 'eda', n: 'Anillo de Schatzki', segs: ['esof_inf', 'uge'], nivel: 1, dx: 'Anillo de Schatzki', tec: 'Anillo mucoso fino en la unión escamocolumnar.', pac: 'Hay un anillo fino al final del esófago.', sig: 'Puede trabar la comida; se trata con una dilatación si da síntomas.', tto: ['Dilatación si hay disfagia', 'IBP'] },
-    zenker: { e: 'eda', n: 'Divertículo de Zenker', segs: ['esof_sup'], nivel: 2, dx: 'Divertículo faringoesofágico (Zenker)', tec: 'Divertículo en la región faringoesofágica posterior.', pac: 'Hay un pequeño bolsillo en la entrada del esófago.', sig: 'Puede causar atoramientos y regurgitación; tiene tratamiento endoscópico o quirúrgico.', tto: ['Miotomía endoscópica (Z-POEM / septotomía) o cirugía si hay síntomas'] },
-    acalasia: { e: 'eda', n: 'Sospecha de acalasia', segs: ['esof_med', 'esof_inf', 'uge'], nivel: 2, dx: 'Sospecha de acalasia', tec: 'Esófago dilatado con restos, unión gastroesofágica que ofrece resistencia al paso del equipo.', pac: 'El esófago está ensanchado y su salida no se abre bien.', sig: 'Se confirma con manometría; tiene tratamiento efectivo.', tto: ['Manometría de alta resolución', 'Esofagograma baritado', 'Descartar pseudoacalasia (lesión de la unión) con retrovisión cuidadosa'] },
-    cuerpo_ext: { e: 'eda', n: 'Cuerpo extraño / impacto alimentario', segs: ['esof_sup', 'esof_med', 'esof_inf', 'uge', 'fundus', 'cuerpo', 'antro'], nivel: 2, dx: 'Cuerpo extraño / impacto alimentario', tec: 'Cuerpo extraño / bolo alimentario impactado; se extrae o se progresa.', pac: 'Había un objeto o comida atascada que se retiró.', sig: 'Conviene buscar la causa del atascamiento.', tto: ['Si hubo impacto de comida: biopsias para esofagitis eosinofílica'], alerta: 'Impacto alimentario: tomar biopsias esofágicas (esofagitis eosinofílica es causa frecuente).' },
-    subepitelial: { e: 'ambos', n: 'Lesión subepitelial', segs: null, nivel: 2, dx: 'Lesión subepitelial (GIST, leiomioma, lipoma, páncreas ectópico)', tec: 'Lesión subepitelial cubierta por mucosa normal.', pac: 'Hay un bulto debajo del revestimiento normal.', sig: 'La mayoría son benignos; se estudian con ecoendoscopía.', tto: ['Ecoendoscopía (capa de origen, tamaño, punción si corresponde)'], alerta: 'Lesión subepitelial: registrar tamaño y signo de la almohadilla; ≥20 mm o con signos de riesgo → ecoendoscopía.' },
-    portal: { e: 'eda', n: 'Gastropatía por hipertensión portal', segs: ['fundus', 'cuerpo'], nivel: 1, dx: 'Gastropatía hipertensiva portal', tec: 'Patrón en mosaico de la mucosa fúndica y corporal.', pac: 'El estómago muestra cambios por presión alta en la circulación del hígado.', sig: 'Puede causar sangrado lento y anemia.', tto: ['Betabloqueante no selectivo si hay sangrado', 'Hierro si hay anemia'] },
+    zenker: { e: 'eda', n: 'Divertículo de Zenker', segs: ['esof_sup'], nivel: 2, dx: 'Divertículo faringoesofágico (Zenker)', tec: 'Divertículo en la región faringoesofágica posterior.', pac: 'Hay un pequeño bolsillo en la entrada del esófago.', sig: 'Puede causar atoramientos y regurgitación; tiene tratamiento endoscópico o quirúrgico.', tto: ['Esofagograma con videofluoroscopía (ESGE)', 'Si da síntomas: tratamiento endoscópico flexible como primera opción, de cualquier tamaño (ESGE)', 'Z-POEM y tunelización: solo en protocolos de investigación (ESGE)'], refs: ['ESGE 2020 motilidad (Zenker)'] },
+    acalasia: { e: 'eda', n: 'Sospecha de acalasia', segs: ['esof_med', 'esof_inf', 'uge'], nivel: 2, dx: 'Sospecha de acalasia', tec: 'Esófago dilatado con restos, unión gastroesofágica que ofrece resistencia al paso del equipo.', pac: 'El esófago está ensanchado y su salida no se abre bien.', sig: 'Se confirma con manometría; tiene tratamiento efectivo.', tto: ['Manometría de alta resolución: confirma el diagnóstico (ACG 2020)', 'Esofagograma baritado cronometrado si la manometría no es concluyente', 'Descartar pseudoacalasia (lesión de la unión) con retrovisión cuidadosa'], refs: ['ACG 2020 acalasia'] },
+    cuerpo_ext: { e: 'eda', n: 'Cuerpo extraño / impacto alimentario', segs: ['esof_sup', 'esof_med', 'esof_inf', 'uge', 'fundus', 'cuerpo', 'antro'], nivel: 2, dx: 'Cuerpo extraño / impacto alimentario', tec: 'Cuerpo extraño / bolo alimentario impactado; se extrae o se progresa.', pac: 'Había un objeto o comida atascada que se retiró.', sig: 'Conviene buscar la causa del atascamiento.', tto: ['Si hubo impacto de comida: biopsias para buscar la causa, sobre todo esofagitis eosinofílica (ESGE 2016)'], alerta: 'Impacto alimentario: la ESGE 2016 recomienda estudiar la causa con biopsias en la misma endoscopía.', refs: ['ESGE 2016 cuerpos extraños'], seg: 'Alta si la extracción fue sin complicaciones (ESGE 2016); consulta con el resultado de las biopsias.' },
+    subepitelial: { e: 'ambos', n: 'Lesión subepitelial', segs: null, nivel: 2, dx: 'Lesión subepitelial (GIST, leiomioma, lipoma, páncreas ectópico)', tec: 'Lesión subepitelial cubierta por mucosa normal.', pac: 'Hay un bulto debajo del revestimiento normal.', sig: 'La mayoría son benignos; se estudian con ecoendoscopía.', tto: ['Ecoendoscopía (capa de origen, tamaño, punción si corresponde)'], alerta: 'Lesión subepitelial: registrar tamaño, capa de origen y signo de la almohadilla. ESGE 2022: diagnóstico histológico si sugiere GIST y mide más de 20 mm o tiene signos de riesgo; sin vigilancia si es claramente benigna (lipoma, leiomioma, páncreas ectópico) y no da síntomas.', refs: ['ESGE 2022 lesiones subepiteliales'] },
+    portal: { e: 'eda', n: 'Gastropatía por hipertensión portal', segs: ['fundus', 'cuerpo'], nivel: 1, dx: 'Gastropatía hipertensiva portal', tec: 'Patrón en mosaico de la mucosa fúndica y corporal.', pac: 'El estómago muestra cambios por presión alta en la circulación del hígado.', sig: 'Puede causar sangrado lento y anemia.', tto: ['Betabloqueante no selectivo si hay sangrado', 'Hierro si hay anemia'], refs: ['Baveno VII'] },
     diverticulo_d: { e: 'eda', n: 'Divertículo duodenal', segs: ['d2'], nivel: 0, dx: 'Divertículo duodenal (yuxtapapilar si corresponde)', tec: 'Divertículo en la segunda porción duodenal.', pac: 'Hay un pequeño bolsillo en el duodeno.', sig: 'Es frecuente y casi nunca da problemas.', tto: [] },
-    deformidad: { e: 'eda', n: 'Deformidad bulbar cicatricial', segs: ['bulbo', 'piloro'], nivel: 0, dx: 'Secuela de enfermedad ulcerosa', tec: 'Deformidad cicatricial del bulbo duodenal.', pac: 'El duodeno tiene una cicatriz de una úlcera vieja.', sig: 'No requiere tratamiento si no da síntomas.', tto: ['Descartar H. pylori'] },
-    lipoma: { e: 'vcc', n: 'Lipoma submucoso', segs: ['asc', 'ciego', 'transv', 'hepat', 'desc', 'sigma'], nivel: 0, dx: 'Lipoma colónico', tec: 'Lesión subepitelial amarillenta, blanda (signo de la almohadilla positivo), compatible con lipoma.', pac: 'Hay un bultito de grasa en la pared del colon.', sig: 'Por su aspecto sería benigno y, en general, no requiere tratamiento.', tto: [] },
-    proctitis_rad: { e: 'vcc', n: 'Proctitis actínica', segs: ['recto', 'sigma'], nivel: 1, dx: 'Proctopatía actínica', tec: 'Telangiectasias y friabilidad rectal compatibles con proctopatía actínica.', pac: 'El recto tiene cambios por una radioterapia previa.', sig: 'Puede sangrar; se trata con argón si es necesario.', tto: ['Argón plasma si sangra', 'Sucralfato en enemas'] },
-    anastomosis: { e: 'vcc', n: 'Anastomosis quirúrgica', segs: COLON.concat(['ileon']), nivel: 0, dx: 'Anastomosis permeable', tec: 'Anastomosis quirúrgica permeable, sin signos de recidiva.', pac: 'Se vio la unión de la cirugía previa y se ve bien.', sig: 'Es un buen hallazgo.', tto: [] }
+    deformidad: { e: 'eda', n: 'Deformidad bulbar cicatricial', segs: ['bulbo', 'piloro'], nivel: 0, dx: 'Secuela de enfermedad ulcerosa', tec: 'Deformidad cicatricial del bulbo duodenal.', pac: 'El duodeno tiene una cicatriz de una úlcera vieja.', sig: 'No requiere tratamiento si no da síntomas.', tto: ['Buscar H. pylori y erradicarlo si es positivo (antecedente de úlcera)'], refs: ['Maastricht VI'] },
+    lipoma: { e: 'vcc', n: 'Lipoma submucoso', segs: ['asc', 'ciego', 'transv', 'hepat', 'desc', 'sigma'], nivel: 0, dx: 'Lipoma colónico', tec: 'Lesión subepitelial amarillenta, blanda (signo de la almohadilla positivo), compatible con lipoma.', pac: 'Hay un bultito de grasa en la pared del colon.', sig: 'Por su aspecto sería benigno y, en general, no requiere tratamiento.', tto: [], refs: ['ESGE 2022 lesiones subepiteliales'], seg: 'Sin vigilancia si el diagnóstico es claro y no da síntomas (ESGE 2022).' },
+    proctitis_rad: { e: 'vcc', n: 'Proctitis actínica', segs: ['recto', 'sigma'], nivel: 1, dx: 'Proctopatía actínica', tec: 'Telangiectasias y friabilidad rectal compatibles con proctopatía actínica.', pac: 'El recto tiene cambios por una radioterapia previa.', sig: 'Puede sangrar; se trata con argón si es necesario.', tto: ['Si sangra: argón plasma (seguro y eficaz) o formalina tópica (ASCRS 2018)', 'Enemas de sucralfato: eficacia moderada para el sangrado', 'Oxígeno hiperbárico si no responde'], refs: ['ASCRS 2018 proctitis actínica'] },
+    anastomosis: { e: 'vcc', n: 'Anastomosis quirúrgica', segs: COLON.concat(['ileon']), nivel: 0, dx: 'Anastomosis permeable', tec: 'Anastomosis quirúrgica permeable, sin signos de recidiva.', pac: 'Se vio la unión de la cirugía previa y se ve bien.', sig: 'Es un buen hallazgo.', tto: [], alerta: 'Si la cirugía fue por cáncer colorrectal: colonoscopía al año de la cirugía, luego a los 3 años y después a los 5 (ESGE/ESDO 2019; USMSTF 2016). La ESGE sugiere terminar a los 80 años o antes según las otras enfermedades.', refs: ['ESGE/ESDO 2019 seguimiento tras cáncer colorrectal', 'USMSTF 2016'] }
   };
   Object.keys(SIMPLES).forEach(function (k) {
     var x = SIMPLES[k];
@@ -396,10 +396,11 @@ var LUMEN = (function () {
     return r;
   };
 
+  function hay0(d) { var c = num(d.cm); return c !== null && c >= 2; }
   EV.hernia = function (d, ctx) {
     var rp = (ctx && ctx.rep) || {}, rt = (ctx && ctx.retro) || {};
     d = { cm: rp.hernia !== null && rp.hernia !== undefined ? rp.hernia : d.cm, hill: rt.hill || d.hill, cameron: rt.cameron || d.cameron };
-    var cm = num(d.cm), r = R({ refs: ['Hill'] });
+    var cm = num(d.cm), r = R({ refs: hay0(d) ? ['Hill', 'SAGES 2024 hernia hiatal'] : ['Hill'] });
     var hay = cm !== null && cm >= 2;
     var cmc = cm === null ? '?' : String(cm).replace('.', ',');
     r.titulo = hay ? 'Hernia hiatal por deslizamiento de ' + cmc + ' cm' : 'Válvula gastroesofágica Hill ' + d.hill;
@@ -411,6 +412,7 @@ var LUMEN = (function () {
     r.significa = hay ? 'Es muy frecuente y favorece el reflujo. Se opera solo en casos seleccionados, sobre todo si da síntomas que no ceden con el tratamiento (SAGES 2024).' : 'Ayuda a entender si hay reflujo.';
     if (d.cameron === 'si') { r.nivel = 2; alerta(r, 'info', 'Erosiones de Cameron: pueden explicar anemia ferropénica. Pedir hemograma y ferritina.'); r.tratamiento.push('IBP y hierro si hay anemia'); }
     if (hay && cm >= 5) r.tratamiento.push('Evaluar consulta quirúrgica si hay síntomas refractarios o volvulación');
+    if (hay) r.seguimiento = 'Ninguna guía indica control endoscópico por la hernia sola: se sigue según los síntomas.';
     return r;
   };
 
@@ -635,7 +637,7 @@ var LUMEN = (function () {
   };
 
   EV.mallory = function (d) {
-    var r = R({ refs: [] });
+    var r = R({ refs: ['ESGE 2021 HDA no variceal'] });
     r.titulo = 'Desgarro de Mallory-Weiss'; r.tecnico = 'Desgarro mucoso longitudinal en la unión gastroesofágica, sangrado: ' + d.sangrado + '.';
     r.dx = 'Síndrome de Mallory-Weiss'; r.nivel = d.sangrado === 'activo' ? 3 : 1;
     r.paciente = 'Hay un pequeño desgarro donde se une el esófago con el estómago, habitualmente por vómitos.';
@@ -646,14 +648,14 @@ var LUMEN = (function () {
   };
 
   EV.estenosis_e = function (d) {
-    var r = R({ refs: [] });
+    var r = R({ refs: ['BSG 2018 dilatación esofágica'] });
     var mal = d.asp === 'maligno';
     r.titulo = 'Estenosis esofágica ' + (mal ? 'de aspecto sospechoso' : 'de aspecto benigno');
     r.tecnico = r.titulo + ', ' + (d.franq === 'si' ? 'franqueable' : 'no franqueable') + ' con el equipo.' + (d.dil === 'si' ? ' Se realiza dilatación.' : '');
     r.nivel = mal ? 3 : 2; r.dx = mal ? 'Estenosis esofágica sospechosa de neoplasia' : 'Estenosis esofágica benigna (péptica, anillo, cáustica)';
     r.paciente = 'El esófago está más angosto en una zona.'; r.significa = mal ? 'Hay que estudiarla ya: biopsias y estudios por imágenes.' : 'Podría explicar la dificultad para tragar; suele tratarse con dilataciones.';
-    r.tratamiento = mal ? ['Biopsias múltiples', 'TC de tórax y abdomen', 'Ateneo oncológico'] : ['Dilatación endoscópica progresiva', 'IBP si es péptica'];
-    if (mal) alerta(r, 'warn', 'Estenosis de aspecto maligno: asegurar ≥6 biopsias y no dilatar antes de tener diagnóstico.');
+    r.tratamiento = mal ? ['Biopsias múltiples', 'TC de tórax y abdomen', 'Ateneo oncológico'] : ['Biopsias para descartar malignidad y esofagitis eosinofílica (BSG 2018)', 'Dilatación endoscópica progresiva', 'IBP si es péptica'];
+    if (mal) alerta(r, 'warn', 'Estenosis de aspecto maligno: tomar biopsias para el diagnóstico (BSG 2018).');
     r.seguimiento = mal ? 'Turno preferencial con resultados.' : 'Nueva dilatación según síntomas.';
     return r;
   };
@@ -748,7 +750,7 @@ var LUMEN = (function () {
   };
 
   EV.diverticulos = function (d, ctx, seg) {
-    var r = R({ refs: [] });
+    var r = R({ refs: ['AGA 2021 diverticulitis'] });
     r.titulo = 'Diverticulosis ' + ({ aisl: 'aislada', mod: 'moderada', mult: 'múltiple' })[d.grado] + ' en ' + segNombre(seg).toLowerCase();
     r.tecnico = r.titulo + '. Complicación: ' + d.compl + '.';
     r.nivel = d.compl === 'no' ? 0 : d.compl === 'sang' ? 3 : 2;
@@ -757,7 +759,7 @@ var LUMEN = (function () {
     r.significa = d.compl === 'no' ? 'Son muy frecuentes con la edad y, en general, no son peligrosos.' : 'Uno de ellos muestra una complicación que se trata.';
     r.tratamiento = ['Dieta rica en fibra y buena hidratación', 'Actividad física'];
     r.seguimiento = 'No requiere controles endoscópicos por los divertículos.';
-    if (d.compl === 'infl') alerta(r, 'info', 'Inflamación diverticular hallada en colonoscopía: confirmar que no haya diverticulitis aguda (la colonoscopía no se indica en la fase aguda).');
+    if (d.compl === 'infl') alerta(r, 'info', 'Inflamación diverticular hallada en colonoscopía: confirmar que no haya diverticulitis aguda. Tras una diverticulitis, la colonoscopía se hace a las 6-8 semanas o cuando ceden los síntomas, lo que sea más tarde; antes si hay síntomas de alarma (AGA 2021).');
     return r;
   };
 
@@ -893,7 +895,7 @@ var LUMEN = (function () {
   Object.keys(SIMPLES).forEach(function (k) {
     var x = SIMPLES[k];
     EV[k] = function (d, ctx, seg) {
-      var r = R({ titulo: x.n + ' (' + segNombre(seg).toLowerCase() + ')', tecnico: x.tec + (d.nota ? ' ' + d.nota + '.' : ''), dx: x.dx, nivel: x.nivel, paciente: x.pac, significa: x.sig, tratamiento: x.tto.slice(), seguimiento: x.nivel ? 'Según evolución y estudios complementarios.' : 'Sin control por este hallazgo.' });
+      var r = R({ titulo: x.n + ' (' + segNombre(seg).toLowerCase() + ')', tecnico: x.tec + (d.nota ? ' ' + d.nota + '.' : ''), dx: x.dx, nivel: x.nivel, paciente: x.pac, significa: x.sig, tratamiento: x.tto.slice(), refs: (x.refs || []).slice(), seguimiento: x.seg || (x.nivel ? 'Según evolución y estudios complementarios.' : 'Sin control por este hallazgo.') });
       if (x.alerta) alerta(r, 'info', x.alerta);
       return r;
     };
