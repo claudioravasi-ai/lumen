@@ -31,8 +31,9 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - PDF del médico: las regiones que continúan un mismo cuadro dicen «(continuación)».
 - PDF del paciente: los números juntos (1·2·3…) ya no se deforman: van redondos, arriba del nombre de las regiones.
 - Importar informe: lee «atrofia», «metaplasia», «biopsias» y «ureasa/Giemsa» y las pone en la región; «Sydney» solo si el informe lo dice.
+- Ejemplo «VEDA · úlcera con vaso visible y H. pylori» (app y maqueta del PDF): antro con atrofia y Sydney, cuerpo con metaplasia intestinal y biopsia de mucosa (frasco 2), para ver lo nuevo.
 - Prueba fija nueva: `pruebas/prueba-gastritis-region.js` (20 casos).
-- Archivos que cambian: `motor.js`, `app.js`, `pdf.js`, `importar.js`.
+- Archivos que cambian: `motor.js`, `app.js`, `pdf.js`, `importar.js` (y `maqueta-pdf.html`, que es solo de prueba y no hace falta subir).
 
 ## 0.3.12 (21-12-2026) · publicada
 
