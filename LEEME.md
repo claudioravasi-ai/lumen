@@ -22,7 +22,20 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.11 (20-12-2026) · sin publicar
+## 0.3.12 (21-12-2026) · sin publicar
+
+- VEDA: **Biopsias Sydney** y **Helicobacter pylori** se marcan una sola vez por estudio. Si hay «Gastritis · atrofia · metaplasia» en varias regiones (fondo, cuerpo, antro, píloro…), se preguntan en una sola; en las demás aparece «se marca una vez, en …». Un solo frasco Sydney, una sola indicación de erradicar y un solo aviso de «H. pylori no evaluado» o «Atrofia sin Sydney». Los estudios viejos con el dato repetido se leen bien (manda el «Sí» / «Positivo»).
+- Vista «Informe»: si varias regiones dan el mismo diagnóstico, pronóstico o seguimiento, la frase sale una sola vez (el PDF ya lo hacía).
+- **Kimura-Takemoto, EGGIM y factores de riesgo gástrico** también se marcan una sola vez (son de todo el estómago). Por región queda solo «Signos». En la tarjeta de las otras regiones aparece un solo renglón: «Se marca una sola vez, en fondo gástrico: Kimura-Takemoto C2 · H. pylori Positivo · Sydney Sí».
+- Lo mismo para los cuadros que abarcan varias regiones: **Los Ángeles** (esofagitis), **Barrett** (Praga, displasia, Seattle), **hernia hiatal**, **várices esofágicas**, **esofagitis eosinofílica** (EREFS y biopsias), **GAVE** y las **biopsias de celiaquía**. Si todo el hallazgo se carga en otra región, la tarjeta dice «Es el mismo cuadro que ya cargaste en…» y en la descripción figura «Continuación del hallazgo descripto en…». Mientras la primera región no esté completa, la otra muestra «Se completa allá» y no suma pendientes.
+- Las **úlceras** siguen pidiendo Forrest en cada una (cada úlcera puede ser distinta) y siguen siendo frascos aparte.
+- Estudios viejos con el dato repetido y distinto: manda el más importante (el grado más alto, «Sí», «Positivo», el número mayor).
+- Hoja del paciente (pantalla y PDF): el mismo cuadro en varias regiones va en **una sola tarjeta** («Fondo gástrico, cuerpo gástrico y antro», con los números 1·2·3 del dibujo); «Vimos una cosa» en singular.
+- Segunda mirada: el mismo aviso sale una vez (con «en N hallazgos» si viene de hallazgos distintos, por ejemplo dos úlceras); los diagnósticos diferenciales iguales, una vez. El resumen para la IA no repite conclusiones.
+- Prueba fija: `pruebas/prueba-una-vez.js` (42 casos).
+- Archivos que cambian: `motor.js`, `app.js`, `pdf.js` y `estilos.css`.
+
+## 0.3.11 (20-12-2026) · publicada
 
 - **«✎ Marcar» más fácil de encontrar.** En la vista «Informe», arriba de las imágenes, aparece **«✎ Marcar las fotos»**, que lleva directo a «4 · Cierre», donde cada foto tiene su «✎ Marcar». Solo se ve si el informe se puede modificar (borrador o versión nueva en curso).
 - **Informe firmado:** ya no muestra «✎ Marcar» ni «✕» sobre las fotos, porque estaban en gris y no respondían. En su lugar dice: «El informe está firmado: para marcar las fotos tocá «Modificar» (arriba), escribí el motivo y aparece «✎ Marcar» en cada foto».

@@ -579,3 +579,8 @@ body.noche .imp-lista button.hecho { background: #0f2a22; border-color: #1f5a44;
 .prev-tag { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; font-weight: 700; background: var(--coral); color: #fff; vertical-align: 1px; }
 .prev-tag.ok { background: var(--cian); color: #04211e; }
 .prev-fotos { margin-top: 8px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+
+/* 0.3.12 · datos que se marcan una sola vez por estudio */
+.una-vez { margin: 6px 0 8px; padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--cian, #18b6a8) 9%, transparent); border: 1px solid color-mix(in srgb, var(--cian, #18b6a8) 30%, transparent); font-size: 13px; line-height: 1.4; color: var(--tinta2, inherit); }
+.una-vez b { font-weight: 700; }
+.una-vez i { font-style: normal; font-weight: 700; color: var(--tinta, inherit); }

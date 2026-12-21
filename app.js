@@ -272,7 +272,27 @@
     tatuaje: 'Marca con tinta china (carbón) inyectada junto a la lesión, para encontrarla en la cirugía o en el control.',
     E: 'Escala EREFS de esofagitis eosinofílica: Edema, anillos (Rings), Exudados, surcos (Furrows) y estenosis (Stricture).'
   };
+  /* un solo renglón con los datos que se cargaron en otra región del mismo cuadro */
+  var NOMBRE_CORTO = { kimura: 'Kimura-Takemoto', eggim: 'EGGIM', hp: 'H. pylori', sydney: 'Sydney', factores: 'factores de riesgo', bx: 'biopsias' };
+  function notaUnaVez(h) {
+    var t = L.TIPOS[h.tipo], por = {}, orden = [];
+    t.campos.forEach(function (c) {
+      if (!L.esUnaVez(h.tipo, c.k)) return;
+      var due = L.duenoCampo(S.est, c.k, h.tipo); if (!due || due === h.id) return;
+      var hd = S.est.hallazgos.filter(function (y) { return y.id === due; })[0], vs = hd.d[c.k], txt = '';
+      if (c.t === 'chips') { var op = c.ops.filter(function (o) { return String(o[0]) === String(vs); })[0]; txt = op ? op[1] : ''; }
+      else if (c.t === 'multi') txt = (vs || []).map(function (x) { var o = c.ops.filter(function (y) { return y[0] === x; })[0]; return o ? o[1] : x; }).join(', ');
+      else txt = vs == null || vs === '' ? '' : String(vs) + (c.u ? ' ' + c.u : '');
+      if (!por[hd.seg]) { por[hd.seg] = []; orden.push(hd.seg); }
+      por[hd.seg].push({ n: NOMBRE_CORTO[c.k] || c.l, v: txt });
+    });
+    return orden.map(function (sg) {
+      var l = por[sg], con = l.filter(function (x) { return x.v; }), sin = l.filter(function (x) { return !x.v; });
+      return '<div class="una-vez"><b>Se marca una sola vez, en ' + esc(L.segNombre(sg).toLowerCase()) + ':</b> ' + (con.length ? con.map(function (x) { return esc(x.n) + ' <i>' + esc(x.v) + '</i>'; }).join(' · ') : esc(sin.map(function (x) { return x.n; }).join(', ')) + ' (todavía sin marcar)') + '</div>';
+    }).join('');
+  }
   function campoHallazgo(h, c) {
+    if (L.esUnaVez(h.tipo, c.k) && L.duenoCampo(S.est, c.k, h.tipo) !== h.id) return ''; /* va en el renglón «se marcan una sola vez» */
     var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), fa = c.req && vacio;
     var inner;
     if (c.t === 'chips') inner = '<div class="chips">' + c.ops.map(function (o) { return '<button type="button" class="chip' + (String(v) === String(o[0]) ? ' on' : '') + (c.k === 'paris' && PARIS_SVG[o[0]] ? ' chip-paris' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-v="' + esc(o[0]) + '">' + (c.k === 'paris' && PARIS_SVG[o[0]] ? PARIS_SVG[o[0]] : '') + esc(o[1]) + '</button>'; }).join('') + '</div>';
@@ -303,9 +323,9 @@
     h += '<div id="prevSeg">' + htmlPrevSeg(s.id) + '</div>';
     hs.forEach(function (x) {
       var r = S.ev.hallazgos.filter(function (y) { return y.id === x.id; })[0] || {}, t = L.TIPOS[x.tipo];
-      h += '<div class="tarjeta n' + (r.incompleto ? '' : r.nivel) + '"><header><b>' + esc(t.n) + '</b>' + (r.incompleto ? '<span class="sello">Faltan ' + r.incompleto.length + '</span>' : '<span class="sello ok">' + esc(NIVEL_TXT[r.nivel]) + '</span>') + '<button class="btn chico peligro" data-borrar="' + x.id + '">Quitar</button></header>' +
+      h += '<div class="tarjeta n' + (r.incompleto ? '' : r.nivel) + '"><header><b>' + esc(t.n) + '</b>' + (r.espera ? '<span class="sello">Se completa allá</span>' : r.incompleto ? '<span class="sello">Faltan ' + r.incompleto.length + '</span>' : '<span class="sello ok">' + esc(NIVEL_TXT[r.nivel]) + '</span>') + '<button class="btn chico peligro" data-borrar="' + x.id + '">Quitar</button></header>' +
         (x.imp && !S.est.firmado ? '<div class="imp-frase"><span>Importado</span>«' + esc(x.frase || '') + '»</div>' : '') +
-        t.campos.map(function (c) { return campoHallazgo(x, c); }).join('') +
+        (r.continua ? '<p class="meta" style="margin:4px 0 2px">Es el mismo cuadro que ya cargaste en <b>' + esc(L.segNombre((S.est.hallazgos.filter(function (y) { return y.id === r.continua; })[0] || {}).seg).toLowerCase()) + '</b>: esta región queda marcada como parte de él y los datos se completan allá.</p>' : notaUnaVez(x) + t.campos.map(function (c) { return campoHallazgo(x, c); }).join('')) +
         (!r.incompleto && r.titulo ? '<div class="meta" style="font-size:13px;color:var(--tinta2);border-top:1px solid var(--linea);padding-top:8px">→ ' + esc(r.dx || r.titulo) + (r.seguimiento ? '<br>→ ' + esc(r.seguimiento) : '') + '</div>' : '') +
         (!r.incompleto ? (r.alertas || []).map(alertaHTML).join('') : '');
       h += '</div>';
@@ -360,7 +380,7 @@
   }
 
   /* ---------- informe médico ---------- */
-  function alertaHTML(a) { var ic = { err: '!', warn: '!', info: 'i' }[a.tipo]; return '<div class="alert ' + a.tipo + '"><span class="ic">' + ic + '</span><div>' + esc(a.txt) + (a.donde ? '<small>' + esc(a.donde) + '</small>' : '') + '</div></div>'; }
+  function alertaHTML(a) { var ic = { err: '!', warn: '!', info: 'i' }[a.tipo]; return '<div class="alert ' + a.tipo + '"><span class="ic">' + ic + '</span><div>' + esc(a.txt) + (a.donde ? '<small>' + esc(a.donde) + (a.n > 1 ? ' · en ' + a.n + ' hallazgos' : '') + '</small>' : '') + '</div></div>'; }
   function bloqueSedacion(p) {
     var niv = p.sedacion, conDrogas = niv && niv !== 'topica';
     var h = '<div class="sec">Sedación y anestesia</div><div class="seda"><div class="seda-niv">' + SEDA_OPS.map(function (o) {
@@ -405,13 +425,16 @@
     if (pvx.length) h += '<h4>Control de lesiones de estudios anteriores</h4><ul>' + pvx.map(function (x) { return '<li><b>' + esc(x.segNombre) + ':</b> ' + esc(x.txt) + '</li>'; }).join('') + '</ul>';
     if (ev.frascos.length) h += '<h4>Muestras para anatomía patológica</h4><ul>' + ev.frascos.map(function (f) { return '<li>Frasco ' + f.n + ': ' + esc(f.txt) + '</li>'; }).join('') + '</ul>';
     var dxs = L.ordenRecorrido(ev.hallazgos.filter(function (x) { return !x.incompleto && x.dx; }), e.tipo);
-    h += '<h4>Diagnóstico endoscópico</h4>' + (dxs.length ? '<ol>' + dxs.map(function (x) { return '<li><span class="nivel n' + x.nivel + '"></span>' + esc(x.dx) + '</li>'; }).join('') + '</ol>' : '<p>' + (vcc ? 'Videocolonoscopía' : 'Videoendoscopía alta') + ' sin hallazgos patológicos.</p>') + (e.cierre.conclusion ? '<p>' + esc(e.cierre.conclusion) + '</p>' : '');
-    var pron = dxs.filter(function (x) { return x.pronostico; });
+    var dxU = [], vistoDx = {};
+    dxs.forEach(function (x) { var k = x.dx.toLowerCase(); if (vistoDx[k]) { vistoDx[k].nivel = Math.max(vistoDx[k].nivel, x.nivel); return; } vistoDx[k] = { dx: x.dx, nivel: x.nivel }; dxU.push(vistoDx[k]); }); /* la misma frase en varias regiones va una sola vez */
+    h += '<h4>Diagnóstico endoscópico</h4>' + (dxU.length ? '<ol>' + dxU.map(function (x) { return '<li><span class="nivel n' + x.nivel + '"></span>' + esc(x.dx) + '</li>'; }).join('') + '</ol>' : '<p>' + (vcc ? 'Videocolonoscopía' : 'Videoendoscopía alta') + ' sin hallazgos patológicos.</p>') + (e.cierre.conclusion ? '<p>' + esc(e.cierre.conclusion) + '</p>' : '');
+    var pron = [], vistoP = {};
+    dxs.forEach(function (x) { if (!x.pronostico) return; var k = x.pronostico + '|' + x.titulo; if (vistoP[k]) return; vistoP[k] = 1; pron.push(x); });
     if (pron.length) h += '<h4>Pronóstico</h4><ul>' + pron.map(function (x) { return '<li>' + esc(x.pronostico) + ' <span class="meta">(' + esc(x.titulo) + ')</span></li>'; }).join('') + '</ul>';
     var tto = []; dxs.forEach(function (x) { (x.tratamiento || []).forEach(function (t) { if (tto.indexOf(t) < 0) tto.push(t); }); });
     h += '<h4>Tratamiento aconsejado</h4>' + (tto.length ? '<ul>' + tto.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '<p>No requiere tratamiento por los hallazgos endoscópicos.</p>') + (e.cierre.indicaciones ? '<p>' + esc(e.cierre.indicaciones) + '</p>' : '');
     h += '<h4>Seguimiento</h4><ul>';
-    dxs.forEach(function (x) { if (x.seguimiento && x.tipo !== 'polipo') h += '<li>' + esc(x.seguimiento) + '</li>'; });
+    var vistoS = {}; dxs.forEach(function (x) { if (x.seguimiento && x.tipo !== 'polipo' && !vistoS[x.seguimiento]) { vistoS[x.seguimiento] = 1; h += '<li>' + esc(x.seguimiento) + '</li>'; } });
     if (ev.criterio) h += '<li><b>Criterio del endoscopista: control ' + esc(L.enLetras(ev.criterio.meses)) + '.</b>' + (ev.criterio.texto ? ' «' + esc(ev.criterio.texto) + '»' : '') + (ev.sugeridoApp && ev.sugeridoApp.m !== ev.criterio.meses ? '<br><span class="meta">La guía sugería ' + esc(L.enLetras(ev.sugeridoApp.m)) + '.</span>' : '') + '</li>';
     if (ev.vigilancia && !ev.criterio) h += '<li><b>' + esc(ev.vigilancia.texto) + '</b> <span class="meta">' + esc(ev.vigilancia.motivo) + '</span>' + (ev.vigilancia.provisorio ? '<br><span class="sello">Provisorio hasta la anatomía patológica</span>' : '') + '</li>';
     if (ev.proximo) h += '<li>Próximo control sugerido: <b>' + MESES[sumarMeses(p.fecha || hoy(), ev.proximo.m).getMonth()] + ' de ' + sumarMeses(p.fecha || hoy(), ev.proximo.m).getFullYear() + '</b></li>';
@@ -443,8 +466,9 @@
     h += '<div class="sec">El recorrido</div><div class="minilinea">' + L.SEG[e.tipo].map(function (s) { var st = estadoSeg(s.id); return '<div class="m" style="--c:' + (st.n >= 0 ? COLORES[st.n] : 'var(--sin)') + '"><i></i>' + esc(s.c) + '</div>'; }).join('') + '</div>';
     var hs = ev.hallazgos.filter(function (x) { return !x.incompleto; });
     if (!hs.length) h += '<div class="pac-card" style="--c:var(--n0)"><h3>Todo lo que se revisó está normal</h3><p>No encontramos lesiones.</p></div>';
-    L.ordenRecorrido(hs, e.tipo).forEach(function (x) {
-      h += '<div class="pac-card" style="--c:' + COLORES[x.nivel] + '"><h3><span class="nivel n' + x.nivel + '"></span>' + esc(x.segNombre) + '</h3>' +
+    L.agruparIguales(L.ordenRecorrido(hs, e.tipo)).forEach(function (g) {
+      var x = g.h;
+      h += '<div class="pac-card" style="--c:' + COLORES[g.nivel] + '"><h3><span class="nivel n' + g.nivel + '"></span>' + esc(g.segs) + '</h3>' +
         '<div class="q">Qué vimos</div><p>' + esc(x.paciente) + '</p>' +
         '<div class="q">Qué significa</div><p>' + esc(x.significa) + '</p>' +
         (x.seguimiento ? '<div class="q">Qué sigue</div><p>' + esc(x.seguimiento) + '</p>' : '') + '</div>';
@@ -469,7 +493,7 @@
     var h = '<div class="hoja"><h1>Segunda mirada por IA</h1><p class="meta">Revisión automática de coherencia, clasificaciones, calidad y guías, más la opinión opcional de una IA. Ayuda a precisar; la decisión es del médico.</p><div class="deslinde"><b>Deslinde de responsabilidad.</b> La segunda mirada por IA es una herramienta de <b>apoyo</b> a la decisión clínica: combina una revisión automática según guías y clasificaciones y, si se la pide, la opinión de una IA generativa sobre un resumen <u>sin datos personales</u>. No es un dispositivo médico certificado, no ve las imágenes y puede omitir o sugerir de más. <b>No reemplaza el criterio, el diagnóstico ni la responsabilidad del médico</b>, que revisa cada sugerencia y decide; el diagnóstico definitivo lo dan la anatomía patológica u otros estudios que indique el médico tratante. Sirve solo para precisar hallazgos, diferenciales o datos que puedan aportar al estudio actual.</div>' +
       '<p><span class="sello" style="background:#fff1f3;color:#9f1239">' + cuenta.err + ' importantes</span> <span class="sello">' + cuenta.warn + ' a revisar</span> <span class="sello" style="background:#eef6fb;color:#1d5d8f">' + cuenta.info + ' sugerencias</span></p>';
     h += al.length ? al.map(alertaHTML).join('') : '<div class="alert info"><span class="ic">✓</span><div>Sin incoherencias detectadas.</div></div>';
-    var dif = ev.hallazgos.filter(function (x) { return (x.diferencial || []).length; });
+    var vistoDif = {}, dif = ev.hallazgos.filter(function (x) { if (!(x.diferencial || []).length) return false; var k = x.titulo + '|' + x.diferencial.join('|'); if (vistoDif[k]) return false; vistoDif[k] = 1; return true; });
     if (dif.length) h += '<h4>Diagnósticos diferenciales a considerar</h4><ul>' + dif.map(function (x) { return '<li><b>' + esc(x.titulo) + ':</b> ' + esc(x.diferencial.join(', ')) + '</li>'; }).join('') + '</ul>';
     var resumen = L.resumenAnonimo(S.est, ev);
     var hayLocal = !!(window.LanguageModel || (window.ai && window.ai.languageModel));
@@ -741,7 +765,7 @@
     var c = S.est.cierre.control || {}, difs = [];
     if (+c.meses && c.origen === 'informe') {
       var g = ev.criterio ? ev.sugeridoApp : ev.proximo, dist = !g || +g.m !== +c.meses;
-      var incomp = ev.hallazgos.filter(function (x) { return x.incompleto; }).length;
+      var incomp = ev.hallazgos.filter(function (x) { return x.incompleto && !x.espera; }).length;
       if (incomp) difs.push('<div class="imp-dif warn"><b>Próxima endoscopía</b><p>Tu informe: <b>' + esc(L.enLetras(c.meses)) + '</b>. La app la va a calcular cuando completes ' + (incomp > 1 ? 'los datos que faltan de ' + incomp + ' hallazgos' : 'los datos que faltan de un hallazgo') + ' (abajo, en «Para firmar falta»); ahí te muestra si coincide con tu informe.</p></div>');
       else       if (dist) difs.push('<div class="imp-dif"><b>Próxima endoscopía</b><p>Tu informe: <b>' + esc(L.enLetras(c.meses)) + '</b>. La app sugiere <b>' + (g ? esc(L.enLetras(g.m)) + '</b> (' + esc(String(g.por || '').toLowerCase()) + ')' : 'no programar control</b> por estos hallazgos') + '.' + (incomp ? ' <i class="imp-prov">Provisoria: falta' + (incomp > 1 ? 'n datos de ' + incomp + ' hallazgos' : 'n datos de un hallazgo') + ' y puede cambiar.</i>' : '') + '</p><div class="ctrl mini"><button type="button" class="ctrl-op' + (c.usar !== 'app' ? ' on' : '') + '" data-ctrl="medico"><b>Usar la de mi informe</b></button><button type="button" class="ctrl-op' + (c.usar === 'app' ? ' on' : '') + '" data-ctrl="app"><b>Usar la de la app</b></button></div><small>Podés poner otro intervalo en «4 · Cierre».</small></div>');
     }

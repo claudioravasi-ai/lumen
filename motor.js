@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.11';
+  var VERSION = '0.3.12';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -223,11 +223,53 @@ var LUMEN = (function () {
     return out;
   }
 
-  function faltantes(h) {
+  /* Datos que describen al paciente o a todo el cuadro, no a cada región: se preguntan en UN solo hallazgo de ese tipo
+     (el «dueño»). Las demás regiones muestran «se marca una vez, en…» y usan el mismo valor. Si un estudio viejo tiene el dato
+     en varias regiones, manda el más importante (Sí, Positivo, el grado o el número más alto). */
+  var UNA_VEZ = {
+    gastropatia: ['kimura', 'eggim', 'hp', 'sydney', 'factores'],
+    esofagitis: ['la'],
+    barrett: ['C', 'M', 'disp', 'visible', 'seattle'],
+    hernia: ['cm', 'hill', 'cameron'],
+    varices_e: ['paquet', 'rojos', 'sangrado', 'lig'],
+    eoe: ['E', 'R', 'Ex', 'F', 'S', 'bx'],
+    celiaca: ['bx'],
+    gave: ['patron', 'sangrado', 'contexto', 'trat', 'bx']
+  };
+  var ORDEN_HP = ['ne', 'pend', 'neg', 'pos'];
+  function esUnaVez(tipo, k) { return !!(UNA_VEZ[tipo] && UNA_VEZ[tipo].indexOf(k) >= 0); }
+  function todoUnaVez(tipo) { var t = TIPOS[tipo]; return !!(t && UNA_VEZ[tipo] && t.campos.every(function (c) { return UNA_VEZ[tipo].indexOf(c.k) >= 0; })); }
+  function vacio(v) { return v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length); }
+  function peso(tipo, k, v) {
+    if (vacio(v)) return -1;
+    var c = TIPOS[tipo].campos.filter(function (x) { return x.k === k; })[0];
+    if (k === 'hp') return ORDEN_HP.indexOf(v);
+    if (c.t === 'num') return num(v) === null ? 0 : num(v);
+    if (c.t === 'multi') return v.length;
+    if (c.t === 'chips') return c.ops.map(function (o) { return String(o[0]); }).indexOf(String(v));
+    return 0;
+  }
+  function duenoCampo(est, k, tipo) {
+    tipo = tipo || 'gastropatia';
+    var gs = ((est && est.hallazgos) || []).filter(function (h) { return h.tipo === tipo; });
+    if (!gs.length) return null;
+    var mejor = gs[0], pm = peso(tipo, k, (gs[0].d || {})[k]);
+    gs.forEach(function (h) { var p = peso(tipo, k, (h.d || {})[k]); if (p > pm) { pm = p; mejor = h; } });
+    return mejor.id;
+  }
+  function sydneyDueno(est) { return duenoCampo(est, 'sydney', 'gastropatia'); }
+  /* datos del hallazgo con los valores «de una vez» tomados de su dueño */
+  function datosUnidos(h, est) {
+    var d = Object.assign({}, h.d || {});
+    (UNA_VEZ[h.tipo] || []).forEach(function (k) { var id = duenoCampo(est, k, h.tipo); if (!id || id === h.id) return; var o = est.hallazgos.filter(function (x) { return x.id === id; })[0]; if (o && o.d) d[k] = o.d[k]; else delete d[k]; });
+    return d;
+  }
+  function faltantes(h, est) {
     var t = TIPOS[h.tipo], f = [];
     if (!t) return f;
     t.campos.forEach(function (c) {
       if (!c.req) return;
+      if (est && esUnaVez(h.tipo, c.k) && duenoCampo(est, c.k, h.tipo) !== h.id) return; /* ya se pregunta en otra región */
       if (c.k === 'paquet' && h.d.tam) return; /* informe viejo con tamaño en mm */
       var v = h.d[c.k];
       if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) f.push(c.l);
@@ -419,26 +461,29 @@ var LUMEN = (function () {
   };
 
   EV.gastropatia = function (d, ctx) {
+    var hpDueno = ctx.dueno('hp'), duenoSyd = ctx.dueno('sydney'), kDueno = ctx.dueno('kimura');
     var r = R({ refs: ['Kimura-Takemoto', 'MAPS III 2025', 'Maastricht VI'] });
     var fact = (d.factores || []).length > 0;
     var k = d.kimura, abierta = k && k.charAt(0) === 'O', eggim = num(d.eggim);
     r.titulo = k === '0' ? 'Gastropatía sin atrofia' : 'Atrofia gástrica Kimura-Takemoto ' + k;
-    r.tecnico = (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '') + ' H. pylori: ' + d.hp + '.' + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '');
+    r.tecnico = (!kDueno ? (k === '0' ? 'Mucosa sin atrofia.' : 'Mucosa atrófica.') : (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '')) + (hpDueno ? ' H. pylori: ' + d.hp + '.' : '') + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '');
     r.dx = k === '0' ? 'Gastritis (a definir por histología)' : 'Gastritis crónica atrófica' + (abierta ? ' extensa' : '');
     r.paciente = k === '0' ? 'El estómago muestra irritación.' : 'El revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.';
     r.significa = abierta || (eggim !== null && eggim >= 5) ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No parecería grave; se trata la causa si la hay.';
     r.nivel = abierta || (eggim !== null && eggim >= 5) ? 2 : k === '0' ? 0 : 1;
-    if (d.hp === 'pos') { r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP'); r.nivel = Math.max(r.nivel, 1); }
-    if (d.hp === 'pend') r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
+    if (d.hp === 'pos' && hpDueno) { r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP'); r.nivel = Math.max(r.nivel, 1); }
+    if (d.hp === 'pos') r.nivel = Math.max(r.nivel, 1);
+    if (d.hp === 'pend' && hpDueno) r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
     if (abierta || (eggim !== null && eggim >= 5)) {
       r.seguimiento = 'Atrofia/metaplasia extensa: endoscopía de alta calidad cada 3 años (MAPS III 2025).'; r.meses = 36;
     } else if (k !== '0' && fact) {
       r.seguimiento = 'Atrofia limitada con factores de riesgo (familiar de 1.er grado con cáncer gástrico, metaplasia incompleta o H. pylori persistente): considerar control a los 3 años (MAPS III 2025).'; r.meses = 36; r.nivel = Math.max(r.nivel, 2);
     } else r.seguimiento = k === '0' ? 'Sin vigilancia endoscópica por este hallazgo.' : 'Atrofia limitada sin otros factores de riesgo: no requiere vigilancia endoscópica (MAPS III 2025).';
-    if (ctx.edad >= 80 && r.meses) alerta(r, 'info', 'Con 80 años o más y sin síntomas, MAPS III sugiere no iniciar o suspender la vigilancia gástrica.');
-    if (d.sydney !== 'si' && k !== '0') alerta(r, 'warn', 'Atrofia sin biopsias Sydney: sin ellas no se puede estadificar OLGA/OLGIM, que define la vigilancia.');
-    if (d.sydney === 'si') r.muestra = 'Biopsias Sydney (antro, incisura, cuerpo) para OLGA/OLGIM y H. pylori';
-    if (d.hp === 'ne') alerta(r, 'warn', 'H. pylori no evaluado en un paciente con gastritis: es la causa principal y se puede tratar.');
+    if (ctx.edad >= 80 && r.meses && kDueno) alerta(r, 'info', 'Con 80 años o más y sin síntomas, MAPS III sugiere no iniciar o suspender la vigilancia gástrica.');
+    var syd = d.sydney;
+    if (syd !== 'si' && k !== '0' && duenoSyd) alerta(r, 'warn', 'Atrofia sin biopsias Sydney: sin ellas no se puede estadificar OLGA/OLGIM, que define la vigilancia.');
+    if (syd === 'si' && duenoSyd) r.muestra = 'Biopsias Sydney (antro, incisura, cuerpo) para OLGA/OLGIM y H. pylori';
+    if (d.hp === 'ne' && hpDueno) alerta(r, 'warn', 'H. pylori no evaluado en un paciente con gastritis: es la causa principal y se puede tratar.');
     if ((d.signos || []).indexOf('nodular') >= 0) r.diferencial = ['Linfoma MALT gástrico'];
     r.pronostico = abierta ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
     return r;
@@ -844,16 +889,37 @@ var LUMEN = (function () {
     (est.hallazgos || []).forEach(function (h) { ctx.tipos[h.tipo] = true; });
     var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [];
     (est.hallazgos || []).forEach(function (h) {
-      var falta = faltantes(h);
+      ctx.hid = h.id;
+      ctx.dueno = function (k) { return !esUnaVez(h.tipo, k) || duenoCampo(est, k, h.tipo) === h.id; };
+      var falta = faltantes(h, est);
+      /* datos que se cargan en otra región del mismo cuadro y allá todavía faltan: esta región espera, sin sumar pendientes */
+      var espera = !falta.length && UNA_VEZ[h.tipo] ? TIPOS[h.tipo].campos.filter(function (c) { if (!c.req || !esUnaVez(h.tipo, c.k)) return false; var id = duenoCampo(est, c.k, h.tipo); if (id === h.id) return false; var o = est.hallazgos.filter(function (x) { return x.id === id; })[0]; return vacio(o && o.d ? o.d[c.k] : null); }) : [];
       var r;
-      if (falta.length) {
+      if (espera.length) {
+        var oE = est.hallazgos.filter(function (x) { return x.id === duenoCampo(est, espera[0].k, h.tipo); })[0];
+        r = R({ titulo: TIPOS[h.tipo].n, tecnico: TIPOS[h.tipo].n + ' (incompleto).', nivel: 0, incompleto: espera.map(function (c) { return c.l + ' (en ' + segNombre(oE.seg).toLowerCase() + ')'; }), espera: oE.id });
+        if (todoUnaVez(h.tipo)) r.continua = oE.id;
+      } else if (falta.length) {
         r = R({ titulo: TIPOS[h.tipo].n, tecnico: TIPOS[h.tipo].n + ' (incompleto).', paciente: '', nivel: 0, incompleto: falta });
       } else {
-        try { r = EV[h.tipo](h.d, ctx, h.seg); } catch (e) { r = R({ titulo: TIPOS[h.tipo].n, tecnico: 'Error al interpretar.', alertas: [{ tipo: 'err', txt: String(e) }] }); }
+        try { r = EV[h.tipo](UNA_VEZ[h.tipo] ? datosUnidos(h, est) : h.d, ctx, h.seg); } catch (e) { r = R({ titulo: TIPOS[h.tipo].n, tecnico: 'Error al interpretar.', alertas: [{ tipo: 'err', txt: String(e) }] }); }
       }
       r.id = h.id; r.seg = h.seg; r.tipo = h.tipo; r.segNombre = segNombre(h.seg);
-      if (r.muestra) { frascos.push({ n: frascos.length + 1, txt: r.muestra, hid: h.id }); r.frasco = frascos.length; }
-      r.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: r.titulo, hid: h.id }); });
+      if (UNA_VEZ[h.tipo] && !r.incompleto && todoUnaVez(h.tipo)) {
+        var dueno1 = duenoCampo(est, UNA_VEZ[h.tipo][0], h.tipo);
+        if (dueno1 !== h.id) { var o1 = est.hallazgos.filter(function (x) { return x.id === dueno1; })[0]; r.tecnico = 'Continuación del hallazgo descripto en ' + segNombre(o1.seg).toLowerCase() + '.'; r.continua = o1.id; r.alertas = []; }
+      }
+      if (r.muestra) {
+        /* el mismo protocolo de biopsias de un cuadro que abarca varias regiones va en un solo frasco */
+        var igual = UNA_VEZ[h.tipo] ? frascos.filter(function (f) { return f.txt === r.muestra && f.tipo === h.tipo; })[0] : null;
+        if (igual) r.frasco = igual.n; else { frascos.push({ n: frascos.length + 1, txt: r.muestra, hid: h.id, tipo: h.tipo }); r.frasco = frascos.length; }
+      }
+      r.alertas.forEach(function (a) {
+        /* el mismo aviso va una vez: si es del mismo cuadro en otra región no se cuenta; si es de otro hallazgo, se cuenta «en N hallazgos» */
+        var ya = alertas.filter(function (x) { return x.txt === a.txt; })[0];
+        if (ya) { if (!(UNA_VEZ[h.tipo] && ya.tipoH === h.tipo)) ya.n = (ya.n || 1) + 1; return; }
+        alertas.push({ tipo: a.tipo, txt: a.txt, donde: r.titulo, hid: h.id, tipoH: h.tipo, n: 1 });
+      });
       if (!r.incompleto) { nivelMax = Math.max(nivelMax, r.nivel); if (r.meses) meses.push({ m: r.meses, por: r.titulo, txt: r.seguimiento }); }
       res.push(r);
     });
@@ -862,7 +928,7 @@ var LUMEN = (function () {
 
     var vig = null;
     if (est.tipo === 'vcc') {
-      var pol = (est.hallazgos || []).filter(function (h) { return h.tipo === 'polipo' && !faltantes(h).length; });
+      var pol = (est.hallazgos || []).filter(function (h) { return h.tipo === 'polipo' && !faltantes(h, est).length; });
       var hayCu = (est.hallazgos || []).some(function (h) { return h.tipo === 'cu' || h.tipo === 'crohn' || h.tipo === 'masa'; });
       vig = vigilanciaColon(pol, est.guia || 'esge', ctx);
       if (q.adecuada === false || q.boston === null) { vig = { meses: 12, texto: 'Repetir la colonoscopía dentro del año por preparación inadecuada; recién entonces se define la vigilancia.', motivo: 'Preparación inadecuada', provisorio: false, alertas: [] }; }
@@ -896,7 +962,7 @@ var LUMEN = (function () {
     reqP.forEach(function (k) { total++; if (p[k]) hecho++; else faltan.push({ txt: NOMP[k], pes: 'paciente' }); });
     total += segs.length - (ileonNoCanulado ? 1 : 0); hecho += segs.length - (ileonNoCanulado ? 1 : 0) - sinVer.length;
     sinVer.forEach(function (s) { faltan.push({ txt: s.n + ': sin evaluar (marcar Normal o cargar el hallazgo)', pes: 'segmento', seg: s.id }); });
-    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length, fl = faltantes(h); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
+    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
     if (est.tipo === 'vcc') {
       total += 4; var b = (est.calidad || {}).boston || {}, bd = b.d != null && b.d !== '', bt = b.t != null && b.t !== '', bi = b.i != null && b.i !== '', ci = !!(est.calidad || {}).ciego;
       hecho += (bd ? 1 : 0) + (bt ? 1 : 0) + (bi ? 1 : 0) + (ci ? 1 : 0);
@@ -919,7 +985,7 @@ var LUMEN = (function () {
     if (ev.calidad.ok.length) l.push('Calidad: ' + ev.calidad.ok.join('; ') + '.');
     ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + h.tecnico); });
     if (!ev.hallazgos.length) l.push('Sin hallazgos patológicos.');
-    l.push('Conclusiones del motor: ' + ev.hallazgos.map(function (h) { return h.dx; }).filter(Boolean).join(' | '));
+    l.push('Conclusiones del motor: ' + ev.hallazgos.map(function (h) { return h.dx; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' | '));
     return l.join('\n');
   }
 
@@ -966,6 +1032,13 @@ var LUMEN = (function () {
       return (x - y) || ((b[0].nivel || 0) - (a[0].nivel || 0)) || (a[1] - b[1]);
     }).map(function (p) { return p[0]; });
   }
-  return { VERSION: VERSION, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  /* hallazgos que al paciente le dicen exactamente lo mismo (el mismo cuadro en varias regiones) van en una sola tarjeta */
+  function agruparIguales(hs) {
+    var gr = [], por = {};
+    hs.forEach(function (h) { var k = h.tipo + '|' + h.paciente + '|' + h.significa + '|' + (h.seguimiento || ''); if (por[k]) { por[k].items.push(h); por[k].nivel = Math.max(por[k].nivel, h.nivel); return; } por[k] = { items: [h], nivel: h.nivel, h: h }; gr.push(por[k]); });
+    gr.forEach(function (g) { var ns = g.items.map(function (x) { return x.segNombre; }).filter(function (n, i, a) { return a.indexOf(n) === i; }); ns = ns.map(function (n, i) { return i ? n.charAt(0).toLowerCase() + n.slice(1) : n; }); g.segs = ns.length > 1 ? ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1] : ns[0]; });
+    return gr;
+  }
+  return { VERSION: VERSION, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;
