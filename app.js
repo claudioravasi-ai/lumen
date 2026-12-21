@@ -256,6 +256,34 @@
     rz: 'Línea Z (unión escamocolumnar): donde la mucosa blanca nacarada del esófago cambia a la rosada-asalmonada de tipo columnar. Es un límite de la MUCOSA (histológico). Distancia desde la arcada dentaria, en cm.',
     ruge: 'Unión gastroesofágica (UGE): límite ANATÓMICO entre esófago y estómago. Se toma en el extremo superior de los pliegues gástricos, con poca insuflación (criterio occidental; el japonés usa el final de los vasos en empalizada). Distancia desde la arcada dentaria, en cm.',
     rhiato: 'Pinzamiento diafragmático: la impresión del hiato del DIAFRAGMA sobre la luz; se ve mejor pidiéndole al paciente que inspire. Está por fuera del tubo digestivo. Si queda 2 cm o más por debajo de la UGE, hay hernia hiatal por deslizamiento.',
+    /* colon (21-12): explicaciones propias de cada hallazgo (tipo_dato) */
+    polipo_mm: 'Tamaño mayor de la lesión, en milímetros, estimado contra la pinza o el asa abiertas. Cambia el riesgo y el control: menos de 10 mm, de 10 a 19 mm y 20 mm o más.',
+    polipo_n: 'Cuántas lesiones iguales (mismo tamaño, tipo y conducta) hay en este segmento: se cargan juntas en una sola tarjeta. El total de adenomas cambia el control (5 o más = alto riesgo, ESGE 2020).',
+    polipo_imp: 'Lo que sugiere el aspecto antes de la anatomía patológica (NICE, JNET, WASP): hiperplásico, serrada sésil, adenoma o sospecha de cáncer. Orienta si resecar y cómo.',
+    polipo_res: 'Cómo se sacó: asa fría (lo habitual hasta 9 mm), asa caliente, pinza, mucosectomía (EMR) en bloque o fragmentada, disección submucosa (ESD), solo biopsia o no resecado.',
+    polipo_completa: 'Si quedó todo resecado. Lo fragmentado de 20 mm o más se controla en la cicatriz a los 3-6 meses (ESGE).',
+    polipo_recup: 'Si la pieza se recuperó para anatomía patológica. Sin pieza no hay histología y el control se calcula con la impresión óptica.',
+    polipo_histo: 'Resultado de anatomía patológica, para cargar cuando llegue. No forma parte de este informe: hoy se informa la impresión óptica.',
+    diverticulos_grado: 'Cuántos divertículos hay en este segmento: aislados, moderados o múltiples. Es descriptivo: no cambia los controles.',
+    diverticulos_compl: 'Si hay inflamación (diverticulitis), sangrado o estenosis en este segmento.',
+    cu_mayo: 'Subpuntaje endoscópico de Mayo de este segmento: 0 inactiva, 1 leve (eritema, menos trama vascular), 2 moderada (friabilidad, erosiones), 3 grave (sangrado espontáneo, úlceras). El Mayo global es el del segmento más afectado.',
+    cu_ext: 'Extensión de Montreal: E1 solo recto, E2 hasta el ángulo esplénico, E3 más allá. Describe todo el cuadro: se carga una sola vez.',
+    cu_anios: 'Años desde el comienzo de los síntomas. Con 8 años o más y colitis más allá del recto empieza la vigilancia de displasia (ECCO). Se carga una sola vez.',
+    cu_bx: 'Biopsias de este segmento (actividad o displasia). Van en un frasco por segmento, numerado por la app.',
+    crohn_post: 'Si tiene resección ileocecal previa (anastomosis ileocólica). En ese caso se usa el puntaje de Rutgeerts en el íleon neoterminal. Se carga una sola vez.',
+    crohn_rut: 'Rutgeerts: recurrencia en el íleon neoterminal tras la cirugía. i0 sin lesiones, i1 hasta 5 aftas, i2a lesiones en la anastomosis, i2b más de 5 aftas, i3 ileítis difusa, i4 úlceras grandes, nódulos o estenosis. Desde i2b se considera recurrencia.',
+    crohn_ulc: 'Úlceras en este segmento: aftoides (chicas, superficiales) o grandes / profundas.',
+    crohn_est: 'Estenosis en este segmento y si el equipo pasa (franqueable) o no.',
+    masa_circ: 'Qué parte de la circunferencia de la luz ocupa la lesión. Orienta sobre obstrucción y estadificación.',
+    masa_franq: 'Si el endoscopio pasa más allá de la lesión. Si no pasa, el colon de arriba queda sin ver y hay que completarlo (colonografía por TC o colonoscopía después de la cirugía).',
+    masa_bx: 'Biopsias de la lesión, varias y de distintos sectores, para confirmar el diagnóstico.',
+    angio_n: 'Cuántas angiodisplasias se ven: lesiones vasculares planas, rojas, de pocos milímetros.',
+    angio_sangrado: 'Si sangran o tienen signos de sangrado reciente.',
+    angio_apc: 'Si se trataron con argón plasma. Se tratan las que sangran o explican una anemia.',
+    otro_nivel: 'Qué tan importante es: sin importancia, leve, requiere control o urgente / sospechoso. Define el color y el lugar en la conclusión.',
+    seg_ciego: 'Fondo del colon. Se reconoce por la válvula ileocecal y el orificio apendicular: documentarlos (mejor con foto) prueba que la colonoscopía llegó completa.',
+    seg_ileon: 'Último tramo del intestino delgado, entrando por la válvula ileocecal. Se canula sobre todo si hay diarrea crónica o sospecha de Crohn.',
+    seg_recto: 'Incluye la retrovisión, que muestra la parte más baja del recto y las hemorroides internas.',
     seg_uge: 'Zona donde el esófago se une al estómago. Acá se miden tres reparos desde la arcada dentaria: la línea Z (límite de la mucosa), la unión gastroesofágica (límite anatómico) y el pinzamiento diafragmático (el hiato). Normalmente coinciden o quedan a menos de 2 cm. Con las tres, la app calcula sola la hernia y avisa si la línea Z queda por encima de la UGE (sospecha de Barrett).',
     seg_cardias: 'Primera porción del ESTÓMAGO, justo por debajo de la UGE (más o menos 1 a 3 cm). No es el hiato: el hiato es del diafragma. Se evalúa en retrovisión: la válvula de Hill (cómo cierra alrededor del endoscopio), si el hiato está abierto y las erosiones de Cameron.',
     kimura: 'Hasta dónde llega la atrofia del estómago: C-1 a C-3 (antro y cuerpo bajo) y O-1 a O-3 (sube por el cuerpo); cuanto más extensa, más riesgo de cáncer.',
@@ -334,7 +362,8 @@
     else if (c.t === 'num') inner = '<input type="text" inputmode="decimal" autocomplete="off" data-num="1" data-h="' + h.id + '" data-c="' + c.k + '" value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(c.u || '') + '">';
     else inner = '<textarea data-h="' + h.id + '" data-c="' + c.k + '">' + esc(v || '') + '</textarea>';
     var et = esc(c.l) + (c.u && c.t === 'num' ? ' (' + esc(c.u) + ')' : '');
-    if (AYUDA[c.k]) { et += qAyuda(c.k, c.l); inner = txtAyuda(c.k) + inner; }
+    var ak = AYUDA[h.tipo + '_' + c.k] ? h.tipo + '_' + c.k : c.k;
+    if (AYUDA[ak]) { et += qAyuda(ak, c.l); inner = txtAyuda(ak) + inner; }
     var bloque = campo(et, inner, { req: c.req, falta: fa });
     if (c.k === 'histo') bloque = '<div class="futuro"><div class="futuro-t">Para completar más adelante · no forma parte de este informe</div><p>Se carga cuando llega la biopsia. Hoy se informa la impresión óptica.' + (S.est.firmado ? '' : ' Si el informe ya está firmado, se carga con «Modificar informe».') + '</p>' + bloque + '</div>';
     return (c.sec ? '<div class="sec sec-sub">' + esc(c.sec) + '</div>' : '') + bloque;
@@ -360,7 +389,7 @@
     var s = segs.filter(function (x) { return x.id === S.seg; })[0], idx = segs.indexOf(s);
     var hs = S.est.hallazgos.filter(function (h) { return h.seg === s.id; });
     var normal = !!S.est.vistos[s.id] && !hs.length;
-    var h = '<div class="segcab"><div><div class="sub" style="font-size:12px;color:var(--gris)">' + esc(s.g) + ' · estación ' + (idx + 1) + ' de ' + segs.length + '</div><h3>' + esc(s.n) + (AYUDA['seg_' + s.id] && S.est.tipo === 'eda' ? qAyuda('seg_' + s.id, s.n) : '') + '</h3>' + (AYUDA['seg_' + s.id] && S.est.tipo === 'eda' ? txtAyuda('seg_' + s.id) : '') + '</div><span class="esp"></span>' +
+    var h = '<div class="segcab"><div><div class="sub" style="font-size:12px;color:var(--gris)">' + esc(s.g) + ' · estación ' + (idx + 1) + ' de ' + segs.length + '</div><h3>' + esc(s.n) + (AYUDA['seg_' + s.id] ? qAyuda('seg_' + s.id, s.n) : '') + '</h3>' + (AYUDA['seg_' + s.id] ? txtAyuda('seg_' + s.id) : '') + '</div><span class="esp"></span>' +
       '<div class="interr"><button data-normal="1" class="' + (normal ? 'on' : '') + '">Normal</button>' + (s.id === 'ileon' ? '<button data-nocan="1" class="' + (S.ev.ileonNoCanulado ? 'on' : '') + '" title="El íleon no se canuló: la estación queda fuera del recorrido y no se pide para firmar">No canulado</button>' : '') + '</div></div>';
     if (S.est.tipo === 'eda' && s.id === 'uge') h += bloqueReparos();
     if (S.est.tipo === 'eda' && s.id === 'cardias') h += bloqueRetro();
@@ -433,15 +462,15 @@
     var ed = $('#editor'), cards = $$('#editor .tarjeta[data-hid]'), ids = cards.map(function (c) { return c.dataset.hid; });
     var clave = S.est.id + '|' + S.pes + '|' + (S.pes === 'segmento' ? S.seg : '');
     if (!sinMovimiento() && ANIM.ids) {
-      if (ANIM.clave === clave) cards.forEach(function (c) { if (ANIM.ids.indexOf(c.dataset.hid) < 0) c.classList.add('entra'); });
+      if (ANIM.clave === clave || ANIM.nuevo) cards.forEach(function (c) { if (ANIM.ids.indexOf(c.dataset.hid) < 0 || c.dataset.hid === ANIM.nuevo) c.classList.add('entra'); });
       else if (ANIM.clave && ANIM.clave.split('|')[0] === S.est.id) { ed.classList.remove('cambia'); void ed.offsetWidth; ed.classList.add('cambia'); }
     }
-    ANIM.clave = clave; ANIM.ids = ids;
+    ANIM.clave = clave; ANIM.ids = ids; ANIM.nuevo = null;
   }
   function agregarHallazgo(k, seg) {
     var id = uid();
     S.seg = seg; S.pes = 'segmento';
-    S.est.hallazgos.push({ id: id, tipo: k, seg: seg, d: {} }); if (k === 'barrett' || k === 'hernia') sincronizarReparos(); delete S.est.vistos[seg]; if (seg === 'ileon') S.est.calidad.ileon = 'si';
+    ANIM.nuevo = id; S.est.hallazgos.push({ id: id, tipo: k, seg: seg, d: {} }); if (k === 'barrett' || k === 'hernia') sincronizarReparos(); delete S.est.vistos[seg]; if (seg === 'ileon') S.est.calidad.ileon = 'si';
     cambio(); return id;
   }
 
@@ -611,7 +640,8 @@
     if (!hs.length) h += '<div class="pac-card" style="--c:var(--n0)"><h3>Todo lo que se revisó está normal</h3><p>No encontramos lesiones.</p></div>';
     L.agruparIguales(L.ordenRecorrido(hs, e.tipo)).forEach(function (g) {
       var x = g.h;
-      h += '<div class="pac-card" style="--c:' + COLORES[g.nivel] + '"><h3><span class="nivel n' + g.nivel + '"></span>' + esc(g.segs) + '</h3>' +
+      /* un punto por hallazgo, cada uno con su propio color (como en el dibujo y en el PDF) */
+      h += '<div class="pac-card" style="--c:' + COLORES[g.nivel] + '"><h3' + (g.items.length > 1 ? ' class="varios"' : '') + '>' + g.items.map(function (y) { return '<span class="nivel n' + y.nivel + '" title="' + esc(y.segNombre) + '"></span>'; }).join('') + esc(g.segs) + '</h3>' +
         '<div class="q">Qué vimos</div><p>' + esc(x.paciente) + '</p>' +
         '<div class="q">Qué significa</div><p>' + esc(x.significa) + '</p>' +
         (x.seguimiento ? '<div class="q">Qué sigue</div><p>' + esc(x.seguimiento) + '</p>' : '') + '</div>';
@@ -1237,7 +1267,8 @@
   var EJEMPLOS = [
     { t: 'VEDA · úlcera con vaso visible y H. pylori', f: function () { var e = nuevo('eda', { nombre: 'Paciente de ejemplo A', edad: 58, sexo: 'M', indicacion: 'Melena y anemia aguda (Hb 8,9 g/dl). Consumo de AINE.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'g700', urgente: 'si', antiag: 'no' }); e.uge = { z: '37', uge: '37', hiato: '40' }; e.retro = { hill: 'III', cameron: 'no' }; e.calidad = { visual: 'buena', retro: 'si', tiempo: 14 }; e.vistos = todosVistos('eda'); e.hallazgos = [{ id: uid(), tipo: 'ulcera', seg: 'bulbo', d: { mm: 14, forrest: 'IIa', bordes: 'reg', hemo: 'dual' } }, { id: uid(), tipo: 'gastropatia', seg: 'antro', d: { kimura: 'C2', hp: 'pos', sydney: 'si', zona: ['atrofia'], signos: ['nodular'] } }, { id: uid(), tipo: 'gastropatia', seg: 'cuerpo', d: { zona: ['mi'], bxr: ['histo'] } }, { id: uid(), tipo: 'hernia', seg: 'uge', d: {} }]; return e; } },
     { t: 'VCC · lesión serrada y adenoma de 12 mm', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo B', edad: 62, sexo: 'F', indicacion: 'Rastreo de cáncer colorrectal, riesgo promedio.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700', tec: ['bli'], prep: 'peg2', tolera: 'buena', famCCR: 'no' }); e.calidad = { boston: { d: 2, t: 3, i: 3 }, ciego: 'si', ileon: 'si', retro: 'si', retirada: 9 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 8, n: 1, paris: '0-IIa', nice: '1', wasp: ['nube', 'borde'], moco: 'si', imp: 'ssl', res: 'fria', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'polipo', seg: 'sigma', d: { mm: 12, n: 1, paris: '0-Isp', nice: '2', jnet: '2A', imp: 'adenoma', res: 'caliente', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'diverticulos', seg: 'sigma', d: { grado: 'mod', compl: 'no' } }, { id: uid(), tipo: 'hemorroides', seg: 'anal', d: { gol: 'II' } }]; return e; } },
-    { t: 'VCC · LST-NG pseudodeprimida (para ver la segunda mirada)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo C', edad: 71, sexo: 'M', indicacion: 'Test de sangre oculta positivo.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700z', tec: ['bli', 'zoom'] }); e.calidad = { boston: { d: 2, t: 2, i: 3 }, ciego: 'si', retro: 'si', retirada: 5 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'transv', d: { mm: 28, n: 1, paris: '0-IIc', lst: 'NGPD', nice: '2', jnet: '2B', imp: 'adenoma', res: 'emrf', completa: 'dudosa', recup: 'si', tatuaje: 'no' } }, { id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 11, n: 1, paris: '0-IIa', nice: '1', imp: 'hp', res: 'fria', recup: 'si' } }]; return e; } }
+    { t: 'VCC · LST-NG pseudodeprimida (para ver la segunda mirada)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo C', edad: 71, sexo: 'M', indicacion: 'Test de sangre oculta positivo.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700z', tec: ['bli', 'zoom'] }); e.calidad = { boston: { d: 2, t: 2, i: 3 }, ciego: 'si', retro: 'si', retirada: 5 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'transv', d: { mm: 28, n: 1, paris: '0-IIc', lst: 'NGPD', nice: '2', jnet: '2B', imp: 'adenoma', res: 'emrf', completa: 'dudosa', recup: 'si', tatuaje: 'no' } }, { id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 11, n: 1, paris: '0-IIa', nice: '1', imp: 'hp', res: 'fria', recup: 'si' } }]; return e; } },
+    { t: 'VCC · colitis ulcerosa en vigilancia (Mayo por segmento)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo D', edad: 46, sexo: 'F', indicacion: 'Colitis ulcerosa extensa de 10 años: vigilancia de displasia y control de actividad.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700', tec: ['bli'], prep: 'peg2', tolera: 'buena', famCCR: 'no' }); e.calidad = { boston: { d: 3, t: 3, i: 3 }, ciego: 'si', ileon: 'si', retro: 'si', retirada: 14 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'cu', seg: 'recto', d: { mayo: '2', ext: 'E3', anios: 10, bx: 'si' } }, { id: uid(), tipo: 'cu', seg: 'sigma', d: { mayo: '1', bx: 'si' } }, { id: uid(), tipo: 'cu', seg: 'transv', d: { mayo: '1', bx: 'si' } }, { id: uid(), tipo: 'cu', seg: 'asc', d: { mayo: '0', bx: 'si' } }]; ['recto', 'sigma', 'transv', 'asc'].forEach(function (k) { delete e.vistos[k]; }); return e; } }
   ];
   function verEjemplos() {
     dialogo('<h3>Casos de ejemplo</h3><p class="meta">Pacientes ficticios para ver cómo trabaja la app. Reemplazan el estudio en pantalla. <b>No se guardan en «Guardados» ni se suben a la base</b>, aunque los firmes.</p><div class="lista-guardados">' + EJEMPLOS.map(function (x, i) { return '<button data-ej="' + i + '">' + esc(x.t) + '</button>'; }).join('') + '</div><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {

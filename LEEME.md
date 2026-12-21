@@ -22,13 +22,23 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.15 (21-12-2026, sin publicar; incluye 0.3.14)
+## 0.3.16 (21-12-2026, sin publicar) · lo de la VEDA, adaptado a la colonoscopía
+- **Colitis ulcerosa**: la extensión (Montreal) y los años de enfermedad se marcan una sola vez (en el primer segmento); el Mayo va en cada segmento. El informe dice el Mayo de cada segmento y el **Mayo global** (el del segmento más afectado). El diagnóstico, el tratamiento y el control salen de ese Mayo global y aparecen una sola vez. Un frasco por segmento.
+- **Enfermedad de Crohn**: posquirúrgico y Rutgeerts se marcan una sola vez. El texto ya no muestra códigos internos («gr», «nofranq»): dice «úlceras grandes / profundas», «estenosis no franqueable». El aviso de falta de Rutgeerts sale una vez.
+- **«?» de ayuda en el colon**: pólipo (tamaño, cantidad, Paris/NICE, resección, recuperado, histología), divertículos, colitis (Mayo, Montreal), Crohn (Rutgeerts, úlceras, estenosis), lesión tumoral, angiodisplasia, y en ciego, íleon y recto.
+- **Glosario del paciente**: antes era siempre el mismo (pólipo, biopsia, divertículo / úlcera, H. pylori, hernia). Ahora muestra solo las palabras de lo que de verdad aparece en su informe, en VEDA y en colon.
+- Hoja del paciente: cada número lleva el color de su propio hallazgo, igual que en el dibujo. Con colitis en varios segmentos, el texto dice cuánto en cada uno («en el recto, inflamación moderada; en el colon sigmoides, inflamación leve»).
+- Hoja del paciente (VEDA y colon): hallazgos iguales pero de distinta gravedad ya no se juntan en una tarjeta (ej.: una úlcera Forrest Ib y otra III; várices, divertículos, hemorroides, angiodisplasias, Crohn). Solo la colitis se junta, porque su texto ya cuenta cada segmento. En la vista Paciente de la app, un punto por hallazgo con su color. En «Diagnósticos diferenciales», cada número con su color.
+- Guías sin «ECCO» repetido. Ejemplo nuevo: «VCC · colitis ulcerosa en vigilancia (Mayo por segmento)».
+- Prueba nueva: `pruebas/prueba-colon.js` (24 controles).
+
+## 0.3.15 (21-12-2026) · publicada (incluye 0.3.14)
 Ideas tomadas de proyectos de GitHub con más de 1000 estrellas (solo la idea, código propio):
 - **Tarjetas que entran y salen** (idea de auto-animate): el hallazgo nuevo aparece con un destello corto, el que se quita se va deslizando y al cambiar de estación el editor se nota. Respeta «reducir movimiento» del sistema.
 - **Atajos de teclado** (idea de hotkeys-js): N = normal y seguir; → ← = estación siguiente o anterior sin marcar; 1 a 4 = Hill en Cardias; ? = ayuda de atajos. No actúan mientras se escribe en una casilla. En la estación hay una línea que los recuerda (no aparece en celular o tablet).
 - **Buscador rápido** (idea de cmdk): ⌘K / Ctrl+K o «/», o el botón «⌕ Buscar hallazgo o estación» arriba del catálogo. Escribís «barrett» o «antro pólipo» y con Enter se agrega en esa estación (primero la estación donde estás); también lleva a una estación o a una solapa.
 
-## 0.3.14 (21-12-2026) · sin publicar
+## 0.3.14 (21-12-2026) · publicada con 0.3.15
 
 - **Unión GE con tres distancias desde la arcada dentaria**: línea Z (límite de la mucosa, histológico), unión gastroesofágica (límite anatómico, extremo superior de los pliegues gástricos) y pinzamiento diafragmático (el hiato del diafragma). Con eso la app calcula sola:
   - **la hernia hiatal** = pinzamiento − UGE. Si da 2 cm o más agrega sola «Hernia hiatal» con esa medida; si después las distancias dan menos, la saca (solo si la agregó ella).

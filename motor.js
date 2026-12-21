@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.15';
+  var VERSION = '0.3.16';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -234,7 +234,10 @@ var LUMEN = (function () {
     varices_e: ['paquet', 'rojos', 'sangrado', 'lig'],
     eoe: ['E', 'R', 'Ex', 'F', 'S', 'bx'],
     celiaca: ['bx'],
-    gave: ['patron', 'sangrado', 'contexto', 'trat', 'bx']
+    gave: ['patron', 'sangrado', 'contexto', 'trat', 'bx'],
+    /* colon (21-12): lo que describe el cuadro entero se pide una vez; Mayo, úlceras y estenosis siguen por segmento */
+    cu: ['ext', 'anios'],
+    crohn: ['post', 'rut']
   };
   var ORDEN_HP = ['ne', 'pend', 'neg', 'pos'];
   function esUnaVez(tipo, k) { return !!(UNA_VEZ[tipo] && UNA_VEZ[tipo].indexOf(k) >= 0); }
@@ -738,13 +741,26 @@ var LUMEN = (function () {
     return r;
   };
 
-  EV.cu = function (d) {
+  EV.cu = function (d, ctx, seg) {
     var m = d.mayo, anios = num(d.anios), r = R({ refs: ['Mayo endoscópico', 'Montreal', 'ECCO / STRIDE-II'] });
+    var dueno = !ctx || !ctx.dueno || ctx.dueno('ext');
+    var cus = ctx && ctx.est ? (ctx.est.hallazgos || []).filter(function (x) { return x.tipo === 'cu' && x.d && x.d.mayo !== undefined && x.d.mayo !== ''; }) : [];
+    var peor = cus.reduce(function (a, x) { return Math.max(a, +x.d.mayo); }, -1);
     r.titulo = 'Colitis ulcerosa ' + d.ext + ', Mayo ' + m;
-    r.tecnico = 'Colitis ulcerosa extensión ' + d.ext + ' (Montreal), subpuntaje endoscópico de Mayo ' + m + '.';
+    r.tecnico = dueno ? 'Colitis ulcerosa extensión ' + d.ext + ' (Montreal)' + (anios !== null ? ', ' + anios + ' años de evolución' : '') + '; subpuntaje endoscópico de Mayo ' + m + ' en ' + segNombre(seg).toLowerCase() + (cus.length > 1 ? ' (Mayo global, del segmento más afectado: ' + peor + ')' : '') + '.'
+      : 'Colitis ulcerosa: subpuntaje endoscópico de Mayo ' + m + ' en ' + segNombre(seg).toLowerCase() + '.';
     r.nivel = m === '0' ? 0 : m === '1' ? 1 : m === '2' ? 2 : 3;
+    /* diagnóstico, tratamiento y control salen del Mayo global (el del segmento más afectado), iguales en todos los segmentos */
+    m = peor >= 0 ? String(peor) : m;
     r.dx = m === '0' ? 'Colitis ulcerosa en remisión endoscópica' : 'Colitis ulcerosa activa ' + ({ '1': 'leve', '2': 'moderada', '3': 'grave' })[m];
-    r.paciente = 'La colitis ulcerosa ' + (m === '0' ? 'está tranquila: la mucosa curó.' : 'muestra inflamación ' + ({ '1': 'leve', '2': 'moderada', '3': 'intensa' })[m] + '.');
+    var INT = { '0': 'sin inflamación', '1': 'inflamación leve', '2': 'inflamación moderada', '3': 'inflamación intensa' };
+    if (cus.length > 1) {
+      /* varios segmentos: el paciente lee cuánto en cada uno, en el orden del recorrido (mismo color que su número en el dibujo) */
+      var ix = {}; (SEG[(ctx.est && ctx.est.tipo) || 'vcc'] || []).forEach(function (s, i) { ix[s.id] = i; });
+      var ls = cus.slice().sort(function (a, b) { return (ix[a.seg] || 0) - (ix[b.seg] || 0); }).map(function (x) { return 'en ' + (x.seg === 'recto' ? 'el recto' : 'el ' + segNombre(x.seg).replace(/ \(.*\)/, '').toLowerCase()) + ', ' + INT[x.d.mayo]; });
+      r.paciente = 'Colitis ulcerosa: ' + ls.join('; ') + '.';
+      r.pacGlobal = true;
+    } else r.paciente = 'La colitis ulcerosa ' + (m === '0' ? 'está tranquila: la mucosa curó.' : 'muestra inflamación ' + ({ '1': 'leve', '2': 'moderada', '3': 'intensa' })[m] + '.');
     r.significa = m === '0' ? 'Es el objetivo del tratamiento; se mantiene igual.' : 'Conviene ajustar el tratamiento para lograr que la mucosa cure.';
     r.tratamiento = m === '0' ? ['Mantener tratamiento actual'] : m === '1' ? ['Optimizar mesalazina (oral + tópica)'] : ['Escalar tratamiento (corticoides, inmunomoduladores o biológicos según historia)'];
     if (m === '3') r.tratamiento.push('Evaluar internación si hay criterios de colitis grave (Truelove-Witts)');
@@ -754,15 +770,17 @@ var LUMEN = (function () {
     } else if (d.ext !== 'E1') r.seguimiento = 'Iniciar vigilancia de displasia a los 8 años del comienzo de los síntomas (ECCO).';
     else r.seguimiento = 'Proctitis: no requiere vigilancia de displasia adicional.';
     if (m !== '0' && anios >= 8) alerta(r, 'info', 'La vigilancia de displasia rinde mejor con la enfermedad en remisión; si está activa, repetir al lograr remisión.');
-    if (d.bx === 'si') r.muestra = 'Biopsias escalonadas de colon (actividad / displasia)';
+    if (d.bx === 'si') r.muestra = 'Biopsias de ' + segNombre(seg).toLowerCase() + ' (actividad / displasia)';
     return r;
   };
 
   EV.crohn = function (d, ctx, seg) {
-    var r = R({ refs: ['Rutgeerts', 'ECCO'] });
+    var r = R({ refs: ['Rutgeerts', 'ECCO / STRIDE-II'] });
     var post = d.post === 'postop';
-    r.titulo = 'Enfermedad de Crohn' + (post && d.rut ? ' posquirúrgica, Rutgeerts ' + d.rut : '');
-    r.tecnico = r.titulo + '. Úlceras: ' + d.ulc + '; estenosis: ' + d.est + ' en ' + segNombre(seg).toLowerCase() + '.';
+    var dueno = !ctx || !ctx.dueno || ctx.dueno('post');
+    var ULC = { no: 'sin úlceras', aft: 'úlceras aftoides', gr: 'úlceras grandes / profundas' }, EST = { no: 'sin estenosis', franq: 'estenosis franqueable', nofranq: 'estenosis no franqueable' };
+    r.titulo = 'Enfermedad de Crohn' + (post ? ' posquirúrgica' + (d.rut ? ', Rutgeerts ' + d.rut : '') : '');
+    r.tecnico = (dueno ? r.titulo + '. En ' : 'Enfermedad de Crohn en ') + segNombre(seg).toLowerCase() + ': ' + (ULC[d.ulc] || d.ulc) + ', ' + (EST[d.est] || d.est) + '.';
     var rec = post && ['i2b', 'i3', 'i4'].indexOf(d.rut) >= 0;
     r.nivel = d.est === 'nofranq' || d.rut === 'i4' ? 3 : (rec || d.ulc === 'gr') ? 2 : d.ulc === 'no' ? 0 : 1;
     r.dx = post ? (rec ? 'Recurrencia endoscópica posquirúrgica' : 'Sin recurrencia endoscópica significativa') : 'Enfermedad de Crohn ' + (d.ulc === 'no' ? 'sin actividad ulcerosa' : 'activa');
@@ -770,7 +788,7 @@ var LUMEN = (function () {
     r.significa = r.nivel === 0 ? 'Es un buen resultado.' : 'Conviene ajustar el tratamiento con su gastroenterólogo.';
     r.tratamiento = rec || d.ulc === 'gr' ? ['Intensificar tratamiento (biológico / inmunomodulador)'] : ['Mantener tratamiento'];
     if (post && d.rut === 'i2a') alerta(r, 'info', 'i2a (lesiones limitadas a la anastomosis) tiene significado pronóstico discutido; decidir según factores de riesgo.');
-    if (post && !d.rut) alerta(r, 'warn', 'Crohn posquirúrgico sin puntaje de Rutgeerts: es el que define la conducta.');
+    if (post && !d.rut && dueno) alerta(r, 'warn', 'Crohn posquirúrgico sin puntaje de Rutgeerts: es el que define la conducta.');
     if (d.est === 'nofranq') r.tratamiento.push('Entero-RM para evaluar la estenosis', 'Considerar dilatación con balón o cirugía');
     r.seguimiento = post ? 'Ileocolonoscopía a los 6-12 meses tras cambios de tratamiento.' : 'Reevaluar según respuesta al tratamiento.';
     r.meses = post ? 12 : null;
@@ -946,7 +964,7 @@ var LUMEN = (function () {
   /* ---------- Evaluación completa ---------- */
   function evaluar(est) {
     var p = est.paciente || {};
-    var ctx = { edad: num(p.edad), antiag: p.antiag, famCCR: p.famCCR, rastreoMeses: num(est.rastreoMeses) || 120, tipos: {} };
+    var ctx = { est: est, edad: num(p.edad), antiag: p.antiag, famCCR: p.famCCR, rastreoMeses: num(est.rastreoMeses) || 120, tipos: {} };
     (est.hallazgos || []).forEach(function (h) { ctx.tipos[h.tipo] = true; });
     var gas = (est.hallazgos || []).filter(function (h) { return h.tipo === 'gastropatia'; });
     ctx.gastro = { mi: gas.filter(function (h) { return (h.d.zona || []).indexOf('mi') >= 0; }).map(function (h) { return h.seg; }), bxHp: gas.some(function (h) { return (h.d.bxr || []).indexOf('hp') >= 0; }), zonas: gas.some(function (h) { return (h.d.zona || []).length > 0; }) };
@@ -1110,7 +1128,7 @@ var LUMEN = (function () {
   /* hallazgos que al paciente le dicen exactamente lo mismo (el mismo cuadro en varias regiones) van en una sola tarjeta */
   function agruparIguales(hs) {
     var gr = [], por = {};
-    hs.forEach(function (h) { var k = h.tipo + '|' + h.paciente + '|' + h.significa + '|' + (h.seguimiento || ''); if (por[k]) { por[k].items.push(h); por[k].nivel = Math.max(por[k].nivel, h.nivel); return; } por[k] = { items: [h], nivel: h.nivel, h: h }; gr.push(por[k]); });
+    hs.forEach(function (h) { var k = h.tipo + '|' + h.paciente + '|' + h.significa + '|' + (h.seguimiento || '') + (h.pacGlobal ? '' : '|' + h.nivel); /* distinta gravedad = tarjeta aparte, salvo que el texto ya cuente cada segmento (21-12) */ if (por[k]) { por[k].items.push(h); por[k].nivel = Math.max(por[k].nivel, h.nivel); return; } por[k] = { items: [h], nivel: h.nivel, h: h }; gr.push(por[k]); });
     gr.forEach(function (g) { var ns = g.items.map(function (x) { return x.segNombre; }).filter(function (n, i, a) { return a.indexOf(n) === i; }); ns = ns.map(function (n, i) { return i ? n.charAt(0).toLowerCase() + n.slice(1) : n; }); g.segs = ns.length > 1 ? ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1] : ns[0]; });
     return gr;
   }

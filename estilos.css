@@ -312,6 +312,10 @@ details.tabla table { margin-bottom: 10px; }
 .tarjeta::after, .pac-card::after { content: ""; position: absolute; z-index: -1; top: -70px; left: -70px; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(closest-side, var(--c, var(--sin)), transparent); opacity: .14; pointer-events: none; }
 .tarjeta header::before, .pac-card h3::before { content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--c, var(--sin)); box-shadow: 0 0 0 3px #fff, 0 0 10px 2px var(--c, var(--sin)); display: inline-block; margin-right: 8px; vertical-align: middle; }
 .pac-card h3 .nivel { display: none; }
+/* varios hallazgos en una tarjeta: un punto por hallazgo, cada uno con su color */
+.pac-card h3.varios::before { display: none; }
+.pac-card h3.varios .nivel { display: inline-block; width: 9px; height: 9px; margin-right: 4px; box-shadow: 0 0 0 2px #fff; }
+.pac-card h3.varios .nivel:last-of-type { margin-right: 8px; }
 
 /* ---- solapas del informe: control segmentado con luz que se desliza ---- */
 .seg-inf { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); margin: 12px 12px 4px; padding: 4px; border-radius: 16px; background: var(--fondo); border: 1px solid var(--linea); }
