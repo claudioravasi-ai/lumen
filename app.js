@@ -45,7 +45,7 @@
     ciego: 'Válvula ileocecal y orificio apendicular identificados, sin lesiones.', ileon: 'Mucosa ileal de aspecto normal.'
   };
   var COLORES = ['var(--n0)', 'var(--n1)', 'var(--n2)', 'var(--n3)'];
-  var NIVEL_TXT = ['Sin importancia', 'Leve', 'Requiere tratamiento o control', 'Importante: actuar pronto'];
+  var NIVEL_TXT = LUMEN.NIVEL_P.map(function (x) { return x[0]; }); /* una sola fuente con el PDF */
 
   /* ---------- guardar y evaluar ---------- */
   /* la opinión de la IA es un anexo orientativo: agregarla o quitarla no anula la firma */
@@ -628,7 +628,7 @@
   }
 
   /* ---------- versión paciente ---------- */
-  var TITULOS = ['Tu estudio salió bien.', 'Encontramos cambios leves, fáciles de tratar.', 'Encontramos algo que necesita tratamiento o control.', 'Encontramos algo importante que hay que estudiar pronto.'];
+  var TITULOS = L.NIVEL_FRASE.map(function (x) { return x + '.'; });
   function infPaciente() {
     var e = S.est, ev = S.ev, vcc = e.tipo === 'vcc', n = ev.nivelMax;
     var nombre = (e.paciente.nombre || '').split(/[ ,]+/).filter(Boolean);
@@ -638,7 +638,10 @@
     h += '<div class="sec">El recorrido</div><div class="minilinea">' + L.SEG[e.tipo].map(function (s) { var st = estadoSeg(s.id); return '<div class="m" style="--c:' + (st.n >= 0 ? COLORES[st.n] : 'var(--sin)') + '"><i></i>' + esc(s.c) + '</div>'; }).join('') + '</div>';
     var hs = ev.hallazgos.filter(function (x) { return !x.incompleto; });
     if (!hs.length) h += '<div class="pac-card" style="--c:var(--n0)"><h3>Todo lo que se revisó está normal</h3><p>No encontramos lesiones.</p></div>';
-    L.agruparIguales(L.ordenRecorrido(hs, e.tipo)).forEach(function (g) {
+    var grA = L.agruparIguales(L.ordenRecorrido(hs, e.tipo)), nvAnt = -1;
+    grA.sort(function (a, b) { return a.nivel - b.nivel; }).forEach(function (g) {
+      /* mismo semáforo y mismas palabras que la hoja del paciente (21-12) */
+      if (g.nivel !== nvAnt) { nvAnt = g.nivel; h += '<div class="sem-tit" style="--c:' + COLORES[g.nivel] + '"><b>' + L.NIVEL_P[g.nivel][0] + '</b><span>' + L.NIVEL_P[g.nivel][1] + '</span></div>'; }
       var x = g.h;
       /* un punto por hallazgo, cada uno con su propio color (como en el dibujo y en el PDF) */
       h += '<div class="pac-card" style="--c:' + COLORES[g.nivel] + '"><h3' + (g.items.length > 1 ? ' class="varios"' : '') + '>' + g.items.map(function (y) { return '<span class="nivel n' + y.nivel + '" title="' + esc(y.segNombre) + '"></span>'; }).join('') + esc(g.segs) + '</h3>' +

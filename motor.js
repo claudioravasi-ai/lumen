@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.16';
+  var VERSION = '0.3.17';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -187,7 +187,7 @@ var LUMEN = (function () {
         { k: 'apc', l: 'Argón plasma', t: 'chips', ops: SN }] },
     otro: { e: 'ambos', n: 'Otro hallazgo (texto libre)', ic: '✎', segs: null,
       campos: [{ k: 'txt', l: 'Descripción', t: 'texto', req: 1 },
-        { k: 'nivel', l: 'Importancia', t: 'chips', req: 1, ops: [['0', 'Sin importancia'], ['1', 'Leve'], ['2', 'Requiere control'], ['3', 'Urgente / sospechoso']] }] }
+        { k: 'nivel', l: 'Importancia', t: 'chips', req: 1, ops: [['0', 'Sin importancia'], ['1', 'Leve'], ['2', 'Requiere tratamiento o control'], ['3', 'Importante: actuar pronto']] }] }
   };
 
 
@@ -483,7 +483,7 @@ var LUMEN = (function () {
     r.paciente = 'Hay una llaga (úlcera) en ' + (gastrica ? 'el estómago' : (seg === 'bulbo' || seg === 'd2') ? 'el duodeno' : 'el esófago') + '.';
     r.significa = (f === 'III' || f === 'IIc') ? 'No está sangrando y, por su aspecto, tendría bajo riesgo de hacerlo. En general se cura con medicación.' : 'Tiene signos de haber sangrado o de poder sangrar; por eso se trató durante el estudio.';
     var alto = ['Ia', 'Ib', 'IIa'].indexOf(f) >= 0;
-    r.nivel = alto ? 3 : f === 'IIb' ? 2 : 1;
+    r.nivel = alto ? 3 : 2; /* toda úlcera requiere tratamiento (IBP ± erradicación) y la gástrica, control a las 8-12 semanas (21-12) */
     r.tratamiento = [];
     if (alto) {
       r.tratamiento.push('Tratamiento endoscópico combinado (adrenalina + método térmico o clips)', 'IBP en bolo y luego dosis alta 72 h, después dos veces al día por 14 días');
@@ -765,8 +765,14 @@ var LUMEN = (function () {
     r.tratamiento = m === '0' ? ['Mantener tratamiento actual'] : m === '1' ? ['Optimizar mesalazina (oral + tópica)'] : ['Escalar tratamiento (corticoides, inmunomoduladores o biológicos según historia)'];
     if (m === '3') r.tratamiento.push('Evaluar internación si hay criterios de colitis grave (Truelove-Witts)');
     if (d.ext !== 'E1' && anios !== null && anios >= 8) {
-      r.seguimiento = 'Vigilancia de displasia con cromoendoscopia (virtual o con colorante) cada 1-5 años según riesgo (ECCO).';
-      r.meses = m === '0' ? 36 : 12;
+      /* ECCO 2017, enunciado 8G: riesgo alto 1 año (colitis extensa con inflamación activa grave, CEP, estenosis o displasia en los últimos 5 años);
+         intermedio 2-3 años (colitis extensa con inflamación activa leve o moderada, pseudopólipos, familiar de 1.er grado con CCR a los 50 años o más);
+         sin esos factores, 5 años. La extensión es la del cuadro y la actividad, la del segmento más afectado (Mayo global). */
+      var ext3 = d.ext === 'E3';
+      if (ext3 && m === '3') { r.seguimiento = 'Vigilancia de displasia con cromoendoscopia (virtual o con colorante) al año: colitis extensa con inflamación activa grave (ECCO 2017, riesgo alto).'; r.meses = 12; }
+      else if (ext3 && m !== '0') { r.seguimiento = 'Vigilancia de displasia con cromoendoscopia (virtual o con colorante) a los 2-3 años: colitis extensa con inflamación activa ' + (m === '1' ? 'leve' : 'moderada') + ' (ECCO 2017, riesgo intermedio).'; r.meses = 24; }
+      else { r.seguimiento = 'Vigilancia de displasia con cromoendoscopia (virtual o con colorante) a los 5 años: ' + (ext3 ? 'colitis extensa sin inflamación activa' : 'colitis que no es extensa') + ', sin otros factores de riesgo (ECCO 2017).'; r.meses = 60; }
+      alerta(r, 'info', 'El intervalo de vigilancia es al año si hay colangitis esclerosante primaria, estenosis o displasia en los últimos 5 años, y a los 2-3 años si hay pseudopólipos o un familiar de primer grado con cáncer colorrectal a los 50 años o más (ECCO 2017).');
     } else if (d.ext !== 'E1') r.seguimiento = 'Iniciar vigilancia de displasia a los 8 años del comienzo de los síntomas (ECCO).';
     else r.seguimiento = 'Proctitis: no requiere vigilancia de displasia adicional.';
     if (m !== '0' && anios >= 8) alerta(r, 'info', 'La vigilancia de displasia rinde mejor con la enfermedad en remisión; si está activa, repetir al lograr remisión.');
@@ -1132,6 +1138,10 @@ var LUMEN = (function () {
     gr.forEach(function (g) { var ns = g.items.map(function (x) { return x.segNombre; }).filter(function (n, i, a) { return a.indexOf(n) === i; }); ns = ns.map(function (n, i) { return i ? n.charAt(0).toLowerCase() + n.slice(1) : n; }); g.segs = ns.length > 1 ? ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1] : ns[0]; });
     return gr;
   }
-  return { VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  /* gravedad en palabras para el paciente (21-12): título y qué quiere decir; nada se da por sentado */
+  var NIVEL_P = [['Sin importancia', 'Normal o sin actividad'], ['Leve', 'Con el tratamiento o el control que indique tu médico'], ['Requiere tratamiento o control', 'Con tu médico, en los plazos que te indique'], ['Importante: actuar pronto', 'Consultá a tu médico en los próximos días']]; /* describen, no indican: el tratamiento lo dice cada hallazgo y el médico */
+  var NIVEL_CORTO = ['Normal', 'Leve', 'Tratamiento o control', 'Actuar pronto']; /* leyendas de los dibujos, médico y paciente */
+  var NIVEL_FRASE = ['Tu estudio no mostró lesiones de importancia', 'Encontramos cambios leves', 'Encontramos algo que requiere tratamiento o control', 'Encontramos algo importante: hay que actuar pronto'];
+  return { NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

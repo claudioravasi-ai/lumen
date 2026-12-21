@@ -22,7 +22,12 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.16 (21-12-2026, sin publicar) · lo de la VEDA, adaptado a la colonoscopía
+## 0.3.17 (21-12-2026, sin publicar)
+- Hoja del paciente con **semáforo**: las explicaciones van de menor a mayor gravedad, en columnas parejas, sin huecos; arriba un renglón con lo normal. Una sola terminología de gravedad en toda la app (Sin importancia · Leve · Requiere tratamiento o control · Importante: actuar pronto; en los dibujos: Normal · Leve · Tratamiento o control · Actuar pronto). Las líneas de cada grupo describen, no indican tratamiento.
+- Úlcera péptica sin estigmas de alto riesgo: pasa de «Leve» a «Requiere tratamiento o control».
+- Colitis ulcerosa: vigilancia de displasia según ECCO 2017 (8G): extensa con actividad grave, 1 año; extensa con actividad leve o moderada, 2-3 años (fecha a los 2); sin esos factores, 5 años. Aviso con los factores que la app no registra (CEP, estenosis, displasia previa, pseudopólipos, familiar con CCR).
+
+## 0.3.16 (21-12-2026, publicada) · lo de la VEDA, adaptado a la colonoscopía
 - **Colitis ulcerosa**: la extensión (Montreal) y los años de enfermedad se marcan una sola vez (en el primer segmento); el Mayo va en cada segmento. El informe dice el Mayo de cada segmento y el **Mayo global** (el del segmento más afectado). El diagnóstico, el tratamiento y el control salen de ese Mayo global y aparecen una sola vez. Un frasco por segmento.
 - **Enfermedad de Crohn**: posquirúrgico y Rutgeerts se marcan una sola vez. El texto ya no muestra códigos internos («gr», «nofranq»): dice «úlceras grandes / profundas», «estenosis no franqueable». El aviso de falta de Rutgeerts sale una vez.
 - **«?» de ayuda en el colon**: pólipo (tamaño, cantidad, Paris/NICE, resección, recuperado, histología), divertículos, colitis (Mayo, Montreal), Crohn (Rutgeerts, úlceras, estenosis), lesión tumoral, angiodisplasia, y en ciego, íleon y recto.
@@ -30,7 +35,7 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - Hoja del paciente: cada número lleva el color de su propio hallazgo, igual que en el dibujo. Con colitis en varios segmentos, el texto dice cuánto en cada uno («en el recto, inflamación moderada; en el colon sigmoides, inflamación leve»).
 - Hoja del paciente (VEDA y colon): hallazgos iguales pero de distinta gravedad ya no se juntan en una tarjeta (ej.: una úlcera Forrest Ib y otra III; várices, divertículos, hemorroides, angiodisplasias, Crohn). Solo la colitis se junta, porque su texto ya cuenta cada segmento. En la vista Paciente de la app, un punto por hallazgo con su color. En «Diagnósticos diferenciales», cada número con su color.
 - Guías sin «ECCO» repetido. Ejemplo nuevo: «VCC · colitis ulcerosa en vigilancia (Mayo por segmento)».
-- Prueba nueva: `pruebas/prueba-colon.js` (24 controles).
+- Prueba nueva: `pruebas/prueba-colon.js` (28 controles).
 
 ## 0.3.15 (21-12-2026) · publicada (incluye 0.3.14)
 Ideas tomadas de proyectos de GitHub con más de 1000 estrellas (solo la idea, código propio):
