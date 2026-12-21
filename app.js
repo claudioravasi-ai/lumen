@@ -255,6 +255,8 @@
     cameron: 'Erosiones alargadas en el cuello de una hernia hiatal grande; pueden causar anemia.',
     kimura: 'Hasta dónde llega la atrofia del estómago: C-1 a C-3 (antro y cuerpo bajo) y O-1 a O-3 (sube por el cuerpo); cuanto más extensa, más riesgo de cáncer.',
     eggim: 'Puntaje de metaplasia intestinal vista con luz BLI / NBI en 5 zonas del estómago (0 a 10); 5 o más = riesgo alto de cáncer gástrico.',
+    zona: 'Atrofia o metaplasia intestinal que ves en ESTA región. Se marca en cada región donde aparezca; si no marcás nada, el informe dice solo «Gastritis».',
+    bxr: 'Biopsias tomadas en esta región fuera del protocolo de Sydney: de la mucosa (histología) y/o para H. pylori (Giemsa o test de ureasa). Cada región con biopsias va en su propio frasco.',
     sydney: 'Protocolo de biopsias gástricas (antro, incisura y cuerpo, en frascos aparte) para estadificar la gastritis (OLGA / OLGIM).',
     seattle: 'Biopsias de Barrett en los 4 cuadrantes cada 2 cm, para buscar displasia.',
     sarin: 'Tipo de várices gástricas: GOV1 y GOV2 siguen a las esofágicas; IGV1 e IGV2 son aisladas.',

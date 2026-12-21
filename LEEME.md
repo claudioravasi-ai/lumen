@@ -22,7 +22,19 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.12 (21-12-2026) · sin publicar
+## 0.3.13 (21-12-2026) · sin publicar
+
+- **«Gastritis» a secas**: si no marcás atrofia ni metaplasia, el informe y el PDF dicen «Gastritis» (ya no «Gastritis · atrofia · metaplasia» ni «Kimura 0»). Ese nombre largo queda solo en el botón para agregar el hallazgo.
+- **Atrofia y metaplasia por región**: nuevo campo «En esta región se ve» (Atrofia / Metaplasia intestinal), que se marca en cada región donde aparezca (techo, antro…). El PDF dice «Gastritis con atrofia», «Gastritis con metaplasia intestinal» o las dos. Kimura-Takemoto sigue siendo una sola para todo el estómago (es la extensión). Si marcás atrofia en una región y Kimura dice «Sin atrofia», avisa.
+- **Metaplasia en antro y cuerpo = extensa** → control a los 3 años (MAPS III 2025). Metaplasia solo en una zona y sin factores de riesgo → sin vigilancia. Metaplasia sin Sydney también avisa.
+- **Biopsias por región fuera de Sydney**: nuevo campo «Biopsias de esta región» (Mucosa · Para H. pylori). Cada región con biopsias va a su propio frasco («Biopsias de mucosa gástrica, antro (histología y H. pylori)») y en «Tratamiento realizado» del PDF. Si hay biopsia para H. pylori y figura «No evaluado», pide marcar «Test pendiente».
+- PDF del médico: las regiones que continúan un mismo cuadro dicen «(continuación)».
+- PDF del paciente: los números juntos (1·2·3…) ya no se deforman: van redondos, arriba del nombre de las regiones.
+- Importar informe: lee «atrofia», «metaplasia», «biopsias» y «ureasa/Giemsa» y las pone en la región; «Sydney» solo si el informe lo dice.
+- Prueba fija nueva: `pruebas/prueba-gastritis-region.js` (20 casos).
+- Archivos que cambian: `motor.js`, `app.js`, `pdf.js`, `importar.js`.
+
+## 0.3.12 (21-12-2026) · publicada
 
 - VEDA: **Biopsias Sydney** y **Helicobacter pylori** se marcan una sola vez por estudio. Si hay «Gastritis · atrofia · metaplasia» en varias regiones (fondo, cuerpo, antro, píloro…), se preguntan en una sola; en las demás aparece «se marca una vez, en …». Un solo frasco Sydney, una sola indicación de erradicar y un solo aviso de «H. pylori no evaluado» o «Atrofia sin Sydney». Los estudios viejos con el dato repetido se leen bien (manda el «Sí» / «Positivo»).
 - Vista «Informe»: si varias regiones dan el mismo diagnóstico, pronóstico o seguimiento, la frase sale una sola vez (el PDF ya lo hacía).

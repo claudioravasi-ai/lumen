@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.12';
+  var VERSION = '0.3.13';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -99,6 +99,8 @@ var LUMEN = (function () {
         { k: 'eggim', l: 'EGGIM (0-10, opcional)', t: 'num', u: 'puntos' },
         { k: 'hp', l: 'Helicobacter pylori', t: 'chips', req: 1, ops: [['pend', 'Test pendiente'], ['pos', 'Positivo'], ['neg', 'Negativo'], ['ne', 'No evaluado']] },
         { k: 'sydney', l: 'Biopsias Sydney (5 frascos)', t: 'chips', req: 1, ops: SN },
+        { k: 'zona', l: 'En esta región se ve', t: 'multi', ops: [['atrofia', 'Atrofia'], ['mi', 'Metaplasia intestinal']] },
+        { k: 'bxr', l: 'Biopsias de esta región', t: 'multi', ops: [['histo', 'Mucosa (histología)'], ['hp', 'Para H. pylori']] },
         { k: 'factores', l: 'Factores de riesgo gástrico', t: 'multi', ops: [['fam', 'Familiar 1.er grado con cáncer gástrico'], ['mii', 'Metaplasia incompleta'], ['hpp', 'H. pylori persistente']] },
         { k: 'signos', l: 'Signos', t: 'multi', ops: [['eritema', 'Eritema'], ['nodular', 'Nodularidad'], ['erosiones', 'Erosiones'], ['ram', 'RAC ausente'], ['pliegues', 'Pliegues engrosados'], ['mosaico', 'Mosaico (gastropatía portal)']] }] },
     polipo_g: { e: 'eda', n: 'Pólipo gástrico', ic: '◉', segs: ESTOMAGO,
@@ -460,32 +462,50 @@ var LUMEN = (function () {
     return r;
   };
 
-  EV.gastropatia = function (d, ctx) {
+  EV.gastropatia = function (d, ctx, seg) {
     var hpDueno = ctx.dueno('hp'), duenoSyd = ctx.dueno('sydney'), kDueno = ctx.dueno('kimura');
+    var g = ctx.gastro || { mi: [], at: [], bxHp: false, zonas: false };
     var r = R({ refs: ['Kimura-Takemoto', 'MAPS III 2025', 'Maastricht VI'] });
     var fact = (d.factores || []).length > 0;
     var k = d.kimura, abierta = k && k.charAt(0) === 'O', eggim = num(d.eggim);
-    r.titulo = k === '0' ? 'Gastropatía sin atrofia' : 'Atrofia gástrica Kimura-Takemoto ' + k;
-    r.tecnico = (!kDueno ? (k === '0' ? 'Mucosa sin atrofia.' : 'Mucosa atrófica.') : (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '')) + (hpDueno ? ' H. pylori: ' + d.hp + '.' : '') + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '');
-    r.dx = k === '0' ? 'Gastritis (a definir por histología)' : 'Gastritis crónica atrófica' + (abierta ? ' extensa' : '');
-    r.paciente = k === '0' ? 'El estómago muestra irritación.' : 'El revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.';
-    r.significa = abierta || (eggim !== null && eggim >= 5) ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No parecería grave; se trata la causa si la hay.';
-    r.nivel = abierta || (eggim !== null && eggim >= 5) ? 2 : k === '0' ? 0 : 1;
-    if (d.hp === 'pos' && hpDueno) { r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP'); r.nivel = Math.max(r.nivel, 1); }
+    var zona = d.zona || [], at = zona.indexOf('atrofia') >= 0, mi = zona.indexOf('mi') >= 0, bxr = d.bxr || [];
+    /* metaplasia en el estudio: limitada (antro o cuerpo) o extensa (antro/incisura y cuerpo/fondo) — MAPS III 2025 */
+    var ANTRAL = ['antro', 'incisura', 'piloro'], CORPORAL = ['cuerpo', 'fundus', 'cardias'];
+    var hayMi = g.mi.length > 0, miExt = g.mi.some(function (x) { return ANTRAL.indexOf(x) >= 0; }) && g.mi.some(function (x) { return CORPORAL.indexOf(x) >= 0; });
+    /* nombre para el informe: lo que se marcó en ESTA región; «Gastritis» sola si no hay atrofia ni metaplasia */
+    r.nombre = at && mi ? 'Gastritis con atrofia y metaplasia intestinal' : at ? 'Gastritis con atrofia' : mi ? 'Gastritis con metaplasia intestinal' : (kDueno && k !== '0' && !g.zonas ? 'Gastritis atrófica' : 'Gastritis');
+    r.titulo = k === '0' ? (hayMi ? 'Gastritis con metaplasia intestinal' : 'Gastritis') : 'Atrofia gástrica Kimura-Takemoto ' + k + (hayMi ? ' y metaplasia intestinal' : '');
+    var regTxt = at && mi ? 'Atrofia y metaplasia intestinal en esta región.' : at ? 'Atrofia en esta región.' : mi ? 'Metaplasia intestinal en esta región.' : '';
+    var global = kDueno ? (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '') : '';
+    var bxTxt = bxr.length ? ' Biopsias de esta región: ' + bxr.map(function (x) { return x === 'hp' ? 'para H. pylori' : 'mucosa'; }).join(' y ') + '.' : '';
+    r.tecnico = ((global + (regTxt ? ' ' + regTxt : '')).trim() || 'Gastritis.') + (hpDueno ? ' H. pylori: ' + ({ pos: 'positivo', neg: 'negativo', pend: 'test pendiente', ne: 'no evaluado' })[d.hp] + '.' : '') + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '') + bxTxt;
+    r.dx = (k === '0' ? (hayMi ? 'Gastritis con metaplasia intestinal' : 'Gastritis (a definir por histología)') : 'Gastritis crónica atrófica' + (abierta ? ' extensa' : '') + (hayMi ? ' con metaplasia intestinal' : '')) + (hayMi && miExt ? ' (antro y cuerpo)' : '');
+    r.paciente = mi ? 'En esta zona el revestimiento del estómago cambió a uno parecido al del intestino (metaplasia), casi siempre por la bacteria Helicobacter pylori.'
+      : at ? 'En esta zona el revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.'
+      : k === '0' || g.zonas ? 'El estómago muestra irritación (gastritis).' : 'El revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.';
+    var extenso = abierta || (eggim !== null && eggim >= 5) || miExt;
+    r.significa = extenso ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No parecería grave; se trata la causa si la hay.';
+    r.nivel = extenso ? 2 : (k === '0' && !hayMi) ? 0 : 1;
+    if (d.hp === 'pos' && hpDueno) r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP');
     if (d.hp === 'pos') r.nivel = Math.max(r.nivel, 1);
     if (d.hp === 'pend' && hpDueno) r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
-    if (abierta || (eggim !== null && eggim >= 5)) {
+    var conAtrofia = k !== '0' || hayMi;
+    if (extenso) {
       r.seguimiento = 'Atrofia/metaplasia extensa: endoscopía de alta calidad cada 3 años (MAPS III 2025).'; r.meses = 36;
-    } else if (k !== '0' && fact) {
-      r.seguimiento = 'Atrofia limitada con factores de riesgo (familiar de 1.er grado con cáncer gástrico, metaplasia incompleta o H. pylori persistente): considerar control a los 3 años (MAPS III 2025).'; r.meses = 36; r.nivel = Math.max(r.nivel, 2);
-    } else r.seguimiento = k === '0' ? 'Sin vigilancia endoscópica por este hallazgo.' : 'Atrofia limitada sin otros factores de riesgo: no requiere vigilancia endoscópica (MAPS III 2025).';
+    } else if (conAtrofia && fact) {
+      r.seguimiento = (k !== '0' ? 'Atrofia' : 'Metaplasia intestinal') + ' limitada con factores de riesgo (familiar de 1.er grado con cáncer gástrico, metaplasia incompleta o H. pylori persistente): considerar control a los 3 años (MAPS III 2025).'; r.meses = 36; r.nivel = Math.max(r.nivel, 2);
+    } else r.seguimiento = !conAtrofia ? 'Sin vigilancia endoscópica por este hallazgo.' : (k !== '0' ? 'Atrofia' : 'Metaplasia intestinal') + ' limitada sin otros factores de riesgo: no requiere vigilancia endoscópica (MAPS III 2025).';
     if (ctx.edad >= 80 && r.meses && kDueno) alerta(r, 'info', 'Con 80 años o más y sin síntomas, MAPS III sugiere no iniciar o suspender la vigilancia gástrica.');
-    var syd = d.sydney;
-    if (syd !== 'si' && k !== '0' && duenoSyd) alerta(r, 'warn', 'Atrofia sin biopsias Sydney: sin ellas no se puede estadificar OLGA/OLGIM, que define la vigilancia.');
-    if (syd === 'si' && duenoSyd) r.muestra = 'Biopsias Sydney (antro, incisura, cuerpo) para OLGA/OLGIM y H. pylori';
-    if (d.hp === 'ne' && hpDueno) alerta(r, 'warn', 'H. pylori no evaluado en un paciente con gastritis: es la causa principal y se puede tratar.');
+    var syd = d.sydney, muestras = [];
+    if (syd !== 'si' && conAtrofia && duenoSyd) alerta(r, 'warn', (k !== '0' ? 'Atrofia' : 'Metaplasia intestinal') + ' sin biopsias Sydney: sin ellas no se puede estadificar OLGA/OLGIM, que define la vigilancia.');
+    if (syd === 'si' && duenoSyd) muestras.push('Biopsias Sydney (antro, incisura, cuerpo) para OLGA/OLGIM y H. pylori');
+    if (bxr.length) muestras.push('Biopsias de mucosa gástrica, ' + segNombre(seg).toLowerCase() + ' (' + bxr.map(function (x) { return x === 'hp' ? 'H. pylori' : 'histología'; }).join(' y ') + ')');
+    if (muestras.length) r.muestra = muestras.length > 1 ? muestras : muestras[0];
+    if (d.hp === 'ne' && hpDueno && !g.bxHp) alerta(r, 'warn', 'H. pylori no evaluado en un paciente con gastritis: es la causa principal y se puede tratar.');
+    if (d.hp === 'ne' && hpDueno && g.bxHp) alerta(r, 'warn', 'Tomaste biopsia para H. pylori pero figura «No evaluado»: marcá «Test pendiente».');
+    if (at && k === '0') alerta(r, 'warn', 'Marcaste atrofia en ' + segNombre(seg).toLowerCase() + ', pero Kimura-Takemoto dice «Sin atrofia»: revisá la clasificación.');
     if ((d.signos || []).indexOf('nodular') >= 0) r.diferencial = ['Linfoma MALT gástrico'];
-    r.pronostico = abierta ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
+    r.pronostico = abierta || miExt ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
     return r;
   };
 
@@ -887,6 +907,8 @@ var LUMEN = (function () {
     var p = est.paciente || {};
     var ctx = { edad: num(p.edad), antiag: p.antiag, famCCR: p.famCCR, rastreoMeses: num(est.rastreoMeses) || 120, tipos: {} };
     (est.hallazgos || []).forEach(function (h) { ctx.tipos[h.tipo] = true; });
+    var gas = (est.hallazgos || []).filter(function (h) { return h.tipo === 'gastropatia'; });
+    ctx.gastro = { mi: gas.filter(function (h) { return (h.d.zona || []).indexOf('mi') >= 0; }).map(function (h) { return h.seg; }), bxHp: gas.some(function (h) { return (h.d.bxr || []).indexOf('hp') >= 0; }), zonas: gas.some(function (h) { return (h.d.zona || []).length > 0; }) };
     var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [];
     (est.hallazgos || []).forEach(function (h) {
       ctx.hid = h.id;
@@ -905,14 +927,19 @@ var LUMEN = (function () {
         try { r = EV[h.tipo](UNA_VEZ[h.tipo] ? datosUnidos(h, est) : h.d, ctx, h.seg); } catch (e) { r = R({ titulo: TIPOS[h.tipo].n, tecnico: 'Error al interpretar.', alertas: [{ tipo: 'err', txt: String(e) }] }); }
       }
       r.id = h.id; r.seg = h.seg; r.tipo = h.tipo; r.segNombre = segNombre(h.seg);
+      if (!r.nombre || r.incompleto) r.nombre = TIPOS[h.tipo].n;
       if (UNA_VEZ[h.tipo] && !r.incompleto && todoUnaVez(h.tipo)) {
         var dueno1 = duenoCampo(est, UNA_VEZ[h.tipo][0], h.tipo);
         if (dueno1 !== h.id) { var o1 = est.hallazgos.filter(function (x) { return x.id === dueno1; })[0]; r.tecnico = 'Continuación del hallazgo descripto en ' + segNombre(o1.seg).toLowerCase() + '.'; r.continua = o1.id; r.alertas = []; }
       }
       if (r.muestra) {
-        /* el mismo protocolo de biopsias de un cuadro que abarca varias regiones va en un solo frasco */
-        var igual = UNA_VEZ[h.tipo] ? frascos.filter(function (f) { return f.txt === r.muestra && f.tipo === h.tipo; })[0] : null;
-        if (igual) r.frasco = igual.n; else { frascos.push({ n: frascos.length + 1, txt: r.muestra, hid: h.id, tipo: h.tipo }); r.frasco = frascos.length; }
+        /* el mismo protocolo de biopsias de un cuadro que abarca varias regiones va en un solo frasco; un hallazgo puede tener más de un frasco */
+        r.frascos = [];
+        [].concat(r.muestra).forEach(function (txt) {
+          var igual = UNA_VEZ[h.tipo] ? frascos.filter(function (f) { return f.txt === txt && f.tipo === h.tipo; })[0] : null;
+          if (igual) r.frascos.push(igual.n); else { frascos.push({ n: frascos.length + 1, txt: txt, hid: h.id, tipo: h.tipo }); r.frascos.push(frascos.length); }
+        });
+        r.frasco = r.frascos[0];
       }
       r.alertas.forEach(function (a) {
         /* el mismo aviso va una vez: si es del mismo cuadro en otra región no se cuenta; si es de otro hallazgo, se cuenta «en N hallazgos» */
