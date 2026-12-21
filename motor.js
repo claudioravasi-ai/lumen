@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.17';
+  var VERSION = '0.3.18';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -41,7 +41,7 @@ var LUMEN = (function () {
   var ESOFAGO = ['esof_sup', 'esof_med', 'esof_inf', 'uge'];
   var COLON = ['recto', 'sigma', 'desc', 'esplen', 'transv', 'hepat', 'asc', 'ciego'];
 
-  function enLetras(m) { m = +m; if (m < 12) return 'en ' + m + ' mes' + (m > 1 ? 'es' : ''); var a = m / 12; return 'en ' + (a === 1 ? '1 año' : (Number.isInteger(a) ? a : a.toFixed(1).replace('.', ',')) + ' años'); }
+  function enLetras(m) { m = +m; if (!Number.isInteger(m) && m < 3) { var sem = Math.round(m * 52 / 12); return 'en ' + sem + ' semana' + (sem > 1 ? 's' : ''); } if (m < 12) return 'en ' + m + ' mes' + (m > 1 ? 'es' : ''); var a = m / 12; return 'en ' + (a === 1 ? '1 año' : (Number.isInteger(a) ? a : a.toFixed(1).replace('.', ',')) + ' años'); }
   function segNombre(id) {
     var t = SEG.eda.concat(SEG.vcc);
     for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i].n;
@@ -90,7 +90,9 @@ var LUMEN = (function () {
         { k: 'forrest', l: 'Forrest', t: 'chips', req: 1, ops: [['Ia', 'Ia · en chorro'], ['Ib', 'Ib · en napa'], ['IIa', 'IIa · vaso visible'], ['IIb', 'IIb · coágulo adherido'], ['IIc', 'IIc · mancha plana'], ['III', 'III · base limpia']] },
         { k: 'bordes', l: 'Bordes', t: 'chips', req: 1, ops: [['reg', 'Regulares'], ['irr', 'Irregulares / sobreelevados']] },
         { k: 'hemo', l: 'Hemostasia', t: 'chips', ops: [['no', 'No'], ['dual', 'Adrenalina + térmica/clips'], ['clip', 'Clips'], ['term', 'Térmica'], ['polvo', 'Polvo hemostático']] },
-        { k: 'bx', l: 'Biopsias de bordes', t: 'chips', ops: SN }] },
+        { k: 'bx', l: 'Biopsias de borde y fondo', t: 'chips', ops: SN },
+        { k: 'bxn', l: 'Biopsias tomadas', t: 'num', u: 'cantidad' },
+        { k: 'sosp', l: 'Otros signos de sospecha (BSG 2026)', t: 'multi', ops: [['fondo', 'Fondo de color irregular o con necrosis'], ['pliegues', 'Pliegues interrumpidos'], ['contacto', 'Bordes que sangran al roce']] }] },
     gastropatia: { e: 'eda', n: 'Gastritis · atrofia · metaplasia', ic: '░', segs: ESTOMAGO,
       campos: [
         { k: 'kimura', l: 'Kimura-Takemoto', t: 'chips', req: 1, ops: [['0', 'Sin atrofia'], ['C1', 'C1'], ['C2', 'C2'], ['C3', 'C3'], ['O1', 'O1'], ['O2', 'O2'], ['O3', 'O3']] },
@@ -368,7 +370,7 @@ var LUMEN = (function () {
     if (d.disp === 'dbg') {
       r.nivel = 2; r.dx = 'Barrett con displasia de bajo grado';
       r.tratamiento.push('Confirmar con un segundo patólogo experto', 'Si se confirma: terapia endoscópica de erradicación (ablación)');
-      r.seguimiento = 'Si se decide no ablacionar: endoscopía a los 6 meses y luego anual.'; r.meses = 6;
+      r.seguimiento = 'Si no se hace ablación: endoscopía a los 6 meses; si no hay displasia, a los 12 meses; con dos controles seguidos sin displasia, vuelve a la vigilancia del Barrett sin displasia (ESGE 2023).'; r.meses = 6;
       r.pronostico = 'Riesgo de progresión aumentado; la ablación lo reduce de forma marcada.';
       return r;
     }
@@ -406,7 +408,7 @@ var LUMEN = (function () {
     r.nivel = hay || d.hill === 'III' || d.hill === 'IV' ? 1 : 0;
     r.dx = hay ? 'Hernia hiatal' : (d.hill === 'III' || d.hill === 'IV' ? 'Válvula antirreflujo incompetente' : 'Unión gastroesofágica competente');
     r.paciente = hay ? 'Una pequeña parte del estómago sube por encima del diafragma (hernia de hiato).' : 'La válvula entre el esófago y el estómago ' + (d.hill === 'III' || d.hill === 'IV' ? 'cierra menos de lo ideal.' : 'cierra bien.');
-    r.significa = hay ? 'Es muy frecuente y favorece el reflujo. Solo se opera si da síntomas que no ceden con medicación o si es muy grande.' : 'Ayuda a entender si hay reflujo.';
+    r.significa = hay ? 'Es muy frecuente y favorece el reflujo. Se opera solo en casos seleccionados, sobre todo si da síntomas que no ceden con el tratamiento (SAGES 2024).' : 'Ayuda a entender si hay reflujo.';
     if (d.cameron === 'si') { r.nivel = 2; alerta(r, 'info', 'Erosiones de Cameron: pueden explicar anemia ferropénica. Pedir hemograma y ferritina.'); r.tratamiento.push('IBP y hierro si hay anemia'); }
     if (hay && cm >= 5) r.tratamiento.push('Evaluar consulta quirúrgica si hay síntomas refractarios o volvulación');
     return r;
@@ -483,7 +485,7 @@ var LUMEN = (function () {
     r.paciente = 'Hay una llaga (úlcera) en ' + (gastrica ? 'el estómago' : (seg === 'bulbo' || seg === 'd2') ? 'el duodeno' : 'el esófago') + '.';
     r.significa = (f === 'III' || f === 'IIc') ? 'No está sangrando y, por su aspecto, tendría bajo riesgo de hacerlo. En general se cura con medicación.' : 'Tiene signos de haber sangrado o de poder sangrar; por eso se trató durante el estudio.';
     var alto = ['Ia', 'Ib', 'IIa'].indexOf(f) >= 0;
-    r.nivel = alto ? 3 : 2; /* toda úlcera requiere tratamiento (IBP ± erradicación) y la gástrica, control a las 8-12 semanas (21-12) */
+    r.nivel = alto ? 3 : 2; /* toda úlcera requiere tratamiento (IBP ± erradicación) y la gástrica, control endoscópico (BSG 2026) */
     r.tratamiento = [];
     if (alto) {
       r.tratamiento.push('Tratamiento endoscópico combinado (adrenalina + método térmico o clips)', 'IBP en bolo y luego dosis alta 72 h, después dos veces al día por 14 días');
@@ -496,12 +498,30 @@ var LUMEN = (function () {
     }
     r.tratamiento.push('Buscar y erradicar Helicobacter pylori', 'Suspender antiinflamatorios (AINE) si es posible');
     if (gastrica) {
-      r.seguimiento = 'Úlcera gástrica: control endoscópico a las 8-12 semanas de tratamiento para confirmar cicatrización (con biopsias si no se tomaron o el aspecto fue dudoso).'; r.meses = 3;
-      if (d.bx !== 'si') alerta(r, 'warn', 'Úlcera gástrica sin biopsias de bordes: el aspecto benigno no descarta cáncer.');
-      if (d.bordes === 'irr') { r.nivel = 3; r.diferencial.push('Úlcera neoplásica (bordes irregulares/sobreelevados)', 'Linfoma gástrico'); }
+      /* BSG 2026 (Mohamed et al., Frontline Gastroenterology, «Gastric ulcer assessment and follow-up»):
+         ≥6 biopsias dirigidas de borde y fondo, 8 si hay signos de sospecha; sin biopsias, repetir dentro de 2 semanas;
+         con biopsias, control dentro de las 12 semanas para ver la cicatrización y considerar nuevas biopsias según edad y comorbilidad. */
+      var SOSP = { fondo: 'fondo de color irregular o con necrosis', pliegues: 'pliegues interrumpidos', contacto: 'bordes que sangran al roce' };
+      var signos = (d.bordes === 'irr' ? ['bordes irregulares o sobreelevados'] : []).concat((d.sosp || []).map(function (x) { return SOSP[x]; }).filter(Boolean));
+      var nBx = signos.length ? 8 : 6, bxn = num(d.bxn);
+      r.refs.push('BSG 2026 úlcera gástrica');
+      r.tratamiento = r.tratamiento.filter(function (t) { return t !== 'Buscar y erradicar Helicobacter pylori'; });
+      r.tratamiento.push('Biopsias: al menos ' + nBx + ' dirigidas del borde y el fondo' + (signos.length ? ', apuntando a las zonas nodulares o irregulares (hay signos de sospecha)' : ' (8 si hubiera signos de sospecha)'),
+        'H. pylori: test de ureasa y biopsias, y erradicar si es positivo; si dan negativo con IBP o antibióticos en el último mes, antígeno en materia fecal tras 2 semanas sin IBP');
+      if (d.bx !== 'si') {
+        r.seguimiento = 'Úlcera gástrica sin biopsias: repetir la endoscopía dentro de las 2 semanas para biopsiarla (BSG 2026).'; r.meses = 6 / 13; /* 2 semanas */
+        alerta(r, 'warn', 'Úlcera gástrica sin biopsias: el aspecto benigno no descarta cáncer. La BSG 2026 indica repetir la endoscopía dentro de las 2 semanas.');
+      } else {
+        r.seguimiento = 'Úlcera gástrica: endoscopía de control dentro de las 12 semanas del diagnóstico para evaluar la cicatrización y considerar nuevas biopsias según la edad y las otras enfermedades del paciente (BSG 2026).'; r.meses = 36 / 13; /* 12 semanas */
+        if (bxn === null) alerta(r, 'info', 'Anotá la cantidad de biopsias: la BSG 2026 pide al menos ' + nBx + '.');
+        else if (bxn < nBx) alerta(r, 'warn', 'Se tomaron ' + bxn + ' biopsias: la BSG 2026 recomienda al menos ' + nBx + ' del borde y el fondo' + (signos.length ? ' cuando hay signos de sospecha' : '') + '.');
+      }
+      if (signos.length) { r.nivel = 3; r.diferencial.push('Úlcera neoplásica (' + signos.join(', ') + ')', 'Linfoma gástrico'); }
+      if (['antro', 'piloro'].indexOf(seg) < 0 || (mm !== null && mm >= 12.5) || (ctx.edad >= 68)) alerta(r, 'info', 'La BSG 2026 cita un puntaje de riesgo de cáncer en la úlcera gástrica (tamaño, ubicación fuera del antro y edad: más puntos, más riesgo). Esta úlcera suma por: ' + [['antro', 'piloro'].indexOf(seg) < 0 ? 'estar fuera del antro' : '', mm !== null && mm >= 30 ? 'medir más de 3 cm' : mm !== null && mm >= 12.5 ? 'medir 1,25 cm o más' : '', ctx.edad > 80 ? 'edad mayor de 80' : ctx.edad >= 68 ? 'edad de 68 a 79' : ''].filter(Boolean).join(', ') + '.');
     } else r.seguimiento = 'Úlcera duodenal sin complicaciones: no requiere endoscopía de control si hay erradicación y buena evolución.';
     r.pronostico = alto ? 'Con tratamiento endoscópico adecuado el resangrado baja de forma marcada.' : 'Cicatriza en semanas con IBP y erradicando H. pylori.';
-    if (d.bx === 'si') r.muestra = 'Biopsias de bordes de úlcera';
+    if (d.bx === 'si') r.muestra = 'Biopsias de borde y fondo de úlcera' + (gastrica && num(d.bxn) ? ' (' + num(d.bxn) + ')' : '');
+    if (gastrica) r.tecnico += (d.bx === 'si' ? ' Biopsias de borde y fondo' + (num(d.bxn) ? ': ' + num(d.bxn) : '') + '.' : ' Sin biopsias.') + ((d.sosp || []).length ? ' Signos de sospecha: ' + d.sosp.map(function (x) { return ({ fondo: 'fondo de color irregular o con necrosis', pliegues: 'pliegues interrumpidos', contacto: 'bordes que sangran al roce' })[x]; }).join(', ') + '.' : '');
     if (ctx.antiag === 'si') alerta(r, 'info', 'Paciente con anticoagulantes/antiagregantes: definir con cardiología cuándo reiniciarlos.');
     return r;
   };
@@ -566,7 +586,7 @@ var LUMEN = (function () {
       if (mm >= 10) alerta(r, 'warn', 'Pólipo fúndico ≥10 mm: resecar para descartar displasia.');
       if (num(d.n) >= 20) alerta(r, 'info', 'Múltiples pólipos fúndicos (≥20): considerar poliposis adenomatosa familiar si es joven; pedir colonoscopía.');
     } else if (d.imp === 'hiper') {
-      r.dx = 'Pólipo hiperplásico gástrico'; r.significa = 'Suele estar ligado a inflamación del estómago; según lo que se sabe hoy, muy rara vez se transformaría.';
+      r.dx = 'Pólipo hiperplásico gástrico'; r.significa = mm >= 10 ? 'Suele estar ligado a inflamación del estómago. Los de 10 mm o más pueden tener células alteradas (displasia); por eso conviene sacarlos.' : 'Suele estar ligado a inflamación del estómago; los menores de 10 mm muy rara vez tienen células alteradas.';
       r.tratamiento.push('Buscar y erradicar H. pylori (puede hacerlos desaparecer)');
       if (mm >= 10 && d.res === 'nada') alerta(r, 'warn', 'Hiperplásico ≥10 mm sin resección: los grandes pueden tener displasia, conviene resecarlos.');
       r.seguimiento = 'Control según la histología y la gastritis de fondo.';
@@ -1142,6 +1162,6 @@ var LUMEN = (function () {
   var NIVEL_P = [['Sin importancia', 'Normal o sin actividad'], ['Leve', 'Con el tratamiento o el control que indique tu médico'], ['Requiere tratamiento o control', 'Con tu médico, en los plazos que te indique'], ['Importante: actuar pronto', 'Consultá a tu médico en los próximos días']]; /* describen, no indican: el tratamiento lo dice cada hallazgo y el médico */
   var NIVEL_CORTO = ['Normal', 'Leve', 'Tratamiento o control', 'Actuar pronto']; /* leyendas de los dibujos, médico y paciente */
   var NIVEL_FRASE = ['Tu estudio no mostró lesiones de importancia', 'Encontramos cambios leves', 'Encontramos algo que requiere tratamiento o control', 'Encontramos algo importante: hay que actuar pronto'];
-  return { NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

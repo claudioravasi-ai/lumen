@@ -451,7 +451,9 @@ body.noche .hoja .tarjeta, body.noche .hoja .pac-card, body.noche .hoja .proximo
 body.noche .hoja .proximo { background: #eefaf8; }
 body.noche .hoja .sello { background: #fff4e5; color: #9a5300; }
 body.noche .hoja .sello.ok { background: #e3f7ef; color: #0b6e4f; }
-body.noche .hoja .deslinde, body.noche .hoja .aviso-ia { background: #f4f7fa; }
+body.noche .hoja .deslinde, body.noche .hoja .aviso-ia, body.noche .hoja .futuro, body.noche .hoja .seda, body.noche .hoja .alarma, body.noche .hoja .aviso-optico, body.noche .hoja .sm-caja > div:not(.sm-ia) { background: #f4f7fa; color: var(--tinta); }
+body.noche .hoja .alarma { background: #fdecef; border-color: #f3c2cc; }
+body.noche .hoja .aviso-optico { background: #eef5fb; border-color: #cfe0ee; }
 @media print { body.noche .hoja { filter: none; } }
 
 .tarjeta header { flex-wrap: wrap; row-gap: 6px; }
@@ -638,3 +640,13 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; border: 1px soli
 .sem-tit { margin: 14px 0 6px; display: flex; flex-direction: column; gap: 1px; }
 .sem-tit b { font-size: 15px; color: var(--c); }
 .sem-tit span { font-size: 12.5px; color: var(--t2, #667); }
+/* modo noche: los avisos con fondo oscuro propio (la letra clara se leía sobre el fondo crema; 21-12) */
+body.noche .alert.err { background: #3a1018; border-color: #6b1d2b; }
+body.noche .alert.warn { background: #3a2508; border-color: #6b4512; }
+body.noche .alert.info { background: #0f2233; border-color: #1f3d57; }
+body.noche .alert, body.noche .alert b { color: #f1f5f8; }
+body.noche .alert small { color: #c3d0da; }
+body.noche .hoja .alert.err { background: #fff1f3; border-color: #fecdd5; }
+body.noche .hoja .alert.warn { background: #fff8ec; border-color: #fde3b8; }
+body.noche .hoja .alert.info { background: #eef6fb; border-color: #cfe5f3; }
+body.noche .hoja .alert, body.noche .hoja .alert b { color: var(--tinta); }

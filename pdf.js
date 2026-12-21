@@ -9,9 +9,9 @@ var LUMEN_PDF = (function () {
   var L = LUMEN, COL = ['var(--n0)', 'var(--n1)', 'var(--n2)', 'var(--n3)'], MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function sumar(iso, m) { var d = new Date((iso || new Date().toISOString().slice(0, 10)) + 'T12:00:00'); d.setMonth(d.getMonth() + m); return d; }
+  function sumar(iso, m) { var d = new Date((iso || new Date().toISOString().slice(0, 10)) + 'T12:00:00'); if (Number.isInteger(+m)) d.setMonth(d.getMonth() + m); else d.setDate(d.getDate() + Math.round(m * 365 / 12)); return d; }
   function fl(iso) { if (!iso) return '—'; var p = String(iso).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
-  function enCuanto(m) { if (m < 12) return 'en ' + m + ' mes' + (m > 1 ? 'es' : ''); var a = m / 12; return 'en ' + (Number.isInteger(a) ? a : a.toFixed(1).replace('.', ',')) + ' año' + (a > 1 ? 's' : ''); }
+  function enCuanto(m) { if (!Number.isInteger(+m) && m < 3) return L.enLetras(m); if (m < 12) return 'en ' + m + ' mes' + (m > 1 ? 'es' : ''); var a = m / 12; return 'en ' + (Number.isInteger(a) ? a : a.toFixed(1).replace('.', ',')) + ' año' + (a > 1 ? 's' : ''); }
   /* 0.3.6 · dibujo anatómico (órganos con mucosa, pliegues y haustras) y estaciones encima */
   var PUNTOS = {
     vcc: { ileon: [14, 190], ciego: [44, 206], asc: [44, 140], hepat: [56, 48], transv: [120, 58], esplen: [200, 40], desc: [208, 116], sigma: [168, 193], recto: [130, 226], anal: [130, 246] },

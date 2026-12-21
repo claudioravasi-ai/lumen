@@ -7,7 +7,7 @@
   function uid() { return Math.random().toString(36).slice(2, 10); }
   function hoy() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
   function fechaLarga(iso) { if (!iso) return ''; var p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
-  function sumarMeses(iso, m) { var d = new Date(iso + 'T12:00:00'); d.setMonth(d.getMonth() + m); return d; }
+  function sumarMeses(iso, m) { var d = new Date(iso + 'T12:00:00'); if (Number.isInteger(+m)) d.setMonth(d.getMonth() + m); else d.setDate(d.getDate() + Math.round(m * 365 / 12)); return d; }
   var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); }
 
@@ -240,6 +240,9 @@
   })();
   /* qué significa cada sigla (para el clínico que no es endoscopista) */
   var AYUDA = {
+    ulcera_bx: 'Úlcera gástrica: la BSG 2026 pide biopsiar el borde y el fondo. Sin biopsias, repetir la endoscopía dentro de las 2 semanas.',
+    ulcera_bxn: 'BSG 2026: al menos 6 biopsias dirigidas del borde y el fondo; 8 si hay signos de sospecha, apuntando a las zonas nodulares o irregulares.',
+    ulcera_sosp: 'Signos de úlcera posiblemente maligna (BSG 2026): fondo de color irregular o con necrosis, bordes elevados o irregulares (se marcan en «Bordes»), pliegues interrumpidos y bordes que sangran al roce. Con alguno, 8 biopsias.',
     paris: 'Forma de la lesión: 0-Ip con pie, 0-Is sésil, 0-IIa / IIb / IIc levemente elevada, plana o deprimida, 0-III excavada.',
     lst: 'Lesión de extensión lateral: de 10 mm o más y que crece a lo ancho. Granular (G) o no granular (NG); la NG pseudodeprimida tiene más riesgo de invasión.',
     nice: 'Clasificación con luz BLI / NBI sin aumento: 1 = hiperplásico o serrado · 2 = adenoma · 3 = cáncer con invasión profunda.',
@@ -355,6 +358,8 @@
   function campoHallazgo(h, c) {
     if (h.tipo === 'hernia' && c.k === 'cm' && S.ev.reparos && S.ev.reparos.hernia !== null && S.ev.reparos.hernia !== undefined) return campo('Longitud axial', '<div class="rep-res">' + coma(S.ev.reparos.hernia) + ' cm · calculada de las distancias de la Unión GE (UGE a ' + coma(S.ev.reparos.uge) + ' cm, pinzamiento a ' + coma(S.ev.reparos.hiato) + ' cm)</div>');
     if (L.esUnaVez(h.tipo, c.k) && L.duenoCampo(S.est, c.k, h.tipo) !== h.id) return ''; /* va en el renglón «se marcan una sola vez» */
+    if (h.tipo === 'ulcera' && (c.k === 'bxn' || c.k === 'sosp') && L.ESTOMAGO.indexOf(h.seg) < 0) return ''; /* la BSG 2026 habla de la úlcera gástrica */
+    if (h.tipo === 'ulcera' && c.k === 'bxn' && h.d.bx !== 'si') return '';
     var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), fa = c.req && vacio;
     var inner;
     if (c.t === 'chips') inner = '<div class="chips">' + c.ops.map(function (o) { return '<button type="button" class="chip' + (String(v) === String(o[0]) ? ' on' : '') + (c.k === 'paris' && PARIS_SVG[o[0]] ? ' chip-paris' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-v="' + esc(o[0]) + '">' + (c.k === 'paris' && PARIS_SVG[o[0]] ? PARIS_SVG[o[0]] : '') + esc(o[1]) + '</button>'; }).join('') + '</div>';
@@ -1306,7 +1311,7 @@
     if (d.ctrl && !S.est.firmado) {
       var ct = S.est.cierre.control || {};
       if (d.ctrl === 'app') ct.usar = 'app';
-      else { if (!+ct.meses) { var gg = S.ev.sugeridoApp || S.ev.proximo; ct.meses = String(gg ? gg.m : 12); ct.origen = ct.origen || 'endoscopista'; } ct.usar = 'medico'; }
+      else { if (!+ct.meses) { var gg = S.ev.sugeridoApp || S.ev.proximo; ct.meses = String(gg ? Math.max(1, Math.round(gg.m)) : 12); ct.origen = ct.origen || 'endoscopista'; } ct.usar = 'medico'; }
       S.est.cierre.control = ct; cambio(); return;
     }
     if (d.importar === 'cerrar') { S.est.importado.cerrado = true; cambio(); return; }

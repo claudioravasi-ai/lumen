@@ -22,7 +22,14 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.17 (21-12-2026, sin publicar)
+## 0.3.18 (21-12-2026, sin publicar) · textos contra las guías
+- Barrett con displasia de bajo grado sin ablación: 6 meses; si no hay displasia, 12 meses; con dos controles sin displasia, vuelve a la vigilancia del Barrett sin displasia (ESGE 2023).
+- Pólipo hiperplásico gástrico: el «qué significa» depende del tamaño (≥10 mm puede tener displasia y conviene sacarlo).
+- **Úlcera gástrica según la BSG 2026** (Mohamed y col., Frontline Gastroenterology 2026): nuevos campos «Biopsias tomadas» y «Otros signos de sospecha» (fondo de color irregular o con necrosis, pliegues interrumpidos, bordes que sangran al roce; los bordes irregulares ya estaban). LUMEN indica solo: sin biopsias, repetir dentro de las 2 semanas; con biopsias, control dentro de las 12 semanas; al menos 6 biopsias de borde y fondo (8 con signos de sospecha) y avisa si se tomaron menos; cita el puntaje de riesgo (tamaño, fuera del antro, edad). La úlcera duodenal no cambia. La próxima endoscopía puede darse en semanas (fecha exacta en el PDF). 12 controles nuevos (pruebas/prueba-ulcera.js).
+- Modo noche: los avisos rojo, naranja y azul de las tarjetas y los recuadros dentro de la hoja del informe se leen (antes la letra y el fondo quedaban del mismo tono).
+- Hernia hiatal: se saca «o si es muy grande» (no figura en la guía); se opera solo en casos seleccionados, sobre todo con síntomas que no ceden (SAGES 2024).
+
+## 0.3.17 (21-12-2026, publicada)
 - Hoja del paciente con **semáforo**: las explicaciones van de menor a mayor gravedad, en columnas parejas, sin huecos; arriba un renglón con lo normal. Una sola terminología de gravedad en toda la app (Sin importancia · Leve · Requiere tratamiento o control · Importante: actuar pronto; en los dibujos: Normal · Leve · Tratamiento o control · Actuar pronto). Las líneas de cada grupo describen, no indican tratamiento.
 - Úlcera péptica sin estigmas de alto riesgo: pasa de «Leve» a «Requiere tratamiento o control».
 - Colitis ulcerosa: vigilancia de displasia según ECCO 2017 (8G): extensa con actividad grave, 1 año; extensa con actividad leve o moderada, 2-3 años (fecha a los 2); sin esos factores, 5 años. Aviso con los factores que la app no registra (CEP, estenosis, displasia previa, pseudopólipos, familiar con CCR).
