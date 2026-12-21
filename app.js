@@ -251,8 +251,13 @@
     la: 'Clasificación de Los Ángeles de la esofagitis por reflujo: A erosiones de hasta 5 mm · B alguna de más de 5 mm · C continuas entre pliegues, menos del 75 % · D 75 % o más de la circunferencia.',
     C: 'Barrett (Praga): C = largo de la parte que rodea todo el esófago, en cm.',
     M: 'Barrett (Praga): M = largo máximo, contando las lengüetas, en cm.',
-    hill: 'Cómo cierra la válvula del cardias vista en retrovisión: I normal a IV hernia abierta.',
-    cameron: 'Erosiones alargadas en el cuello de una hernia hiatal grande; pueden causar anemia.',
+    hill: 'Válvula de Hill, vista en retrovisión: I = pliegue firme que abraza el endoscopio · II = pliegue menos marcado, se abre a veces con la respiración · III = pliegue casi ausente, hiato algo abierto (suele acompañar a una hernia) · IV = sin pliegue y hiato abierto, se ve el esófago desde abajo (siempre hay hernia).',
+    cameron: 'Erosiones o úlceras alargadas sobre los pliegues gástricos, a la altura del pinzamiento diafragmático, en hernias hiatales grandes. Pueden explicar una anemia ferropénica crónica.',
+    rz: 'Línea Z (unión escamocolumnar): donde la mucosa blanca nacarada del esófago cambia a la rosada-asalmonada de tipo columnar. Es un límite de la MUCOSA (histológico). Distancia desde la arcada dentaria, en cm.',
+    ruge: 'Unión gastroesofágica (UGE): límite ANATÓMICO entre esófago y estómago. Se toma en el extremo superior de los pliegues gástricos, con poca insuflación (criterio occidental; el japonés usa el final de los vasos en empalizada). Distancia desde la arcada dentaria, en cm.',
+    rhiato: 'Pinzamiento diafragmático: la impresión del hiato del DIAFRAGMA sobre la luz; se ve mejor pidiéndole al paciente que inspire. Está por fuera del tubo digestivo. Si queda 2 cm o más por debajo de la UGE, hay hernia hiatal por deslizamiento.',
+    seg_uge: 'Zona donde el esófago se une al estómago. Acá se miden tres reparos desde la arcada dentaria: la línea Z (límite de la mucosa), la unión gastroesofágica (límite anatómico) y el pinzamiento diafragmático (el hiato). Normalmente coinciden o quedan a menos de 2 cm. Con las tres, la app calcula sola la hernia y avisa si la línea Z queda por encima de la UGE (sospecha de Barrett).',
+    seg_cardias: 'Primera porción del ESTÓMAGO, justo por debajo de la UGE (más o menos 1 a 3 cm). No es el hiato: el hiato es del diafragma. Se evalúa en retrovisión: la válvula de Hill (cómo cierra alrededor del endoscopio), si el hiato está abierto y las erosiones de Cameron.',
     kimura: 'Hasta dónde llega la atrofia del estómago: C-1 a C-3 (antro y cuerpo bajo) y O-1 a O-3 (sube por el cuerpo); cuanto más extensa, más riesgo de cáncer.',
     eggim: 'Puntaje de metaplasia intestinal vista con luz BLI / NBI en 5 zonas del estómago (0 a 10); 5 o más = riesgo alto de cáncer gástrico.',
     zona: 'Atrofia o metaplasia intestinal que ves en ESTA región. Se marca en cada región donde aparezca; si no marcás nada, el informe dice solo «Gastritis».',
@@ -293,7 +298,34 @@
       return '<div class="una-vez"><b>Se marca una sola vez, en ' + esc(L.segNombre(sg).toLowerCase()) + ':</b> ' + (con.length ? con.map(function (x) { return esc(x.n) + ' <i>' + esc(x.v) + '</i>'; }).join(' · ') : esc(sin.map(function (x) { return x.n; }).join(', ')) + ' (todavía sin marcar)') + '</div>';
     }).join('');
   }
+  /* «?» con su explicación: se abre al pasar el mouse (computadora) o al tocarlo (celular) */
+  function coma(x) { return String(x).replace('.', ','); }
+  function qAyuda(k, nombre) { var ab = S.ayudaVer && S.ayudaVer[k]; return ' <button type="button" tabindex="-1" class="q-ayuda' + (ab ? ' on' : '') + '" data-ayuda="' + k + '" aria-expanded="' + (ab ? 'true' : 'false') + '" title="Qué significa" aria-label="Qué significa ' + esc(nombre) + '">?</button>'; }
+  function txtAyuda(k) { return '<small class="ayuda' + (S.ayudaVer && S.ayudaVer[k] ? ' ver' : '') + '">' + esc(AYUDA[k]) + '</small>'; }
+  /* Unión GE: tres reparos desde la arcada dentaria (pedido de Claudio, 21-12) */
+  function bloqueReparos() {
+    var u = S.est.uge || {}, rp = S.ev.reparos || {};
+    var num1 = function (k, l, ak) { return campo(esc(l) + ' (cm)' + qAyuda(ak, l), txtAyuda(ak) + '<input type="text" inputmode="decimal" autocomplete="off" data-k="uge.' + k + '" value="' + esc(u[k] == null ? '' : u[k]) + '" placeholder="cm">'); };
+    var res = '';
+    if (rp.hernia !== null && rp.hernia !== undefined) res += '<div class="rep-res' + (rp.hernia >= 2 ? ' si' : '') + '">' + (rp.hernia >= 2 ? '→ Hernia hiatal por deslizamiento de <b>' + coma(rp.hernia) + ' cm</b>' + (S.est.hallazgos.some(function (x) { return x.tipo === 'hernia'; }) ? ' (cargada abajo)' : '<br><button type="button" class="btn" data-add="hernia">Agregar Hernia hiatal</button>') : '→ Sin hernia hiatal (' + coma(rp.hernia) + ' cm entre la UGE y el pinzamiento)') + '</div>';
+    if (rp.barrett !== null && rp.barrett !== undefined) res += '<div class="rep-res si">→ Línea Z <b>' + coma(rp.barrett) + ' cm</b> por encima de la UGE: sospecha de esófago de Barrett' + (S.est.hallazgos.some(function (x) { return x.tipo === 'barrett'; }) ? ' (cargado abajo)' : '<br><button type="button" class="btn" data-add="barrett">Agregar Esófago de Barrett</button>') + '</div>';
+    else if (rp.z !== null && rp.uge !== null && rp.z !== undefined && !(rp.alertas || []).length) res += '<div class="rep-res">→ Línea Z coincidente con la UGE</div>';
+    (rp.alertas || []).forEach(function (a) { if (!/Cargá «Esófago de Barrett»/.test(a.txt)) res += alertaHTML(a); });
+    return '<div class="reparos"><div class="sec sec-sub">Distancias desde la arcada dentaria</div><div class="rep-grid">' + num1('z', 'Línea Z', 'rz') + num1('uge', 'Unión gastroesofágica', 'ruge') + num1('hiato', 'Pinzamiento diafragmático', 'rhiato') + '</div>' + res + '</div>';
+  }
+  /* Cardias: lo que se mira en retrovisión */
+  function bloqueRetro() {
+    var t = S.est.retro || {}, vieja = (S.est.hallazgos.filter(function (x) { return x.tipo === 'hernia' && x.d.hill; })[0] || { d: {} }).d;
+    var hill = t.hill || vieja.hill || '', cam = t.cameron || vieja.cameron || '';
+    var chips = function (k, val, ops) { return '<div class="chips">' + ops.map(function (o) { return '<button type="button" class="chip' + (val === o[0] ? ' on' : '') + '" data-ck="retro.' + k + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; };
+    var hayH = S.est.hallazgos.some(function (x) { return x.tipo === 'hernia'; });
+    return '<div class="reparos"><div class="sec sec-sub">En retrovisión</div>' +
+      campo('Válvula de Hill' + qAyuda('hill', 'Válvula de Hill'), txtAyuda('hill') + chips('hill', hill, [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV']]), { req: hayH, falta: hayH && !hill }) +
+      campo('Erosiones de Cameron' + qAyuda('cameron', 'Erosiones de Cameron'), txtAyuda('cameron') + chips('cameron', cam, [['no', 'No'], ['si', 'Sí']])) + '</div>';
+  }
+
   function campoHallazgo(h, c) {
+    if (h.tipo === 'hernia' && c.k === 'cm' && S.ev.reparos && S.ev.reparos.hernia !== null && S.ev.reparos.hernia !== undefined) return campo('Longitud axial', '<div class="rep-res">' + coma(S.ev.reparos.hernia) + ' cm · calculada de las distancias de la Unión GE (UGE a ' + coma(S.ev.reparos.uge) + ' cm, pinzamiento a ' + coma(S.ev.reparos.hiato) + ' cm)</div>');
     if (L.esUnaVez(h.tipo, c.k) && L.duenoCampo(S.est, c.k, h.tipo) !== h.id) return ''; /* va en el renglón «se marcan una sola vez» */
     var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), fa = c.req && vacio;
     var inner;
@@ -302,14 +334,24 @@
     else if (c.t === 'num') inner = '<input type="text" inputmode="decimal" autocomplete="off" data-num="1" data-h="' + h.id + '" data-c="' + c.k + '" value="' + esc(v == null ? '' : v) + '" placeholder="' + esc(c.u || '') + '">';
     else inner = '<textarea data-h="' + h.id + '" data-c="' + c.k + '">' + esc(v || '') + '</textarea>';
     var et = esc(c.l) + (c.u && c.t === 'num' ? ' (' + esc(c.u) + ')' : '');
-    if (AYUDA[c.k]) {
-      var abierta = S.ayudaVer && S.ayudaVer[c.k];
-      et += ' <button type="button" class="q-ayuda' + (abierta ? ' on' : '') + '" data-ayuda="' + c.k + '" aria-expanded="' + (abierta ? 'true' : 'false') + '" title="Qué significa" aria-label="Qué significa ' + esc(c.l) + '">?</button>';
-      inner = '<small class="ayuda' + (abierta ? ' ver' : '') + '">' + esc(AYUDA[c.k]) + '</small>' + inner;
-    }
+    if (AYUDA[c.k]) { et += qAyuda(c.k, c.l); inner = txtAyuda(c.k) + inner; }
     var bloque = campo(et, inner, { req: c.req, falta: fa });
     if (c.k === 'histo') bloque = '<div class="futuro"><div class="futuro-t">Para completar más adelante · no forma parte de este informe</div><p>Se carga cuando llega la biopsia. Hoy se informa la impresión óptica.' + (S.est.firmado ? '' : ' Si el informe ya está firmado, se carga con «Modificar informe».') + '</p>' + bloque + '</div>';
     return (c.sec ? '<div class="sec sec-sub">' + esc(c.sec) + '</div>' : '') + bloque;
+  }
+
+  /* con las distancias la app calcula sola: si hay hernia (≥ 2 cm) la agrega en la Unión GE; si la agregó ella y ya no hay, la saca.
+     Si ya hay Barrett cargado sin Praga M, le pone la distancia entre la UGE y la línea Z. */
+  /* vuelve a pintar después de que el cursor pasó a la casilla siguiente (Tab) y lo deja ahí */
+  function repintarConFoco() { setTimeout(function () { var ae = document.activeElement, sel = ae && ae.dataset ? (ae.dataset.k ? '[data-k="' + ae.dataset.k + '"]' : ae.dataset.h && ae.dataset.c ? '[data-h="' + ae.dataset.h + '"][data-c="' + ae.dataset.c + '"]' : '') : '', pos = sel ? ae.selectionStart : null; cambio(); if (sel) { var nx = document.querySelector(sel); if (nx) { nx.focus(); try { nx.setSelectionRange(pos, pos); } catch (er) { } } } }, 0); }
+  function sincronizarReparos() {
+    var rp = L.reparos(S.est), hs = S.est.hallazgos;
+    var her = hs.filter(function (x) { return x.tipo === 'hernia'; });
+    if (rp.hernia !== null && rp.hernia >= 2 && !her.length) { hs.push({ id: uid(), tipo: 'hernia', seg: 'uge', d: {}, auto: 1 }); delete S.est.vistos.uge; toast('Se agregó «Hernia hiatal» de ' + coma(rp.hernia) + ' cm, calculada de las distancias.'); }
+    else if ((rp.hernia === null || rp.hernia < 2) && her.length === 1 && her[0].auto && !Object.keys(her[0].d).some(function (k) { return her[0].d[k] !== '' && her[0].d[k] != null; })) { S.est.hallazgos = hs.filter(function (x) { return x !== her[0]; }); toast('Se quitó la hernia: con estas distancias no hay (menos de 2 cm).'); }
+    if (rp.barrett !== null) hs.filter(function (x) { return x.tipo === 'barrett' && (x.d.M === undefined || x.d.M === ''); }).forEach(function (x) { x.d.M = String(rp.barrett); });
+    /* con las distancias cargadas, la Unión GE ya está evaluada */
+    if ((rp.z !== null || rp.uge !== null || rp.hiato !== null) && !S.est.hallazgos.some(function (x) { return x.seg === 'uge'; })) S.est.vistos.uge = 1;
   }
 
   function edSegmento() {
@@ -318,14 +360,16 @@
     var s = segs.filter(function (x) { return x.id === S.seg; })[0], idx = segs.indexOf(s);
     var hs = S.est.hallazgos.filter(function (h) { return h.seg === s.id; });
     var normal = !!S.est.vistos[s.id] && !hs.length;
-    var h = '<div class="segcab"><div><div class="sub" style="font-size:12px;color:var(--gris)">' + esc(s.g) + ' · estación ' + (idx + 1) + ' de ' + segs.length + '</div><h3>' + esc(s.n) + '</h3></div><span class="esp"></span>' +
+    var h = '<div class="segcab"><div><div class="sub" style="font-size:12px;color:var(--gris)">' + esc(s.g) + ' · estación ' + (idx + 1) + ' de ' + segs.length + '</div><h3>' + esc(s.n) + (AYUDA['seg_' + s.id] && S.est.tipo === 'eda' ? qAyuda('seg_' + s.id, s.n) : '') + '</h3>' + (AYUDA['seg_' + s.id] && S.est.tipo === 'eda' ? txtAyuda('seg_' + s.id) : '') + '</div><span class="esp"></span>' +
       '<div class="interr"><button data-normal="1" class="' + (normal ? 'on' : '') + '">Normal</button>' + (s.id === 'ileon' ? '<button data-nocan="1" class="' + (S.ev.ileonNoCanulado ? 'on' : '') + '" title="El íleon no se canuló: la estación queda fuera del recorrido y no se pide para firmar">No canulado</button>' : '') + '</div></div>';
-    if (normal) h += '<p class="meta" style="color:var(--tinta2)">Se informará: «' + esc(NORMAL[s.id]) + '»</p>';
+    if (S.est.tipo === 'eda' && s.id === 'uge') h += bloqueReparos();
+    if (S.est.tipo === 'eda' && s.id === 'cardias') h += bloqueRetro();
+    if (normal) h += '<p class="meta" style="color:var(--tinta2)">Se informará: «' + esc((S.ev.textoNormal || {})[s.id] || NORMAL[s.id]) + '»</p>';
     if (s.id === 'ileon' && S.ev.ileonNoCanulado) h += '<p class="meta" style="color:var(--tinta2)">Se informará: «Íleon terminal no canulado». La estación no cuenta para el 100 %: podés firmar igual.</p>';
     h += '<div id="prevSeg">' + htmlPrevSeg(s.id) + '</div>';
     hs.forEach(function (x) {
       var r = S.ev.hallazgos.filter(function (y) { return y.id === x.id; })[0] || {}, t = L.TIPOS[x.tipo];
-      h += '<div class="tarjeta n' + (r.incompleto ? '' : r.nivel) + '"><header><b>' + esc(t.n) + '</b>' + (r.espera ? '<span class="sello">Se completa allá</span>' : r.incompleto ? '<span class="sello">Faltan ' + r.incompleto.length + '</span>' : '<span class="sello ok">' + esc(NIVEL_TXT[r.nivel]) + '</span>') + '<button class="btn chico peligro" data-borrar="' + x.id + '">Quitar</button></header>' +
+      h += '<div class="tarjeta n' + (r.incompleto ? '' : r.nivel) + '" data-hid="' + x.id + '"><header><b>' + esc(t.n) + '</b>' + (r.espera ? '<span class="sello">Se completa allá</span>' : r.incompleto ? '<span class="sello">Faltan ' + r.incompleto.length + '</span>' : '<span class="sello ok">' + esc(NIVEL_TXT[r.nivel]) + '</span>') + '<button class="btn chico peligro" data-borrar="' + x.id + '">Quitar</button></header>' +
         (x.imp && !S.est.firmado ? '<div class="imp-frase"><span>Importado</span>«' + esc(x.frase || '') + '»</div>' : '') +
         (r.continua ? '<p class="meta" style="margin:4px 0 2px">Es el mismo cuadro que ya cargaste en <b>' + esc(L.segNombre((S.est.hallazgos.filter(function (y) { return y.id === r.continua; })[0] || {}).seg).toLowerCase()) + '</b>: esta región queda marcada como parte de él y los datos se completan allá.</p>' : notaUnaVez(x) + t.campos.map(function (c) { return campoHallazgo(x, c); }).join('')) +
         (!r.incompleto && r.titulo ? '<div class="meta" style="font-size:13px;color:var(--tinta2);border-top:1px solid var(--linea);padding-top:8px">→ ' + esc(r.dx || r.titulo) + (r.seguimiento ? '<br>→ ' + esc(r.seguimiento) : '') + '</div>' : '') +
@@ -333,9 +377,10 @@
       h += '</div>';
     });
     var tipos = L.tiposPara(S.est.tipo, s.id);
-    h += '<div class="sec">' + (hs.length ? 'Agregar otro hallazgo' : 'Agregar hallazgo') + '</div><div class="catalogo">' + tipos.map(function (k) { var t = L.TIPOS[k]; return '<button data-add="' + k + '">' + esc(t.n) + (t.simple ? '<small>Un toque</small>' : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="sec">' + (hs.length ? 'Agregar otro hallazgo' : 'Agregar hallazgo') + '</div><button type="button" class="bq-abrir" data-buscar="1"><span aria-hidden="true">⌕</span> Buscar hallazgo o estación <kbd>' + TECLA_K + '</kbd></button><div class="catalogo">' + tipos.map(function (k) { var t = L.TIPOS[k]; return '<button data-add="' + k + '">' + esc(t.n) + (t.simple ? '<small>Un toque</small>' : '') + '</button>'; }).join('') + '</div>';
     var sig = segs[idx + 1];
-    h += '<p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' + (idx > 0 ? '<button class="btn" data-irseg="' + segs[idx - 1].id + '">← ' + esc(segs[idx - 1].c) + '</button>' : '') + (sig ? '<button class="btn prim" data-irseg="' + sig.id + '" data-marcar="' + (hs.length ? '' : s.id) + '">' + (hs.length || normal ? 'Seguir: ' : 'Normal y seguir: ') + esc(sig.c) + ' →</button>' : '<button class="btn prim" data-ir="cierre" data-marcar="' + (hs.length ? '' : s.id) + '">Terminar recorrido →</button>') + '</p>';
+    h += '<p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' + (idx > 0 ? '<button class="btn" data-irseg="' + segs[idx - 1].id + '">← ' + esc(segs[idx - 1].c) + '</button>' : '') + (sig ? '<button class="btn prim" data-irseg="' + sig.id + '" data-marcar="' + (hs.length ? '' : s.id) + '">' + (hs.length || normal ? 'Seguir: ' : 'Normal y seguir: ') + esc(sig.c) + ' →</button>' : '<button class="btn prim" data-ir="cierre" data-marcar="' + (hs.length ? '' : s.id) + '">Terminar recorrido →</button>') + '</p>' +
+      '<p class="atajos-pista">Con el teclado: <kbd>N</kbd> ' + (hs.length || normal ? 'seguir' : 'normal y seguir') + ' · <kbd>←</kbd> <kbd>→</kbd> estaciones' + (S.est.tipo === 'eda' && s.id === 'cardias' ? ' · <kbd>1</kbd>–<kbd>4</kbd> Hill' : '') + ' · <kbd>' + TECLA_K + '</kbd> buscar <button type="button" class="btn chico" data-atajos="1">Ver atajos</button></p>';
     return h;
   }
 
@@ -379,7 +424,99 @@
     var f = { paciente: edPaciente, calidad: edCalidad, segmento: edSegmento, cierre: edCierre }[S.pes];
     $('#editor').innerHTML = (S.est.firmado ? '<div class="candado"><span>🔒</span><div><b>' + (S.historico ? 'Versión anterior (reemplazada)' : 'Informe firmado y bloqueado') + '</b><small>' + (S.historico ? 'Se conserva tal como se firmó.' : 'Para cambiar algo tocá «Modificar informe» y escribí el motivo.') + '</small></div>' + (S.historico ? '' : '<button class="btn chico" data-modif="1">Modificar</button>') + '</div>' : '') + (S.est.importado && !S.est.firmado ? tarjetaImportado() : '') + '<div class="' + (S.est.firmado ? 'bloq' : '') + '">' + f() + '</div>';
     if (S.pes === 'cierre') prepararLienzo();
+    animarEditor();
   }
+  /* animaciones cortas (idea de auto-animate): la tarjeta nueva entra, la quitada se va y el cambio de estación se nota */
+  var ANIM = { clave: null, ids: null };
+  function sinMovimiento() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function animarEditor() {
+    var ed = $('#editor'), cards = $$('#editor .tarjeta[data-hid]'), ids = cards.map(function (c) { return c.dataset.hid; });
+    var clave = S.est.id + '|' + S.pes + '|' + (S.pes === 'segmento' ? S.seg : '');
+    if (!sinMovimiento() && ANIM.ids) {
+      if (ANIM.clave === clave) cards.forEach(function (c) { if (ANIM.ids.indexOf(c.dataset.hid) < 0) c.classList.add('entra'); });
+      else if (ANIM.clave && ANIM.clave.split('|')[0] === S.est.id) { ed.classList.remove('cambia'); void ed.offsetWidth; ed.classList.add('cambia'); }
+    }
+    ANIM.clave = clave; ANIM.ids = ids;
+  }
+  function agregarHallazgo(k, seg) {
+    var id = uid();
+    S.seg = seg; S.pes = 'segmento';
+    S.est.hallazgos.push({ id: id, tipo: k, seg: seg, d: {} }); if (k === 'barrett' || k === 'hernia') sincronizarReparos(); delete S.est.vistos[seg]; if (seg === 'ileon') S.est.calidad.ileon = 'si';
+    cambio(); return id;
+  }
+
+  /* ---------- atajos de teclado y buscador rápido (ideas de hotkeys-js y cmdk) ---------- */
+  var ES_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  var TECLA_K = ES_MAC ? '⌘K' : 'Ctrl+K';
+  function sinTilde(x) { return String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function verAtajos() {
+    if (document.querySelector('.velo.rapido')) return;
+    var f = function (k, t) { return '<tr><td>' + k + '</td><td>' + t + '</td></tr>'; };
+    var v = dialogo('<h3>Atajos de teclado</h3><table class="atajos-tabla">' +
+      f('<kbd>N</kbd>', 'Normal y seguir a la próxima estación (si ya tiene hallazgos, solo sigue)') +
+      f('<kbd>→</kbd> <kbd>←</kbd>', 'Estación siguiente o anterior, sin marcar nada') +
+      f('<kbd>1</kbd> a <kbd>4</kbd>', 'Válvula de Hill I a IV (en Cardias, VEDA)') +
+      f('<kbd>' + TECLA_K + '</kbd> o <kbd>/</kbd>', 'Buscar un hallazgo o una estación y agregarlo') +
+      f('<kbd>?</kbd>', 'Esta ayuda') + f('<kbd>Esc</kbd>', 'Cerrar el buscador o esta ayuda') +
+      '</table><p class="meta">Mientras escribís en una casilla, las letras van a la casilla: los atajos no actúan (salvo ' + TECLA_K + ').</p><p style="text-align:right"><button class="btn" data-cerrar="1">Cerrar</button></p>');
+    v.classList.add('rapido');
+  }
+  function opcionesBuscador() {
+    var segs = L.SEG[S.est.tipo], cur = S.pes === 'segmento' ? S.seg : null, ops = [];
+    var orden = segs.filter(function (x) { return x.id === cur; }).concat(segs.filter(function (x) { return x.id !== cur; }));
+    orden.forEach(function (sg) { L.tiposPara(S.est.tipo, sg.id).forEach(function (k) { var t = L.TIPOS[k]; ops.push({ a: 'add', k: k, seg: sg.id, n: t.n, sub: (sg.id === cur ? 'Agregar acá · ' : 'Agregar en ') + sg.n, aqui: sg.id === cur, txt: sinTilde(t.n + ' ' + sg.n + ' ' + sg.c) }); }); });
+    segs.forEach(function (sg) { ops.push({ a: 'ir', seg: sg.id, n: sg.n, sub: 'Ir a la estación', txt: sinTilde(sg.n + ' ' + sg.c + ' ' + sg.g + ' estacion') }); });
+    [['paciente', '1 · Paciente'], ['calidad', '2 · Calidad'], ['cierre', '4 · Cierre y firma']].forEach(function (p) { ops.push({ a: 'pes', pes: p[0], n: p[1], sub: 'Ir a la solapa', txt: sinTilde(p[1] + ' solapa firma') }); });
+    return ops;
+  }
+  function buscarOps(q) {
+    var ops = opcionesBuscador(), pal = sinTilde(q).split(/\s+/).filter(Boolean);
+    if (!pal.length) return ops.filter(function (o) { return o.aqui; }).concat(ops.filter(function (o) { return o.a === 'ir'; })).slice(0, 8);
+    var r = ops.filter(function (o) { return pal.every(function (w) { return o.txt.indexOf(w) >= 0; }); });
+    r.forEach(function (o, i) { var nom = sinTilde(o.n); o.p = (nom.indexOf(pal[0]) === 0 || nom.indexOf(' ' + pal[0]) >= 0 ? 0 : 2) + (o.aqui ? 0 : 1) + (o.a === 'add' ? 0 : (nom.indexOf(pal[0]) >= 0 ? 0 : 3)) + i / 1000; });
+    return r.sort(function (a, b) { return a.p - b.p; }).slice(0, 8);
+  }
+  function abrirBuscador() {
+    if (document.querySelector('.velo.rapido')) return;
+    var v = dialogo('<div class="bq"><input id="bqTxt" type="search" autocomplete="off" spellcheck="false" placeholder="Buscar hallazgo o estación (ej.: barrett, antro pólipo)" aria-label="Buscar hallazgo o estación"><div class="bq-lista" id="bqLista" role="listbox"></div><p class="meta bq-pie">↑ ↓ elegir · Enter agregar o ir · Esc cerrar</p></div>');
+    v.classList.add('rapido');
+    var inp = v.querySelector('#bqTxt'), lista = v.querySelector('#bqLista'), res = [], sel = 0;
+    function pintar() {
+      res = buscarOps(inp.value); if (sel >= res.length) sel = 0;
+      lista.innerHTML = res.length ? res.map(function (o, i) { return '<button type="button" class="bq-op' + (i === sel ? ' sel' : '') + '" role="option" aria-selected="' + (i === sel) + '" data-bq="' + i + '"><span class="bq-ic">' + (o.a === 'add' ? '+' : '→') + '</span><span><b>' + esc(o.n) + '</b><small>' + esc(o.sub) + '</small></span></button>'; }).join('')
+        : '<p class="meta" style="padding:8px">No hay nada con «' + esc(inp.value) + '». Probá con otra palabra (por ejemplo: úlcera, pólipo, hernia).</p>';
+    }
+    function elegir(i) {
+      var o = res[i]; if (!o) return; v.remove();
+      if (o.a === 'add') { var id = agregarHallazgo(o.k, o.seg); irMovil('colEditor'); var c = document.querySelector('#editor .tarjeta[data-hid="' + id + '"]'); if (c) { var bar = $('.barra'), arriba = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0; window.scrollTo({ top: Math.max(0, c.getBoundingClientRect().top + window.scrollY - arriba - 12), behavior: sinMovimiento() ? 'auto' : 'smooth' }); toast(L.TIPOS[o.k].n + ' agregado en ' + L.segNombre(o.seg) + '.'); } }
+      else if (o.a === 'ir') { S.seg = o.seg; S.pes = 'segmento'; pintarLinea(); pintarEditor(); irMovil('colEditor'); window.scrollTo({ top: 0 }); }
+      else { S.pes = o.pes; pintarEditor(); irMovil('colEditor'); window.scrollTo({ top: 0 }); }
+    }
+    inp.addEventListener('input', function () { sel = 0; pintar(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(sel + 1, res.length - 1); pintar(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(sel - 1, 0); pintar(); }
+      else if (e.key === 'Enter') { e.preventDefault(); elegir(sel); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); v.remove(); }
+    });
+    v.addEventListener('click', function (e) { var b = e.target.closest('[data-bq]'); if (b) { e.stopPropagation(); elegir(+b.dataset.bq); } });
+    pintar(); inp.focus();
+  }
+  function escribiendo(el) { return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable); }
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); abrirBuscador(); return; }
+    if (e.key === 'Escape') { var vr = document.querySelector('.velo.rapido'); if (vr) { vr.remove(); e.preventDefault(); } return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || e.repeat) return;
+    if (escribiendo(document.activeElement) || document.querySelector('.velo') || !$('#editor')) return;
+    var k = e.key;
+    if (k === '/') { e.preventDefault(); abrirBuscador(); return; }
+    if (k === '?') { e.preventDefault(); verAtajos(); return; }
+    if (S.pes !== 'segmento' || sinCuenta()) return;
+    var segs = L.SEG[S.est.tipo], i = segs.map(function (x) { return x.id; }).indexOf(S.seg);
+    if (k === 'n' || k === 'N') { var b = $('#editor .btn.prim[data-marcar]'); if (b) { e.preventDefault(); b.click(); } return; }
+    if ((k === 'ArrowRight' || k === 'ArrowLeft') && i >= 0) { var j = i + (k === 'ArrowRight' ? 1 : -1); if (segs[j]) { e.preventDefault(); S.seg = segs[j].id; pintarLinea(); pintarEditor(); window.scrollTo({ top: 0 }); } return; }
+    if (/^[1-4]$/.test(k) && S.est.tipo === 'eda' && S.seg === 'cardias') { var ch = $$('#editor [data-ck="retro.hill"]').filter(function (x) { return x.textContent.trim() === ['I', 'II', 'III', 'IV'][+k - 1]; })[0]; if (ch) { e.preventDefault(); ch.click(); } }
+  });
 
   /* ---------- informe médico ---------- */
   function alertaHTML(a) { var ic = { err: '!', warn: '!', info: 'i' }[a.tipo]; return '<div class="alert ' + a.tipo + '"><span class="ic">' + ic + '</span><div>' + esc(a.txt) + (a.donde ? '<small>' + esc(a.donde) + (a.n > 1 ? ' · en ' + a.n + ' hallazgos' : '') + '</small>' : '') + '</div></div>'; }
@@ -419,7 +556,11 @@
     h += '<h4>Descripción</h4><table>';
     L.SEG[e.tipo].forEach(function (s) {
       var hs = ev.hallazgos.filter(function (x) { return x.seg === s.id && !x.incompleto; });
-      var txt = hs.length ? hs.map(function (x) { return '<span class="nivel n' + x.nivel + '"></span>' + esc(x.tecnico); }).join('<br>') : (e.vistos[s.id] ? esc(NORMAL[s.id]) : s.id === 'ileon' && ev.ileonNoCanulado ? 'No canulado.' : '<span style="color:var(--n3)">No evaluado</span>');
+      var txt = hs.length ? hs.map(function (x) { return '<span class="nivel n' + x.nivel + '"></span>' + esc(x.tecnico); }).join('<br>') : (e.vistos[s.id] ? esc((ev.textoNormal || {})[s.id] || NORMAL[s.id]) : s.id === 'ileon' && ev.ileonNoCanulado ? 'No canulado.' : '<span style="color:var(--n3)">No evaluado</span>');
+      /* las distancias y la retrovisión se ven siempre, aunque el hallazgo de esa estación todavía esté incompleto */
+      var yaNormal = !hs.length && e.vistos[s.id];
+      if (!yaNormal && s.id === 'uge' && ev.reparos && ev.reparos.txt) txt = esc(ev.reparos.txt) + '<br>' + (hs.length || !e.hallazgos.some(function (y) { return y.seg === s.id; }) ? txt : '<span style="color:var(--n3)">Hallazgo sin completar</span>');
+      if (!yaNormal && s.id === 'cardias' && ev.retroTxt) txt = esc(ev.retroTxt) + '<br>' + (hs.length || !e.hallazgos.some(function (y) { return y.seg === s.id; }) ? txt : '<span style="color:var(--n3)">Hallazgo sin completar</span>');
       h += '<tr><th style="width:32%">' + esc(s.n) + '</th><td>' + txt + '</td></tr>';
     });
     h += '</table>';
@@ -810,7 +951,7 @@
       if (S.est.paciente.nombre && !esEjemplo(S.est) && !S.est.firmado) guardarEnLista();
       e = nuevo(r.tipo, r.paciente);
       Object.keys(r.calidad).forEach(function (k) { e.calidad[k] = r.calidad[k]; });
-      e.vistos = r.vistos; e.hallazgos = r.hallazgos;
+      e.vistos = r.vistos; e.hallazgos = r.hallazgos; if (r.uge) e.uge = r.uge; if (r.retro) e.retro = r.retro;
       Object.keys(r.cierre).forEach(function (k) { e.cierre[k] = r.cierre[k]; });
       if (e.cierre.control) e.cierre.control.usar = 'medico';
       e.fotos = (lect.fotos || []).slice(0, MAX_FOTOS); e.marcas = [];
@@ -821,7 +962,7 @@
       paso('Pasando el desarrollo por la IA de Chrome…');
       return LUMEN_IMPORTAR.pulirConIA(e.cierre.desarrollo || '').then(function (txt) { if (txt) { e.importado.original = e.cierre.desarrollo; e.cierre.desarrollo = txt; e.importado.ia = 'IA de Chrome (en este equipo)'; } });
     }).then(function () {
-      importando = false; v.remove(); S.est = e; S.seg = null; S.pes = 'paciente'; S.ia = { estado: '', texto: '' }; S.historico = false;
+      importando = false; v.remove(); S.est = e; if (e.tipo === 'eda') sincronizarReparos(); S.seg = null; S.pes = 'paciente'; S.ia = { estado: '', texto: '' }; S.historico = false;
       cambio(); irMovil('colEditor'); window.scrollTo({ top: 0, behavior: 'smooth' });
       toast('Informe importado: revisá la tarjeta de arriba antes de firmar.');
     }, function (err) {
@@ -1094,7 +1235,7 @@
   /* ---------- ejemplos (pacientes ficticios) ---------- */
   function todosVistos(t) { var v = {}; L.SEG[t].forEach(function (s) { v[s.id] = 1; }); return v; }
   var EJEMPLOS = [
-    { t: 'VEDA · úlcera con vaso visible y H. pylori', f: function () { var e = nuevo('eda', { nombre: 'Paciente de ejemplo A', edad: 58, sexo: 'M', indicacion: 'Melena y anemia aguda (Hb 8,9 g/dl). Consumo de AINE.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'g700', urgente: 'si', antiag: 'no' }); e.calidad = { visual: 'buena', retro: 'si', tiempo: 14 }; e.vistos = todosVistos('eda'); e.hallazgos = [{ id: uid(), tipo: 'ulcera', seg: 'bulbo', d: { mm: 14, forrest: 'IIa', bordes: 'reg', hemo: 'dual' } }, { id: uid(), tipo: 'gastropatia', seg: 'antro', d: { kimura: 'C2', hp: 'pos', sydney: 'si', zona: ['atrofia'], signos: ['nodular'] } }, { id: uid(), tipo: 'gastropatia', seg: 'cuerpo', d: { zona: ['mi'], bxr: ['histo'] } }, { id: uid(), tipo: 'hernia', seg: 'uge', d: { cm: 3, hill: 'III' } }]; return e; } },
+    { t: 'VEDA · úlcera con vaso visible y H. pylori', f: function () { var e = nuevo('eda', { nombre: 'Paciente de ejemplo A', edad: 58, sexo: 'M', indicacion: 'Melena y anemia aguda (Hb 8,9 g/dl). Consumo de AINE.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'g700', urgente: 'si', antiag: 'no' }); e.uge = { z: '37', uge: '37', hiato: '40' }; e.retro = { hill: 'III', cameron: 'no' }; e.calidad = { visual: 'buena', retro: 'si', tiempo: 14 }; e.vistos = todosVistos('eda'); e.hallazgos = [{ id: uid(), tipo: 'ulcera', seg: 'bulbo', d: { mm: 14, forrest: 'IIa', bordes: 'reg', hemo: 'dual' } }, { id: uid(), tipo: 'gastropatia', seg: 'antro', d: { kimura: 'C2', hp: 'pos', sydney: 'si', zona: ['atrofia'], signos: ['nodular'] } }, { id: uid(), tipo: 'gastropatia', seg: 'cuerpo', d: { zona: ['mi'], bxr: ['histo'] } }, { id: uid(), tipo: 'hernia', seg: 'uge', d: {} }]; return e; } },
     { t: 'VCC · lesión serrada y adenoma de 12 mm', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo B', edad: 62, sexo: 'F', indicacion: 'Rastreo de cáncer colorrectal, riesgo promedio.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700', tec: ['bli'], prep: 'peg2', tolera: 'buena', famCCR: 'no' }); e.calidad = { boston: { d: 2, t: 3, i: 3 }, ciego: 'si', ileon: 'si', retro: 'si', retirada: 9 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 8, n: 1, paris: '0-IIa', nice: '1', wasp: ['nube', 'borde'], moco: 'si', imp: 'ssl', res: 'fria', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'polipo', seg: 'sigma', d: { mm: 12, n: 1, paris: '0-Isp', nice: '2', jnet: '2A', imp: 'adenoma', res: 'caliente', completa: 'si', recup: 'si' } }, { id: uid(), tipo: 'diverticulos', seg: 'sigma', d: { grado: 'mod', compl: 'no' } }, { id: uid(), tipo: 'hemorroides', seg: 'anal', d: { gol: 'II' } }]; return e; } },
     { t: 'VCC · LST-NG pseudodeprimida (para ver la segunda mirada)', f: function () { var e = nuevo('vcc', { nombre: 'Paciente de ejemplo C', edad: 71, sexo: 'M', indicacion: 'Test de sangre oculta positivo.', endoscopista: 'Endoscopista de ejemplo', consentimiento: 'si', sedacion: 'propofol', equipo: 'c700z', tec: ['bli', 'zoom'] }); e.calidad = { boston: { d: 2, t: 2, i: 3 }, ciego: 'si', retro: 'si', retirada: 5 }; e.vistos = todosVistos('vcc'); e.hallazgos = [{ id: uid(), tipo: 'polipo', seg: 'transv', d: { mm: 28, n: 1, paris: '0-IIc', lst: 'NGPD', nice: '2', jnet: '2B', imp: 'adenoma', res: 'emrf', completa: 'dudosa', recup: 'si', tatuaje: 'no' } }, { id: uid(), tipo: 'polipo', seg: 'asc', d: { mm: 11, n: 1, paris: '0-IIa', nice: '1', imp: 'hp', res: 'fria', recup: 'si' } }]; return e; } }
   ];
@@ -1116,7 +1257,7 @@
       S.ayudaVer = S.ayudaVer || {};
       var ab = !S.ayudaVer[d.ayuda]; S.ayudaVer[d.ayuda] = ab;
       t.classList.toggle('on', ab); t.setAttribute('aria-expanded', ab ? 'true' : 'false');
-      var cp = t.closest('.campo'), sm = cp && cp.querySelector('.ayuda'); if (sm) sm.classList.toggle('ver', ab);
+      var sm = ayudaDe(t); if (sm) { sm.classList.remove('flota'); sm.style.width = sm.style.left = sm.style.top = ''; sm.classList.toggle('ver', ab); }
       return;
     }
     if (d.t && t.parentNode.id === 'tipo') {
@@ -1126,6 +1267,8 @@
       S.seg = null; cambio(); return;
     }
     if (d.mov) { irMovil(d.mov); return; }
+    if (d.buscar) { abrirBuscador(); return; }
+    if (d.atajos) { verAtajos(); return; }
     if (d.ctrl && !S.est.firmado) {
       var ct = S.est.cierre.control || {};
       if (d.ctrl === 'app') ct.usar = 'app';
@@ -1146,14 +1289,20 @@
     if (d.ir) { S.pes = d.ir; if (marco) cambio(); else pintarEditor(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (d.normal) { if (S.est.hallazgos.some(function (h) { return h.seg === S.seg; })) { toast('Quitá los hallazgos para marcarla normal.'); return; } S.est.vistos[S.seg] = S.est.vistos[S.seg] ? 0 : 1; if (S.seg === 'ileon' && S.est.vistos.ileon) S.est.calidad.ileon = 'si'; cambio(); return; }
     if (d.nocan) { if (S.est.hallazgos.some(function (h) { return h.seg === 'ileon'; })) { toast('Quitá los hallazgos del íleon para marcarlo no canulado.'); return; } if (S.est.calidad.ileon === 'no') S.est.calidad.ileon = ''; else { S.est.calidad.ileon = 'no'; delete S.est.vistos.ileon; } cambio(); return; }
-    if (d.add) { S.est.hallazgos.push({ id: uid(), tipo: d.add, seg: S.seg, d: {} }); delete S.est.vistos[S.seg]; if (S.seg === 'ileon') S.est.calidad.ileon = 'si'; cambio(); return; }
-    if (d.borrar) { S.est.hallazgos = S.est.hallazgos.filter(function (h) { return h.id !== d.borrar; }); cambio(); return; }
+    if (d.add) { agregarHallazgo(d.add, S.seg); return; }
+    if (d.borrar) {
+      var quitar = function () { S.est.hallazgos = S.est.hallazgos.filter(function (h) { return h.id !== d.borrar; }); cambio(); };
+      var tj = t.closest('.tarjeta');
+      if (tj && !S.est.firmado && !sinCuenta() && !sinMovimiento()) { tj.style.height = tj.offsetHeight + 'px'; void tj.offsetHeight; tj.classList.add('sale'); setTimeout(quitar, 200); } else quitar();
+      return;
+    }
     if (d.h && d.c) {
       var h = S.est.hallazgos.filter(function (x) { return x.id === d.h; })[0];
       if (d.m) { var a = (h.d[d.c] || []).slice(), i = a.indexOf(d.v); if (i >= 0) a.splice(i, 1); else a.push(d.v); h.d[d.c] = a; }
       else h.d[d.c] = h.d[d.c] === d.v ? '' : d.v;
       cambio(); return;
     }
+    if (d.ck && /^retro\./.test(d.ck) && !S.est.hallazgos.some(function (x) { return x.seg === 'cardias'; })) S.est.vistos.cardias = 1;
     if (d.ck) { var val = getP(d.ck), nv = (String(val) === d.v) ? '' : (d.ck === 'rastreoMeses' ? +d.v : d.v); setP(d.ck, nv); if (d.ck === 'guia') AJ.guia = nv || 'esge'; if (d.ck === 'rastreoMeses') AJ.rastreoMeses = nv || 120; escribir(CLAVE_AJ, AJ); cambio(); return; }
     if (d.mk) { var arr = (getP(d.mk) || []).slice(), j = arr.indexOf(d.v); if (j >= 0) arr.splice(j, 1); else arr.push(d.v); setP(d.mk, arr); cambio(); return; }
     if (d.foto !== undefined) { S.est.fotos.splice(+d.foto, 1); if (S.est.marcas) S.est.marcas.splice(+d.foto, 1); cambio(); return; }
@@ -1187,6 +1336,24 @@
     if (d.ia === 'pegar') { var tx = ($('#iaPegar') || {}).value || ''; if (tx.trim().length < 10) { toast('Pegá primero la respuesta.'); return; } S.est.ia = { texto: limpiarIA(tx), fuente: S.ia.fuente || 'IA de Google', cuando: Date.now() }; guardarIA(); toast('Opinión de IA guardada: sale en el informe y en el PDF.'); return; }
     if (d.ia === 'quitar') { delete S.est.ia; guardarIA(); return; }
   });
+  /* el «?» se abre al pasar el mouse por encima (en la computadora) y se cierra al salir, salvo que lo hayas dejado abierto con un clic */
+  function ayudaDe(q) { var cp = q.closest('.campo, .segcab'); return cp && cp.querySelector('.ayuda'); }
+  var conMouse = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : { matches: false };
+  /* al pasar el mouse sale un globito flotante al lado del «?» (no corre nada de lugar); con un clic queda abierto dentro de la tarjeta */
+  document.addEventListener('mouseover', function (e) {
+    var q = e.target.closest && e.target.closest('.q-ayuda'); if (!q || !conMouse.matches) return;
+    var sm = ayudaDe(q); if (!sm || sm.classList.contains('ver')) return;
+    var r = q.getBoundingClientRect(), an = Math.min(360, window.innerWidth - 20);
+    sm.classList.add('flota'); sm.style.width = an + 'px'; sm.style.left = Math.max(10, Math.min(r.left - 12, window.innerWidth - an - 10)) + 'px';
+    var alto = sm.getBoundingClientRect().height, H = window.innerHeight, top = r.bottom + 8;
+    if (top + alto > H - 10) top = r.top - 8 - alto; /* no entra abajo: va arriba del «?» */
+    top = Math.max(10, Math.min(top, H - 10 - alto)); /* y siempre dentro de la pantalla */
+    sm.style.top = top + 'px';
+  });
+  document.addEventListener('mouseout', function (e) {
+    var q = e.target.closest && e.target.closest('.q-ayuda'); if (!q || (e.relatedTarget && q.contains(e.relatedTarget))) return;
+    var sm = ayudaDe(q); if (sm && sm.classList.contains('flota')) { sm.classList.remove('flota'); sm.style.width = sm.style.left = sm.style.top = ''; }
+  });
   document.addEventListener('input', function (e) {
     var t = e.target, d = t.dataset;
     if (d.k) {
@@ -1205,8 +1372,18 @@
   document.addEventListener('change', function (e) {
     if (e.target.dataset && e.target.dataset.num && e.target.dataset.h) {
       var mh = String(e.target.value).replace(',', '.').match(/\d+(\.\d+)?/), lh = mh ? mh[0] : '';
-      if (lh !== e.target.value) { e.target.value = lh; var hh = S.est.hallazgos.filter(function (x) { return x.id === e.target.dataset.h; })[0]; if (hh) { hh.d[e.target.dataset.c] = lh; cambio(); } if (!lh) toast('Escribí solo el número (por ejemplo 8).'); }
+      var hh = S.est.hallazgos.filter(function (x) { return x.id === e.target.dataset.h; })[0];
+      if (lh !== e.target.value) { e.target.value = lh; if (!lh) toast('Escribí solo el número (por ejemplo 8).'); }
+      /* al terminar de escribir se actualizan la tarjeta («Faltan…») y el renglón en rojo, sin perder el Tab */
+      if (hh) { hh.d[e.target.dataset.c] = lh; repintarConFoco(); }
       return;
+    }
+    if (e.target.dataset && e.target.dataset.h && e.target.dataset.c && e.target.tagName === 'TEXTAREA') { repintarConFoco(); return; }
+    if (e.target.dataset && /^uge\.(z|uge|hiato)$/.test(e.target.dataset.k || '')) {
+      var mu = String(e.target.value).replace(',', '.').match(/\d+(\.\d+)?/), lu = mu ? mu[0] : '';
+      if (lu !== e.target.value) { var habia = String(e.target.value).trim(); e.target.value = lu; setP(e.target.dataset.k, lu); if (!lu && habia) toast('Escribí solo el número, en cm (por ejemplo 38).'); }
+      /* se vuelve a pintar después de que el cursor pasó a la casilla siguiente (Tab), y se lo deja ahí */
+      sincronizarReparos(); repintarConFoco(); return;
     }
     if (e.target.dataset && /^(calidad\.(retirada|tiempo|fotos)|paciente\.edad)$/.test(e.target.dataset.k || '')) {
       var m = String(e.target.value).replace(',', '.').match(/\d+(\.\d+)?/), lim = e.target.value;

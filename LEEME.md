@@ -22,7 +22,34 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.13 (21-12-2026) · sin publicar
+## 0.3.15 (21-12-2026, sin publicar; incluye 0.3.14)
+Ideas tomadas de proyectos de GitHub con más de 1000 estrellas (solo la idea, código propio):
+- **Tarjetas que entran y salen** (idea de auto-animate): el hallazgo nuevo aparece con un destello corto, el que se quita se va deslizando y al cambiar de estación el editor se nota. Respeta «reducir movimiento» del sistema.
+- **Atajos de teclado** (idea de hotkeys-js): N = normal y seguir; → ← = estación siguiente o anterior sin marcar; 1 a 4 = Hill en Cardias; ? = ayuda de atajos. No actúan mientras se escribe en una casilla. En la estación hay una línea que los recuerda (no aparece en celular o tablet).
+- **Buscador rápido** (idea de cmdk): ⌘K / Ctrl+K o «/», o el botón «⌕ Buscar hallazgo o estación» arriba del catálogo. Escribís «barrett» o «antro pólipo» y con Enter se agrega en esa estación (primero la estación donde estás); también lleva a una estación o a una solapa.
+
+## 0.3.14 (21-12-2026) · sin publicar
+
+- **Unión GE con tres distancias desde la arcada dentaria**: línea Z (límite de la mucosa, histológico), unión gastroesofágica (límite anatómico, extremo superior de los pliegues gástricos) y pinzamiento diafragmático (el hiato del diafragma). Con eso la app calcula sola:
+  - **la hernia hiatal** = pinzamiento − UGE. Si da 2 cm o más agrega sola «Hernia hiatal» con esa medida; si después las distancias dan menos, la saca (solo si la agregó ella).
+  - **sospecha de Barrett** si la línea Z queda 1 cm o más por encima de la UGE: avisa y ofrece «Agregar Esófago de Barrett» con la Praga M ya puesta.
+  - avisa si una distancia es imposible (Z por debajo de la UGE, pinzamiento por encima, números fuera de 15-60 cm).
+- **Cardias (retrovisión)**: la válvula de Hill y las erosiones de Cameron se marcan ahí, no dentro de la hernia. Se informan una sola vez, en el Cardias. Con hernia, el Hill es obligatorio y dice dónde se marca.
+- Cargar las distancias o el Hill deja la estación como evaluada.
+- **«?» en cada dato** de esas dos estaciones y en el nombre de cada estación: en la computadora se abre un globito al pasar el mouse; en el celular, al tocarlo. Vale para todos los «?» de la app. Los «?» no frenan el Tab entre casillas.
+- PDF del médico: renglones «Unión gastroesofágica: desde la arcada dentaria…» y «Cardias: en retrovisión…»; la hernia muestra los cm calculados. Decimales con coma.
+- Informes viejos (Hill dentro de la hernia) se leen igual. Importar informe lee las distancias, el Hill y Cameron.
+- Ejemplo de VEDA con distancias (37 / 37 / 40) y Hill III.
+- Revisión HUMANOIDE, DISEÑO y FUNCIÓN antes de subir (21-12):
+  - Al escribir un número en un hallazgo (por ejemplo la Praga C) la tarjeta se actualiza sola («Faltan…» y el renglón rojo) sin perder el Tab.
+  - Las distancias se ven en el informe aunque la hernia esté sin completar; con el Barrett cargado no se repite «sospecha».
+  - Si quitás la hernia que se agregó sola, el recuadro ofrece «Agregar Hernia hiatal». Letras en una distancia: avisa.
+  - El globito del «?» siempre entra en la pantalla (medido en 13 tamaños, 21 globitos cada uno).
+  - **Tres columnas desde 981 px de ancho** (antes desde 1181): en la Mac y notebooks el informe ya no baja al final.
+- Prueba fija nueva: `pruebas/prueba-reparos.js` (26 casos).
+- Archivos que cambian: `motor.js`, `app.js`, `pdf.js`, `importar.js`, `estilos.css`.
+
+## 0.3.13 (21-12-2026) · publicada
 
 - **«Gastritis» a secas**: si no marcás atrofia ni metaplasia, el informe y el PDF dicen «Gastritis» (ya no «Gastritis · atrofia · metaplasia» ni «Kimura 0»). Ese nombre largo queda solo en el botón para agregar el hallazgo.
 - **Atrofia y metaplasia por región**: nuevo campo «En esta región se ve» (Atrofia / Metaplasia intestinal), que se marca en cada región donde aparezca (techo, antro…). El PDF dice «Gastritis con atrofia», «Gastritis con metaplasia intestinal» o las dos. Kimura-Takemoto sigue siendo una sola para todo el estómago (es la extensión). Si marcás atrofia en una región y Kimura dice «Sin atrofia», avisa.

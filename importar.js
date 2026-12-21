@@ -376,6 +376,18 @@
     if (ind.length) est.cierre.indicaciones = ind.join(' ');
     est.cierre.desarrollo = desarrollo;
     est.tipo = tipo;
+    /* Unión GE: distancias desde la arcada dentaria y retrovisión (0.3.14) */
+    if (tipo === 'eda') {
+      var dist = function (re) { var mm = x.match(re); if (!mm) return ''; var v = parseFloat(mm[mm.length - 1].replace(',', '.')); return v >= 15 && v <= 60 ? String(v) : ''; };
+      var ug = { z: dist(/linea z[^.;]{0,25}?(\d+(?:[.,]\d)?)\s*cm/), uge: dist(/(?:union (?:esofago ?gastrica|gastroesofagica|eg|ge)|\bueg\b|\buge\b)[^.;]{0,25}?(\d+(?:[.,]\d)?)\s*cm/), hiato: dist(/(?:pinzamiento|impronta diafragmatica|hiato diafragmatico)[^.;]{0,25}?(\d+(?:[.,]\d)?)\s*cm/) };
+      if (ug.z || ug.uge || ug.hiato) { est.uge = {}; ['z', 'uge', 'hiato'].forEach(function (k) { if (ug[k]) est.uge[k] = ug[k]; }); }
+      var hh0 = est.hallazgos.filter(function (h) { return h.tipo === 'hernia'; })[0];
+      if (hh0 && (hh0.d.hill || hh0.d.cameron)) { est.retro = {}; if (hh0.d.hill) est.retro.hill = hh0.d.hill; delete hh0.d.hill; }
+      var mh = x.match(/\bhill\s*(?:grado\s*)?(iv|iii|ii|i|[1-4])\b/);
+      if (mh && !(est.retro || {}).hill) { est.retro = est.retro || {}; est.retro.hill = ['', 'I', 'II', 'III', 'IV'][/\d/.test(mh[1]) ? +mh[1] : { i: 1, ii: 2, iii: 3, iv: 4 }[mh[1]]]; }
+      if (/cameron/.test(x) && !/sin (erosiones de )?cameron/.test(x)) { est.retro = est.retro || {}; est.retro.cameron = 'si'; }
+      if (hh0 && est.uge && est.uge.uge && est.uge.hiato) delete hh0.d.cm;
+    }
     if (!p.indicacion) est.dudas.push({ txt: 'El informe no trae la indicación del estudio.', pes: 'paciente' });
     if (!p.edad) est.dudas.push({ txt: 'Falta la edad' + (p.sexo ? '' : ' y el sexo') + ' del paciente.', pes: 'paciente' });
     return est;

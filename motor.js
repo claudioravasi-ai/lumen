@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.13';
+  var VERSION = '0.3.15';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -65,9 +65,7 @@ var LUMEN = (function () {
         { k: 'seattle', l: 'Biopsias Seattle (4 cuadrantes c/2 cm)', t: 'chips', req: 1, ops: SN }] },
     hernia: { e: 'eda', n: 'Hernia hiatal / válvula', ic: '⌓', segs: ['uge', 'cardias'],
       campos: [
-        { k: 'cm', l: 'Longitud axial', t: 'num', u: 'cm', req: 1 },
-        { k: 'hill', l: 'Válvula de Hill', t: 'chips', req: 1, ops: [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV']] },
-        { k: 'cameron', l: 'Erosiones de Cameron', t: 'chips', ops: SN }] },
+        { k: 'cm', l: 'Longitud axial', t: 'num', u: 'cm', req: 1 }] },
     varices_e: { e: 'eda', n: 'Várices esofágicas', ic: '≋', segs: ['esof_inf', 'esof_med', 'uge'],
       campos: [
         { k: 'paquet', l: 'Clasificación de Paquet', t: 'chips', req: 1, ops: [['I', 'I · mínima protrusión, rectas, 1 cuadrante o telangiectasias'], ['II', 'II · moderada protrusión, 2 cuadrantes, rectas o en rosario'], ['III', 'III · 3 cuadrantes, tortuosas, hasta la mitad de la luz'], ['IV', 'IV · 4 cuadrantes, gruesas, más de la mitad de la luz']] },
@@ -232,7 +230,7 @@ var LUMEN = (function () {
     gastropatia: ['kimura', 'eggim', 'hp', 'sydney', 'factores'],
     esofagitis: ['la'],
     barrett: ['C', 'M', 'disp', 'visible', 'seattle'],
-    hernia: ['cm', 'hill', 'cameron'],
+    hernia: ['cm'],
     varices_e: ['paquet', 'rojos', 'sangrado', 'lig'],
     eoe: ['E', 'R', 'Ex', 'F', 'S', 'bx'],
     celiaca: ['bx'],
@@ -266,13 +264,52 @@ var LUMEN = (function () {
     (UNA_VEZ[h.tipo] || []).forEach(function (k) { var id = duenoCampo(est, k, h.tipo); if (!id || id === h.id) return; var o = est.hallazgos.filter(function (x) { return x.id === id; })[0]; if (o && o.d) d[k] = o.d[k]; else delete d[k]; });
     return d;
   }
+  /* Reparos de la unión (pedido de Claudio, 21-12): distancias desde la arcada dentaria.
+     Línea Z = límite de la mucosa (histológico) · UGE = límite anatómico (extremo superior de los pliegues gástricos) ·
+     pinzamiento = hiato del diafragma. Hernia = pinzamiento − UGE (≥ 2 cm). Barrett sospechado = UGE − línea Z (≥ 1 cm, Praga). */
+  function reparos(est) {
+    var u = est.uge || {}, z = num(u.z), g = num(u.uge), hi = num(u.hiato), ok = function (x) { return x !== null && x >= 15 && x <= 60; };
+    var r = { z: ok(z) ? z : null, uge: ok(g) ? g : null, hiato: ok(hi) ? hi : null, hernia: null, barrett: null, txt: '', alertas: [] };
+    [['z', z, 'línea Z'], ['uge', g, 'unión gastroesofágica'], ['hiato', hi, 'pinzamiento diafragmático']].forEach(function (x) { if (x[1] !== null && !ok(x[1])) r.alertas.push({ tipo: 'warn', txt: 'Distancia de la ' + x[2] + ' (' + x[1] + ' cm) fuera de lo esperable: se mide desde la arcada dentaria (suele estar entre 30 y 45 cm).' }); });
+    var red = function (x) { return Math.round(x * 10) / 10; }, cmT = function (x) { return String(x).replace('.', ','); };
+    if (r.uge !== null && r.hiato !== null) {
+      if (r.hiato < r.uge) r.alertas.push({ tipo: 'warn', txt: 'El pinzamiento diafragmático (' + r.hiato + ' cm) quedó por encima de la UGE (' + r.uge + ' cm): revisá las distancias.' });
+      else r.hernia = red(r.hiato - r.uge);
+    }
+    if (r.z !== null && r.uge !== null) {
+      if (r.z > r.uge + 0.5) r.alertas.push({ tipo: 'warn', txt: 'La línea Z (' + r.z + ' cm) quedó por debajo de la UGE (' + r.uge + ' cm): no es posible, revisá las distancias.' });
+      else if (r.uge - r.z >= 1) r.barrett = red(r.uge - r.z);
+    }
+    var p = [];
+    if (r.z !== null) p.push('línea Z a ' + cmT(r.z) + ' cm'); if (r.uge !== null) p.push('unión gastroesofágica a ' + cmT(r.uge) + ' cm'); if (r.hiato !== null) p.push('pinzamiento diafragmático a ' + cmT(r.hiato) + ' cm');
+    var conHernia = (est.hallazgos || []).some(function (h) { return h.tipo === 'hernia'; });
+    if (p.length) {
+      r.txt = 'Desde la arcada dentaria: ' + p.join(', ') + '.';
+      /* si la hernia está cargada como hallazgo, su renglón ya la dice: acá no se repite */
+      if (r.hernia !== null && !conHernia) r.txt += r.hernia >= 2 ? ' Hernia hiatal por deslizamiento de ' + cmT(r.hernia) + ' cm.' : ' Sin hernia hiatal (' + cmT(r.hernia) + ' cm entre la UGE y el pinzamiento).';
+      var conBarrett = (est.hallazgos || []).some(function (h) { return h.tipo === 'barrett'; });
+      if (r.barrett !== null) r.txt += ' Línea Z ' + cmT(r.barrett) + ' cm por encima de la UGE' + (conBarrett ? '.' : ': segmento de mucosa columnar (sospecha de esófago de Barrett).');
+      else if (r.z !== null && r.uge !== null && r.alertas.length === 0) r.txt += ' Línea Z coincidente con la UGE.';
+    }
+    if (r.barrett !== null && !(est.hallazgos || []).some(function (h) { return h.tipo === 'barrett'; })) r.alertas.push({ tipo: 'warn', txt: 'Línea Z ' + cmT(r.barrett) + ' cm por encima de la UGE: sospecha de esófago de Barrett. Cargá «Esófago de Barrett» (Praga C y M) y tomá biopsias Seattle.' });
+    return r;
+  }
+  function retroTxt(est) {
+    var t = est.retro || {}, hill = t.hill || ((est.hallazgos || []).filter(function (h) { return h.tipo === 'hernia' && h.d.hill; })[0] || { d: {} }).d.hill, cam = t.cameron || ((est.hallazgos || []).filter(function (h) { return h.tipo === 'hernia' && h.d.cameron; })[0] || { d: {} }).d.cameron;
+    if (!hill && !cam) return '';
+    return 'En retrovisión: ' + (hill ? 'válvula de Hill grado ' + hill : '') + (hill && cam ? ', ' : '') + (cam === 'si' ? 'con erosiones de Cameron' : cam === 'no' ? 'sin erosiones de Cameron' : '') + '.';
+  }
+
   function faltantes(h, est) {
     var t = TIPOS[h.tipo], f = [];
     if (!t) return f;
+    /* la válvula de Hill se mira en retrovisión: se marca en el Cardias (informes viejos la traen dentro de la hernia) */
+    if (h.tipo === 'hernia' && (!est || duenoCampo(est, 'cm', 'hernia') === h.id) && !h.d.hill && !((est || {}).retro || {}).hill && !(est && (est.hallazgos || []).some(function (x) { return x.tipo === 'hernia' && x.d.hill; }))) f.push('Válvula de Hill (en Cardias · retrovisión)');
     t.campos.forEach(function (c) {
       if (!c.req) return;
       if (est && esUnaVez(h.tipo, c.k) && duenoCampo(est, c.k, h.tipo) !== h.id) return; /* ya se pregunta en otra región */
       if (c.k === 'paquet' && h.d.tam) return; /* informe viejo con tamaño en mm */
+      if (h.tipo === 'hernia' && c.k === 'cm' && est && reparos(est).hernia !== null) return; /* sale de las distancias de la Unión GE */
       var v = h.d[c.k];
       if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) f.push(c.l);
     });
@@ -354,11 +391,15 @@ var LUMEN = (function () {
     return r;
   };
 
-  EV.hernia = function (d) {
+  EV.hernia = function (d, ctx) {
+    var rp = (ctx && ctx.rep) || {}, rt = (ctx && ctx.retro) || {};
+    d = { cm: rp.hernia !== null && rp.hernia !== undefined ? rp.hernia : d.cm, hill: rt.hill || d.hill, cameron: rt.cameron || d.cameron };
     var cm = num(d.cm), r = R({ refs: ['Hill'] });
     var hay = cm !== null && cm >= 2;
-    r.titulo = hay ? 'Hernia hiatal por deslizamiento de ' + cm + ' cm' : 'Válvula gastroesofágica Hill ' + d.hill;
-    r.tecnico = (hay ? 'Hernia hiatal por deslizamiento de ' + cm + ' cm. ' : 'Sin hernia hiatal significativa (' + (cm === null ? '?' : cm) + ' cm). ') + 'Válvula de Hill grado ' + d.hill + '.';
+    var cmc = cm === null ? '?' : String(cm).replace('.', ',');
+    r.titulo = hay ? 'Hernia hiatal por deslizamiento de ' + cmc + ' cm' : 'Válvula gastroesofágica Hill ' + d.hill;
+    r.tecnico = (hay ? 'Hernia hiatal por deslizamiento de ' + cmc + ' cm' + (rp.hernia !== null && rp.hernia !== undefined ? ', medida entre la UGE y el pinzamiento diafragmático' : '') + '.' : 'Sin hernia hiatal significativa (' + cmc + ' cm).');
+    /* la válvula de Hill y Cameron se informan en el Cardias (retrovisión), no se repiten acá */
     r.nivel = hay || d.hill === 'III' || d.hill === 'IV' ? 1 : 0;
     r.dx = hay ? 'Hernia hiatal' : (d.hill === 'III' || d.hill === 'IV' ? 'Válvula antirreflujo incompetente' : 'Unión gastroesofágica competente');
     r.paciente = hay ? 'Una pequeña parte del estómago sube por encima del diafragma (hernia de hiato).' : 'La válvula entre el esófago y el estómago ' + (d.hill === 'III' || d.hill === 'IV' ? 'cierra menos de lo ideal.' : 'cierra bien.');
@@ -909,7 +950,10 @@ var LUMEN = (function () {
     (est.hallazgos || []).forEach(function (h) { ctx.tipos[h.tipo] = true; });
     var gas = (est.hallazgos || []).filter(function (h) { return h.tipo === 'gastropatia'; });
     ctx.gastro = { mi: gas.filter(function (h) { return (h.d.zona || []).indexOf('mi') >= 0; }).map(function (h) { return h.seg; }), bxHp: gas.some(function (h) { return (h.d.bxr || []).indexOf('hp') >= 0; }), zonas: gas.some(function (h) { return (h.d.zona || []).length > 0; }) };
+    var rep = est.tipo === 'eda' ? reparos(est) : { hernia: null, barrett: null, txt: '', alertas: [] };
+    ctx.rep = rep; ctx.retro = est.retro || {};
     var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [];
+    rep.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: 'Unión GE · distancias' }); });
     (est.hallazgos || []).forEach(function (h) {
       ctx.hid = h.id;
       ctx.dueno = function (k) { return !esUnaVez(h.tipo, k) || duenoCampo(est, k, h.tipo) === h.id; };
@@ -1000,7 +1044,11 @@ var LUMEN = (function () {
     var completitud = total ? Math.round(100 * hecho / total) : 0;
 
     var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
-    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
+    var rtx = est.tipo === 'eda' ? retroTxt(est) : '';
+    var textoNormal = {};
+    if (rep.txt) textoNormal.uge = rep.txt;
+    if (rtx) textoNormal.cardias = rtx.replace(/\.$/, '') + (/grado (III|IV)|con erosiones/.test(rtx) ? '; sin otras lesiones.' : '; cardias sin lesiones.');
+    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, reparos: rep, retroTxt: rtx, textoNormal: textoNormal, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
   }
 
   /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
@@ -1066,6 +1114,6 @@ var LUMEN = (function () {
     gr.forEach(function (g) { var ns = g.items.map(function (x) { return x.segNombre; }).filter(function (n, i, a) { return a.indexOf(n) === i; }); ns = ns.map(function (n, i) { return i ? n.charAt(0).toLowerCase() + n.slice(1) : n; }); g.segs = ns.length > 1 ? ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1] : ns[0]; });
     return gr;
   }
-  return { VERSION: VERSION, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;
