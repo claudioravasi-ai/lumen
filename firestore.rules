@@ -1,0 +1,101 @@
+rules_version = '2';
+// LUMEN · reglas de seguridad de Firestore (Unidad de Endoscopía Digestiva · HRU)
+// Datos de salud = datos sensibles (Ley 25.326): solo leen y escriben endoscopistas habilitados.
+// Lo firmado, las fotos y la auditoría no se pueden cambiar ni borrar.
+service cloud.firestore {
+  match /databases/{base}/documents {
+    function habilitado() {
+      return request.auth != null
+        && exists(/databases/$(base)/documents/medicos/$(request.auth.uid))
+        && get(/databases/$(base)/documents/medicos/$(request.auth.uid)).data.activo == true;
+    }
+    function propio() { return request.resource.data.uid == request.auth.uid; }
+    // Versión nueva de un informe (clave «id@vN»): la versión 1 la crea cualquiera habilitado;
+    // la 2 en adelante solo la cuenta que subió la versión anterior (quien firmó).
+    function versionPropia(clave) {
+      let partes = clave.split('@v');
+      let n = int(partes[1]);
+      let previa = /databases/$(base)/documents/informes/$(partes[0] + '@v' + string(n - 1));
+      return partes.size() == 2 && (n == 1 || (exists(previa) && get(previa).data.uid == request.auth.uid));
+    }
+
+    // Alta de endoscopistas: solo desde la consola de Firebase (administrador).
+    match /medicos/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // Ficha liviana para buscar (sin fotos)
+    match /informes/{clave} {
+      allow read: if habilitado();
+      allow create: if habilitado() && propio() && versionPropia(clave);
+      allow update: if habilitado() && propio() && resource.data.firmado == false;
+      allow delete: if habilitado() && resource.data.firmado == false && resource.data.uid == request.auth.uid;
+    }
+    // Contenido completo del informe
+    match /cuerpos/{clave} {
+      allow read: if habilitado();
+      allow create: if habilitado() && propio() && versionPropia(clave);
+      allow update: if habilitado() && propio() && resource.data.firmado == false;
+      allow delete: if habilitado() && resource.data.firmado == false && resource.data.uid == request.auth.uid;
+    }
+    // Fotos: una vez cada una, nunca se cambian
+    match /fotos/{k} {
+      allow read: if habilitado();
+      allow create: if habilitado() && propio() && request.resource.data.d.size() < 1000000;
+      allow update, delete: if false;
+    }
+    // Auditoría: solo se agrega
+    match /auditoria/{id} {
+      allow read: if habilitado();
+      allow create: if habilitado() && propio();
+      allow update, delete: if false;
+    }
+    // Firma guardada de cada médico: solo la ve y la cambia él mismo
+    match /firmas/{uid} {
+      allow read: if habilitado() && request.auth.uid == uid;
+      allow create, update: if habilitado() && request.auth.uid == uid && propio() && request.resource.data.d.size() < 300000;
+      allow delete: if false;
+    }
+    // Entrega al paciente · llave del QR de cada paciente y día: solo la leen los médicos habilitados
+    match /accesos/{k} {
+      allow get: if habilitado();
+      allow list, delete: if false;
+      allow create, update: if habilitado() && propio();
+    }
+    // Entrega al paciente · informes cifrados: se pide UNO por su código secreto, nadie puede listar, y vencen solos
+    match /entregas/{id} {
+      allow get: if resource == null || resource.data.vence > request.time || habilitado();
+      allow list: if false;
+      allow create, update: if habilitado() && propio()
+        && request.resource.data.vence is timestamp
+        && request.resource.data.vence < request.time + duration.value(31, 'd')
+        && request.resource.data.get('d', '').size() < 1000000;
+      allow delete: if habilitado();
+    }
+    // Entrega al paciente · constancia de que abrió o guardó: se escribe una sola vez, con la hora del servidor,
+    // y solo si el informe existe, está vigente y es esa versión. No lleva datos personales. La leen los médicos.
+    match /aperturas/{k} {
+      allow read: if habilitado();
+      allow create: if request.resource.data.keys().hasOnly(['q', 'e', 'l', 'que', 'cuando'])
+        && request.resource.data.keys().hasAll(['q', 'e', 'l', 'que', 'cuando'])
+        && request.resource.data.que in ['abrio', 'simple', 'medico', 'pdf_simple', 'pdf_medico']
+        && request.resource.data.cuando == request.time
+        && k == request.resource.data.q + '-' + request.resource.data.l + '-' + request.resource.data.que
+        && get(/databases/$(base)/documents/entregas/$(request.resource.data.q)).data.vence > request.time
+        && get(/databases/$(base)/documents/entregas/$(request.resource.data.q)).data.est[request.resource.data.e].l == request.resource.data.l;
+      allow update, delete: if false;
+    }
+    // Lo que lee el QR: cualquiera puede consultar UN código, nadie puede listar
+    match /verificaciones/{codigo} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if habilitado() && propio() && request.resource.data.codigo == codigo;
+      // «reemplazada por» solo la marca quien firmó (los registros viejos sin uid, cualquier habilitado)
+      allow update: if habilitado()
+        && (!('uid' in resource.data) || resource.data.uid == request.auth.uid)
+        && resource.data.reemplazadaPor == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reemplazadaPor']);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b1f2a">
+<title>LUMEN · Tus informes</title>
+<link rel="icon" type="image/svg+xml" href="iconos/logo.svg">
+<style id="a4" media="print"></style>
+<style id="propio">
+:root { --noche:#0b1f2a; --cian:#0b7a70; --tinta:#0d1b26; --t2:#3b4b59; --linea:#d5dee5; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0%, #145b63, #0b1f2a 60%); color: var(--tinta); font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 20px max(14px, env(safe-area-inset-right)) 40px max(14px, env(safe-area-inset-left)); -webkit-text-size-adjust: 100%; }
+.caja { width: 100%; max-width: 520px; margin: 0 auto; background: #fff; border-radius: 22px; overflow: hidden; }
+.cab { display: flex; gap: 12px; align-items: center; padding: 16px 20px; background: var(--noche); color: #e8f4f3; }
+.cab img { width: 40px; height: 40px; } .cab div { flex: 1; min-width: 0; } #salir { width: auto; flex: none; min-height: 44px; margin: 0; padding: 0 14px; border: 1px solid rgba(255,255,255,.45); border-radius: 22px; background: transparent; color: #fff; font-size: 15px; } .cab b { display: block; font-size: 18px; } .cab small { opacity: .85; }
+#r { padding: 22px 20px; } h1 { font-size: 24px; line-height: 1.2; margin: 0 0 8px; } p { margin: 0 0 14px; color: var(--t2); }
+label { font-weight: 700; display: block; margin-bottom: 6px; }
+input { width: 100%; font: inherit; font-size: 22px; padding: 12px 14px; border: 2px solid var(--linea); border-radius: 12px; }
+input:focus-visible, button:focus-visible { outline: 3px solid #18b6a8; outline-offset: 2px; }
+button { font: inherit; font-weight: 700; width: 100%; min-height: 52px; border-radius: 12px; border: 2px solid var(--cian); background: #fff; color: var(--cian); padding: 10px 14px; margin-top: 10px; cursor: pointer; }
+button.prim { background: var(--cian); color: #fff; } button:disabled { opacity: .5; }
+.est { border: 1px solid var(--linea); border-radius: 16px; padding: 16px; margin-top: 14px; } .est h2 { margin: 0 0 2px; font-size: 19px; } .est p { margin: 0 0 4px; font-size: 15px; }
+body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-weight: 700; margin: 10px 0 0; } .pie { padding: 0 20px 20px; font-size: 14px; color: var(--t2); }
+</style>
+<style id="deBarra">
+#barra { position: sticky; top: 0; z-index: 9; display: flex; gap: 8px; padding: 8px 10px; background: #0b1f2a; }
+#barra button { font: 700 16px/1.2 -apple-system, "Segoe UI", Arial, sans-serif; min-height: 46px; flex: 1; border: 1px solid #fff; border-radius: 10px; background: transparent; color: #fff; cursor: pointer; }
+#barra button.prim { background: #fff; color: #0b1f2a; } [hidden] { display: none !important; }
+#barra button:disabled { opacity: .55; }
+#visor { overflow: auto; -webkit-overflow-scrolling: touch; } #papel { position: relative; margin: 0 auto; overflow: hidden; } #papel iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #d9e1e6; }
+@media (max-width: 480px) { #barra { gap: 6px; padding: 8px; } #barra button { font-size: 15px; padding: 6px 4px; } }
+#hoja { display: none; }
+@media print { #barra, #visor, #inicio { display: none !important; } #hoja { display: block; } }
+</style>
+</head>
+<body>
+<main class="caja" id="inicio">
+  <div class="cab"><img src="iconos/logo.svg" alt=""><div><b>Tus informes</b><small>Unidad de Endoscopía Digestiva · HRU</small></div><button id="salir" type="button">Salir ✕</button></div>
+  <div id="r" aria-live="polite"></div>
+  <div class="pie">Tus informes son confidenciales. Este código es personal: no lo compartas. La Unidad puede ver si abriste o guardaste tus informes.</div>
+</main>
+<div id="barra" hidden><button id="volver">← Volver</button><button id="lupa" aria-pressed="false">Agrandar</button><button class="prim" id="bajar">Guardar PDF</button></div>
+<div id="visor" hidden><div id="papel"></div></div>
+<div id="hoja" aria-hidden="true"></div>
+<script src="entrega.js"></script>
+<script src="nube-config.js"></script>
+<script>
+(function () {
+  var q = {}, r = document.getElementById('r'), C = LUMEN_NUBE_CONFIG, abiertos = {}, titulo = document.title;
+  location.hash.slice(1).split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) q[p.slice(0, i)] = p.slice(i + 1); });
+  window.addEventListener('hashchange', function () { location.reload(); });
+  var N = { eda: 'Endoscopía alta (VEDA)', vcc: 'Colonoscopía (VCC)' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function aviso(t, x, re) { r.innerHTML = '<h1>' + t + '</h1><p>' + x + '</p>' + (re ? '<button class="prim" onclick="location.reload()">Probar de nuevo</button>' : ''); }
+  function valor(x) { if (!x) return null; if (x.mapValue) { var o = {}, f = x.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = valor(f[k]); }); return o; } if (x.arrayValue) return (x.arrayValue.values || []).map(valor); if (x.integerValue != null) return +x.integerValue; if (x.booleanValue != null) return x.booleanValue; return x.stringValue != null ? x.stringValue : x.doubleValue != null ? x.doubleValue : x.timestampValue; }
+  function pedir(id) {
+    return fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(C.projectId) + '/databases/(default)/documents/entregas/' + encodeURIComponent(id) + '?key=' + encodeURIComponent(C.apiKey), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (s) {
+      if (s.status === 404 || s.status === 403) return null; if (!s.ok) throw new Error('red'); return s.json().then(function (j) { return valor({ mapValue: { fields: j.fields } }); });
+    });
+  }
+  function sinRed() { aviso('No hay conexión', 'Revisá internet y probá otra vez.', 1); }
+  if (!/^[\w-]{22}$/.test(q.i || '') || !/^[\w-]{43}$/.test(q.k || '')) { aviso('Falta parte del código', 'Escaneá de nuevo el QR del papel que te dieron, entero y con buena luz.'); return; }
+  aviso('Un momento…', 'Buscando tus informes.');
+  pedir(q.i).then(function (cab) {
+    if (!cab) { aviso('Este código ya no está activo', 'Puede haber vencido o haber sido reemplazado. Pedí uno nuevo en la Unidad de Endoscopía.'); return; }
+    var ids = Object.keys(cab.est || {}).filter(function (k) { return cab.est[k].n > 0; });
+    if (!ids.length) { aviso('Todavía no están listos', 'Tu médico está terminando el informe. Guardá el papel y volvé a escanear el código más tarde. Si pasaron varios días, llamá a la Unidad.', 1); return; }
+    r.innerHTML = '<h1>Escribí tu DNI</h1><p>Es para confirmar que sos vos.</p><form id="f"><label for="d">Número de documento</label><input id="d" inputmode="' + (cab.num === false ? 'text' : 'numeric') + '" autocomplete="off" autocapitalize="characters" placeholder="Sin puntos"><p class="mal" id="m" hidden role="alert"></p><button class="prim" id="b">Ver mis informes</button></form>';
+    var d = document.getElementById('d'), b = document.getElementById('b'), m = document.getElementById('m');
+    function decir(t) { m.textContent = t; m.hidden = false; b.disabled = false; b.textContent = 'Ver mis informes'; }
+    document.getElementById('f').onsubmit = function (e) {
+      e.preventDefault(); if (LUMEN_ENTREGA.doc(d.value).length < 5) { decir('Escribí el número completo.'); return; }
+      b.disabled = true; b.textContent = 'Abriendo…'; m.hidden = true;
+      LUMEN_ENTREGA.llave(q.i, q.k, d.value).then(function (k) {
+        return Promise.all(ids.map(function (id) {
+          var x = cab.est[id], ps = []; for (var i = 0; i < x.n; i++) ps.push(pedir(q.i + '-' + x.l + '-' + i));
+          return Promise.all(ps).then(function (t) { if (t.some(function (y) { return !y; })) throw new Error('red'); return LUMEN_ENTREGA.descifrar(k, q.i + '|' + id, t.map(function (y) { return y.d; })).catch(function () { throw new Error('dni'); }).then(function (o) { o.id = id; o.lote = x.l; return o; }); });
+        }));
+      }).then(function (l) { l.forEach(function (x) { avisar(x, 'abrio'); }); lista(l, cab); }).catch(function (er) { decir(er.message === 'dni' ? 'Ese DNI no corresponde a este código. Revisalo y probá de nuevo.' : 'No se pudo abrir. Revisá internet y probá de nuevo.'); });
+    };
+  }).catch(sinRed);
+  function lista(l, cab) {
+    l.sort(function (a, b) { return a.tipo < b.tipo ? -1 : 1; }); abiertos = l;
+    var faltan = (cab.espera || []).filter(function (t) { return !l.some(function (x) { return x.tipo === t; }); });
+    r.innerHTML = '<h1>' + (l.length > 1 ? 'Tus informes están listos' : 'Tu informe está listo') + '</h1><p><b>' + esc(l[0].nombre) + '</b></p><p>' + (l.length > 1 ? 'Son los mismos informes que firmó y guardó' : 'Es el mismo informe que firmó y guardó') + ' el médico que te hizo el estudio. Podés guardarlo y enviárselo a tu médico de cabecera.</p>' + l.map(function (x, i) {
+      return '<section class="est"><h2>' + N[x.tipo] + '</h2><p>' + esc(x.fecha.split('-').reverse().join('/')) + (x.version > 1 ? ' · versión corregida' : '') + '</p><button class="prim" data-v="' + i + '" data-c="simple">Explicado en palabras simples</button><button data-v="' + i + '" data-c="medico">Informe médico completo, para tu médico</button></section>';
+    }).join('') + faltan.map(function (t) { return '<section class="est"><h2>' + N[t] + '</h2><p>Todavía no está listo. Volvé a escanear el código más tarde.</p></section>'; }).join('');
+    window.scrollTo(0, 0);
+  }
+  r.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) abrir(abiertos[+b.dataset.v], b.dataset.c); });
+  var E = function (x) { return document.getElementById(x); }, actual = null;
+  /* avisa a la Unidad que se abrió o se guardó; si no hay red no molesta al paciente */
+  function avisar(x, que) {
+    if (q.m) return Promise.resolve(); /* el médico mirando «como paciente» no cuenta como apertura */
+    var raiz = 'projects/' + C.projectId + '/databases/(default)/documents', S = function (v) { return { stringValue: v }; };
+    return fetch('https://firestore.googleapis.com/v1/' + raiz + ':commit?key=' + encodeURIComponent(C.apiKey), { method: 'POST', keepalive: true, referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: [{ update: { name: raiz + '/aperturas/' + q.i + '-' + x.lote + '-' + que, fields: { q: S(q.i), e: S(x.id), l: S(x.lote), que: S(que) } }, updateTransforms: [{ fieldPath: 'cuando', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }) }).catch(function () { });
+  }
+  /* en pantalla van las mismas hojas A4 del PDF de LUMEN, achicadas al ancho del teléfono; «Agrandar» las lleva a tamaño real */
+  var ANCHO = 826; /* más de 820: por debajo, la hoja del PDF se achica sola */
+  function medir() {
+    if (!actual || !actual.alto) return;
+    var libre = E('visor').clientWidth, justo = Math.min(1, libre / ANCHO), z = actual.grande ? Math.max(1, justo) : justo, m = actual.marco;
+    m.style.width = ANCHO + 'px'; m.style.height = actual.alto + 'px'; m.style.transform = 'scale(' + z + ')';
+    E('papel').style.width = Math.floor(ANCHO * z) + 'px'; E('papel').style.height = Math.ceil(actual.alto * z) + 'px';
+    E('lupa').hidden = justo > .9; E('lupa').textContent = actual.grande ? 'Achicar' : 'Agrandar'; E('lupa').setAttribute('aria-pressed', !!actual.grande);
+  }
+  window.addEventListener('resize', medir);
+  E('lupa').onclick = function () { actual.grande = !actual.grande; medir(); if (!actual.grande) E('visor').scrollLeft = 0; };
+  function abrir(x, c) {
+    var m = document.createElement('iframe'), b = E('bajar'), yo = { x: x, c: c, marco: m };
+    actual = yo; avisar(x, c); document.body.classList.add('leyendo');
+    E('inicio').hidden = true; E('barra').hidden = false; E('visor').hidden = false; E('lupa').hidden = true; E('papel').innerHTML = '';
+    b.disabled = true; b.textContent = 'Preparando…'; m.title = N[x.tipo] + (c === 'simple' ? ' explicada en palabras simples' : ', informe médico'); m.style.width = ANCHO + 'px'; m.style.height = '1200px';
+    m.onload = function () {
+      setTimeout(function () {
+        if (actual !== yo) return;
+        var d = m.contentDocument, st = d.createElement('style'); d.querySelectorAll('script').forEach(function (s) { s.remove(); });
+        E('a4').textContent = d.querySelector('style').textContent; E('hoja').innerHTML = d.body.innerHTML; /* de respaldo, por si hay que imprimir */
+        document.title = d.title; st.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow:hidden}.hoja{margin:8px auto!important}'; d.head.appendChild(st);
+        yo.alto = Math.ceil(d.body.getBoundingClientRect().height) + 16; medir();
+        LUMEN_ENTREGA.pdf(d).then(function (p) { yo.pdf = new File([p], ((x.tipo === 'vcc' ? 'VCC' : 'VEDA') + (c === 'simple' ? ' explicada ' : ' informe médico ') + String(x.nombre || '').replace(/[^\wáéíóúñÁÉÍÓÚÑ ]+/g, '') + ' ' + x.fecha + '.pdf'), { type: 'application/pdf' }); }).catch(function () { }).then(function () { if (actual === yo) { b.disabled = false; b.textContent = 'Guardar PDF'; } });
+      }, 150);
+    };
+    m.srcdoc = LUMEN_ENTREGA.ponerFotos(x[c], x.fotos); E('papel').appendChild(m); window.scrollTo(0, 0);
+  }
+  /* salir: borra todo de la pantalla y saca la llave de la dirección; si el navegador deja, cierra la pestaña */
+  E('salir').onclick = function () {
+    abiertos = []; actual = null; E('papel').innerHTML = E('hoja').innerHTML = E('a4').textContent = ''; history.replaceState(null, '', location.pathname); q = {};
+    E('salir').hidden = true; aviso('Listo, saliste', 'Tus informes ya no están en esta pantalla. Podés cerrar esta pestaña. Para volver a verlos, escaneá de nuevo el QR de tu papel.'); window.close();
+  };
+  E('volver').onclick = function () { actual = null; document.body.classList.remove('leyendo'); E('papel').innerHTML = E('hoja').innerHTML = ''; E('visor').hidden = E('barra').hidden = true; E('inicio').hidden = false; document.title = titulo; window.scrollTo(0, 0); };
+  /* en el celular abre «Compartir» (Archivos, WhatsApp…); en la computadora lo descarga. Se anota recién cuando se guardó o compartió */
+  E('bajar').onclick = function () {
+    var a = actual, f = a.pdf;
+    if (f && matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).then(function () { avisar(a.x, 'pdf_' + a.c); }, function (e) { if (e.name !== 'AbortError') bajar(f, a); }); return; }
+    if (f) { bajar(f, a); return; }
+    /* respaldo: imprimir. Antes se saca la llave de la dirección, porque el navegador la escribe al pie de la hoja */
+    history.replaceState(null, '', location.pathname); document.addEventListener('pointerdown', reponer, { once: true }); avisar(a.x, 'pdf_' + a.c); window.print();
+  };
+  function reponer() { history.replaceState(null, '', location.pathname + '#i=' + q.i + '&k=' + q.k + (q.m ? '&m=1' : '')); }
+  function bajar(f, a) { var l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(l.href); }, 60000); avisar(a.x, 'pdf_' + a.c); }
+})();
+</script>
+</body>
+</html>

@@ -22,7 +22,26 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.18 (21-12-2026, sin publicar) · textos contra las guías
+## 0.3.19 (22-12-2026, sin publicar) · QR para el paciente
+- Un QR por paciente y día (DNI + fecha): sirve para la VEDA y la VCC. Archivos: `entrega.js`, `paciente.html`, y agregados en `app.js`, `nube.js`, `pdf.js`, `estilos.css`, `index.html`, `firestore.rules`.
+- El informe se cifra en el equipo del médico (AES-256-GCM). La llave va en el QR después del «#» y se combina con el DNI; a `entregas` sube solo lo cifrado. `accesos` guarda la llave y la leen solo los médicos habilitados.
+- Límite: no hay contador de intentos. Quien tenga el papel podría probar DNI; por eso el QR se anula si se pierde.
+- Se entrega al firmar si el QR ya existe. Rojo, o cualquier mención de cáncer o lesión sospechosa: espera «Ya hablé con el paciente», y se vuelve a pedir en cada versión.
+- El paciente recibe **exactamente** los PDF de LUMEN: «PDF para el paciente» y el del médico completo (con segunda mirada y fotos). No se le quita ni agrega nada. Vence a los 30 días.
+- El sello de la firma ya no lleva el renglón de movimientos (salía sin la hora y cambiaba con cada uso): así el PDF de la app y el del paciente son iguales. La auditoría completa sigue en la app.
+- La espera por malas noticias también mira la opinión de la IA y los avisos, porque ahora el paciente los lee.
+- Da lo mismo crear el QR antes o después de firmar. Cada estudio (VEDA, VCC) aparece cuando está firmado.
+- Se suma sola toda VEDA o VCC firmada con el mismo DNI y la misma fecha, aunque no se haya marcado al crear el QR.
+- El paciente ve en pantalla las mismas hojas A4 del PDF de LUMEN (`LUMEN_PDF.documento`), achicadas al ancho del teléfono, con «Agrandar». No hay una segunda versión del informe.
+- «Salir» (página del paciente) borra los informes de la pantalla y saca la llave de la dirección; cierra la pestaña si el navegador lo permite.
+- Tarjeta del QR (`.tq` en `estilos.css`): ficha del paciente, visor del QR y recorrido Firmado → Entró → Leyó → Guardó por estudio.
+- La ventana del QR se cierra con ✕ o «Cerrar» y muestra, por estudio: entró, leyó y guardó el PDF, con hora (colección `aperturas`, sin datos personales). «Ver como paciente» (`&m=1`) no cuenta. En el celular se anota cuando el paciente termina de guardar o compartir; en la computadora, cuando se inicia la descarga.
+- «Guardar PDF» arma el archivo en el teléfono (`LUMEN_ENTREGA.pdf`): cada hoja A4 va como imagen, por eso el texto no se puede seleccionar. Se agranda con `zoom` y no con `viewBox`: Safari achicaba la hoja y corría las fotos. Si falla, queda la impresión como respaldo.
+- Si la nube no contesta en 25 s, la ventana del QR avisa en vez de quedar esperando.
+- Para publicar: republicar `firestore.rules` y probar con Firebase real y con celulares (iPhone y Android).
+- Para probar: copiar `pruebas/qr-paciente/nube-simulada-qr.js` como `nube-config.js` SOLO en una copia.
+
+## 0.3.18 (21-12-2026, publicada) · textos contra las guías
 - Barrett con displasia de bajo grado sin ablación: 6 meses; si no hay displasia, 12 meses; con dos controles sin displasia, vuelve a la vigilancia del Barrett sin displasia (ESGE 2023).
 - Pólipo hiperplásico gástrico: el «qué significa» depende del tamaño (≥10 mm puede tener displasia y conviene sacarlo).
 - **Úlcera gástrica según la BSG 2026** (Mohamed y col., Frontline Gastroenterology 2026): nuevos campos «Biopsias tomadas» y «Otros signos de sospecha» (fondo de color irregular o con necrosis, pliegues interrumpidos, bordes que sangran al roce; los bordes irregulares ya estaban). LUMEN indica solo: sin biopsias, repetir dentro de las 2 semanas; con biopsias, control dentro de las 12 semanas; al menos 6 biopsias de borde y fondo (8 con signos de sospecha) y avisa si se tomaron menos; cita el puntaje de riesgo (tamaño, fuera del antro, edad). La úlcera duodenal no cambia. La próxima endoscopía puede darse en semanas (fecha exacta en el PDF). 12 controles nuevos (pruebas/prueba-ulcera.js).
@@ -252,3 +271,4 @@ Probado con un informe de VCC de prueba en PDF: lectura completa, 11 fotos sin l
 - La firma ya no se pierde al moverse entre estaciones o solapas ni al guardar la opinión de la IA.
 - Segunda opinión con IA como un buscador: la pregunta viene escrita con el caso anónimo, se puede editar y «✦ Preguntar» abre el Modo IA de Google con la respuesta. También ChatGPT, Gemini (copia y abre) y la IA de Chrome si está. La respuesta se pega y queda en el informe y el PDF.
 - Logo nuevo (luz del colon con su luz al fondo y un punto coral de hallazgo): en la barra, en el PDF, en la pestaña y como ícono al instalarla (Dock de la Mac, celular). manifest.webmanifest y carpeta iconos/.
+

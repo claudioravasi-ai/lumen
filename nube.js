@@ -164,6 +164,51 @@ var LUMEN_NUBE = (function () {
       });
     });
   }
+  /* ---- entrega al paciente con QR (22-12): «accesos» lo leen solo los médicos; «entregas» guarda lo cifrado ---- */
+  function conSesion() { return iniciar().then(function (ok) { if (!ok || !usuario || !medico) throw new Error('Ingresá con tu cuenta para entregar el informe.'); }); }
+  function venceEn() { return new Date(Date.now() + LUMEN_ENTREGA.DIAS * 864e5); }
+  function acceso(k) { return conSesion().then(function () { return fs.collection('accesos').doc(k).get(); }).then(function (d) { return d.exists && !d.data().anulado ? d.data() : null; }); }
+  function crearAcceso(k, espera, soloNumeros) {
+    return conSesion().then(function () {
+      var a = { id: LUMEN_ENTREGA.azar(16), clave: LUMEN_ENTREGA.azar(32), espera: espera, hablado: [], anulado: false, uid: usuario.uid, creado: Date.now() }, b = fs.batch();
+      b.set(fs.collection('accesos').doc(k), a);
+      b.set(fs.collection('entregas').doc(a.id), { uid: usuario.uid, espera: espera, num: !!soloNumeros, est: {}, vence: venceEn() });
+      return b.commit().then(function () { return a; });
+    });
+  }
+  function marcarHablado(k, a, id) { return conSesion().then(function () { var l = (a.hablado || []).concat(id); return fs.collection('accesos').doc(k).update({ hablado: l, uid: usuario.uid }).then(function () { a.hablado = l; return a; }); }); }
+  function cabezal(id) { return fs.collection('entregas').doc(id).get().then(function (d) { return d.exists ? d.data() : null; }); }
+  /* informes firmados de ese paciente ese día, solo la última versión de cada uno */
+  function firmadosDelDia(dni, fecha) {
+    return conSesion().then(function () { return fs.collection('informes').where('dni', '==', dni).get(); }).then(function (s) {
+      var u = {}; s.docs.map(function (d) { return d.data(); }).filter(function (x) { return x.firmado && x.fecha === fecha; }).forEach(function (x) { if (!u[x.id] || x.version > u[x.id].version) u[x.id] = x; });
+      return Object.keys(u).map(function (i) { return u[i]; });
+    });
+  }
+  /* sube los trozos cifrados y recién al final los muestra en el cabezal: el paciente nunca ve algo a medias */
+  function publicarEntrega(a, x, trozos, anterior) {
+    var col = fs.collection('entregas'), lote = LUMEN_ENTREGA.azar(6), v = venceEn();
+    return trozos.reduce(function (p, d, i) { return p.then(function () { return col.doc(a.id + '-' + lote + '-' + i).set({ uid: usuario.uid, d: d, vence: v }); }); }, Promise.resolve()).then(function () {
+      var c = { uid: usuario.uid, vence: v }; c['est.' + x.id] = { t: x.tipo, v: x.version, l: lote, n: trozos.length, c: Date.now() };
+      return col.doc(a.id).update(c);
+    }).then(function () { return anterior && anterior.n ? borrarTrozos(a.id, anterior) : null; }).then(function () { return lote; });
+  }
+  /* una versión corregida que espera la charla con el paciente: la anterior deja de verse */
+  function ocultarEntrega(a, x, e) { var c = { uid: usuario.uid, vence: venceEn() }; c['est.' + x.id] = { t: x.tipo, v: e.v, l: '', n: 0, c: Date.now() }; return fs.collection('entregas').doc(a.id).update(c).then(function () { return borrarTrozos(a.id, e); }); }
+  function borrarTrozos(id, e) { var p = []; for (var i = 0; i < e.n; i++) p.push(fs.collection('entregas').doc(id + '-' + e.l + '-' + i).delete().catch(function () { })); return Promise.all(p); }
+  /* qué abrió el paciente: { idEstudio: { abrio, simple, medico, pdf_simple, pdf_medico } } con la hora del servidor */
+  function aperturas(a, l) {
+    return conSesion().then(function () { return fs.collection('aperturas').where('q', '==', a.id).get(); }).then(function (s) {
+      var r = {}; l.forEach(function (x) { if (x.st === 'listo') r[x.id] = {}; });
+      s.docs.forEach(function (d) { var y = d.data(), x = l.filter(function (z) { return z.id === y.e && z.l === y.l; })[0]; if (x) r[y.e][y.que] = y.cuando && y.cuando.toMillis ? y.cuando.toMillis() : +new Date(y.cuando); });
+      return r;
+    });
+  }
+  function anularAcceso(k, a) {
+    return conSesion().then(function () { return cabezal(a.id); }).then(function (c) {
+      return fs.collection('entregas').doc(a.id).delete().then(function () { return Promise.all(Object.keys((c && c.est) || {}).map(function (i) { return borrarTrozos(a.id, c.est[i]); })); });
+    }).then(function () { return fs.collection('accesos').doc(k).update({ anulado: true, uid: usuario.uid }); });
+  }
   function alCambiar(f) { avisos.push(f); }
-  return { hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
+  return { acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
 })();

@@ -700,7 +700,7 @@
   function pintarInforme() {
     var ix = 0; $$('#pesInforme button').forEach(function (b, i) { var on = b.dataset.vista === S.vista; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) ix = i; });
     var luz = $('#pesInforme .seg-luz'); if (luz) luz.style.transform = 'translateX(' + (ix * 100) + '%)';
-    $('#informe').innerHTML = { medico: infMedico, paciente: infPaciente, segunda: infSegunda, tablas: infTablas }[S.vista]();
+    $('#informe').innerHTML = (S.vista === 'medico' || S.vista === 'paciente' ? cajaEntrega() : '') + { medico: infMedico, paciente: infPaciente, segunda: infSegunda, tablas: infTablas }[S.vista]();
     if (S.vista === 'medico') pintarSello();
   }
 
@@ -1093,6 +1093,136 @@
       try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (err) { var w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); w.focus(); w.print(); } }
     });
   }
+  /* ---------- entrega al paciente con un QR (22-12-2026) ----------
+     Un QR por paciente y día (VEDA y/o VCC). Lo firmado se publica cifrado; lo rojo espera a que el médico hable con el paciente. */
+  var TRAZO = {
+    qr: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4M8 8h3v3H8zM13 13h3v3h-3zM14 8h2M8 14v2"/>',
+    eda: '<path d="M10 3v5c0 2.5-5 3.500-5 8a5 5 0 0 0 9 3c1.500-2 6-2.500 6-8a4 4 0 0 0-6-3.500"/>',
+    vcc: '<path d="M5 20V8a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v7a3 3 0 0 1-3 3h-3v3M9 20V9a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5"/>',
+    imp: '<path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>',
+    ojo: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>',
+    no: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
+    act: '<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300L20 9.400M20 4.500v5h-5"/>'
+  };
+  function ICO(n) { return '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TRAZO[n] + '</svg>'; }
+  function cajaEntrega() {
+    if (!LUMEN_NUBE.hayConfig()) return '';
+    return '<div class="entrega no-imp"><span class="en-ic">' + ICO('qr') + '</span><div><b>Entrega al paciente</b><small>Un solo QR para la VEDA y la VCC del día</small></div><button class="btn prim" data-qrpac="1">Abrir QR</button></div>';
+  }
+  function claveDia(p) { return LUMEN_ENTREGA.doc(p.dni) + '_' + p.fecha; }
+  var EST_N = { eda: 'VEDA', vcc: 'VCC' }, EST_L = { eda: 'Endoscopía alta', vcc: 'Colonoscopía' };
+  /* noticias que se dan en persona: lo rojo y todo lo que nombre cáncer o lesión sospechosa, aunque el semáforo sea naranja */
+  function delicado(e, ev) {
+    if (ev.nivelMax >= 3) return true;
+    var t = ev.hallazgos.map(function (h) { return [h.dx, h.titulo].concat(h.diferencial || []).join(' '); }).concat(e.cierre.conclusion || '', e.cierre.desarrollo || '', (e.ia && e.ia.texto) || '', ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).map(function (a) { return a.txt; })).join(' ');
+    return /carcinoma|c[áa]ncer|neopl[áa]s|linfoma|maligno|alto grado|sospechos/i.test(t);
+  }
+  /* publica lo firmado que falte; devuelve el estado de cada estudio del día */
+  function entregarDia(k, a, p) {
+    var salida = [];
+    return Promise.all([LUMEN_NUBE.cabezal(a.id), LUMEN_NUBE.firmadosDelDia(String(p.dni).replace(/\D/g, ''), p.fecha)]).then(function (r) {
+      var cab = r[0] || { est: {} }, llave = null;
+      return r[1].reduce(function (pr, x) {
+        return pr.then(function () {
+          var ya = (cab.est || {})[x.id];
+          if (ya && ya.n && ya.v >= x.version) { salida.push({ id: x.id, t: x.tipo, st: 'listo', l: ya.l }); return; }
+          return LUMEN_NUBE.traer(x.clave).then(function () { return LUMEN_DB.abrir(x.clave); }).then(function (e) {
+            var ev = L.evaluar(e);
+            if (delicado(e, ev) && (a.hablado || []).indexOf(x.clave) < 0) { salida.push({ id: x.id, clave: x.clave, t: x.tipo, st: 'hablar' }); return ya && ya.n ? LUMEN_NUBE.ocultarEntrega(a, x, ya).then(function () { return null; }) : null; }
+            return selloDatos(e).then(function (sd) {
+              var cfg = cfgPDF(e); cfg.sello = sd; /* el paciente recibe el mismo documento que imprime y guarda LUMEN, sin quitarle nada */
+              return { tipo: e.tipo, fecha: e.paciente.fecha, nombre: e.paciente.nombre, version: e.version || 1, simple: LUMEN_PDF.documento(e, ev, 'paciente', cfg), medico: LUMEN_PDF.documento(e, ev, 'medico', cfg) };
+            });
+          }).then(function (carga) {
+            if (!carga) return;
+            return (llave || (llave = LUMEN_ENTREGA.llave(a.id, a.clave, p.dni))).then(function (ll) { return LUMEN_ENTREGA.cifrar(ll, a.id + '|' + x.id, LUMEN_ENTREGA.juntarFotos(carga)); }).then(function (tr) { return LUMEN_NUBE.publicarEntrega(a, x, tr, ya); }).then(function (lote) {
+              salida.push({ id: x.id, t: x.tipo, st: 'listo', l: lote });
+              LUMEN_FIRMA.registrar(x.id, 'Entregado al paciente por QR', EST_N[x.tipo] + ' · versión ' + x.version, quienAud()).then(function () { nubeSync(); });
+            });
+          });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      (a.espera || []).forEach(function (t) { if (!salida.some(function (s) { return s.t === t; })) salida.push({ t: t, st: 'firma' }); });
+      return salida;
+    });
+  }
+  function entregarSiHayQR(e) {
+    var p = e.paciente; if (esEjemplo(e) || !perfil() || !LUMEN_ENTREGA.doc(p.dni)) return;
+    var k = claveDia(p);
+    LUMEN_NUBE.acceso(k).then(function (a) {
+      if (!a) return;
+      return entregarDia(k, a, p).then(function (l) {
+        var m = l.filter(function (s) { return s.id === e.id; })[0];
+        toast(m && m.st === 'listo' ? 'El paciente ya puede ver este informe con su QR.' : m && m.st === 'hablar' ? 'Hallazgo importante: el paciente todavía NO lo ve. Hablá con él y confirmalo en «QR para el paciente».' : 'El informe todavía no llegó al paciente. Abrí «QR para el paciente» para reintentar.');
+      });
+    }).catch(function () { toast('El informe quedó firmado, pero todavía no llegó al paciente. Abrí «QR para el paciente» para reintentar.'); });
+  }
+  /* recorrido del paciente con cada informe: firmado, entró, leyó, guardó (la primera vez de cada cosa) */
+  function recorridoPac(s) {
+    var u = s.uso || {}, primero = function (a, b) { var l = [a, b].filter(Boolean); return l.length ? Math.min.apply(null, l) : 0; };
+    var pasos = [['Firmado', s.st !== 'firma'], ['Entró', u.abrio], ['Leyó', primero(u.simple, u.medico)], ['Guardó', primero(u.pdf_simple, u.pdf_medico)]];
+    var h = '<ol class="tq-rec">' + pasos.map(function (x) {
+      var d = x[1] && x[1] !== true ? new Date(x[1]) : null;
+      return '<li class="' + (x[1] ? 'ok' : '') + '"><i>' + (x[1] ? '✓' : '') + '</i><b>' + x[0] + '</b><small>' + (d ? d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + '<br>' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : x[1] ? '' : '<span class="solo-voz">todavía no</span>') + '</small></li>';
+    }).join('') + '</ol>';
+    if (s.st !== 'listo') return h;
+    if (!s.uso) return h + '<p class="tq-nota">No se pudo consultar si el paciente entró.</p>';
+    var ley = [u.simple && 'la explicación simple', u.medico && 'el informe médico'].filter(Boolean);
+    return h + '<p class="tq-nota">' + (!u.abrio ? 'Ya lo puede ver. Todavía no entró.' : ley.length ? 'Leyó ' + ley.join(' y ') + '.' : 'Entró, pero todavía no abrió este informe.') + '</p>';
+  }
+  /* sin internet la nube espera sin avisar: a los 25 segundos se ofrece reintentar */
+  function conLimite(pr) { return Promise.race([pr, new Promise(function (ok, mal) { setTimeout(function () { mal(new Error('La base no responde. Revisá internet y reintentá.')); }, 25000); })]); }
+  function verEntrega() {
+    var e = S.est, p = e.paciente, falta = esEjemplo(e) ? 'Los ejemplos no se entregan: probalo con un informe propio.' : !p.nombre || !LUMEN_ENTREGA.doc(p.dni) || !p.fecha ? 'Completá primero nombre, DNI y fecha en «1 · Paciente». El DNI es la segunda llave: sin él, el QR no abre.' : S.historico ? 'Estás viendo una versión anterior. Abrí la vigente desde «Guardados».' : '';
+    if (falta) { dialogo('<h3>QR para el paciente</h3><p>' + falta + '</p><div class="pie"><button class="btn" data-cerrar="1">Entendido</button></div>'); return; }
+    if (!perfil()) { toast('Ingresá con tu cuenta para entregar el informe.'); verNube(); return; }
+    var k = claveDia(p), acc = null;
+    dialogo('<header class="tq-cab"><div><span>Entrega al paciente</span><h3>' + esc(p.nombre) + '</h3><p>DNI ' + esc(p.dni) + ' · ' + fechaLarga(p.fecha) + '</p></div><button type="button" class="tq-x" data-cerrar="1">Cerrar ✕</button></header><div id="enC"><p class="meta">Un momento…</p></div>', function (v) {
+      v.querySelector('.dialogo').classList.add('tq');
+      var c = v.querySelector('#enC');
+      function mal(er) { c.innerHTML = '<p><b>No se pudo completar.</b> ' + esc(/permission/i.test((er && (er.code || er.message)) || '') ? 'La base no lo permitió: falta publicar las reglas nuevas.' : (er && er.message) || 'Revisá la conexión.') + '</p><p><button class="btn prim" data-en="reint">Reintentar</button></p>'; }
+      function crear() {
+        var sel = [e.tipo];
+        c.innerHTML = '<div class="tq-crear"><h4>¿Qué estudios se hace hoy?</h4><div class="tq-est">' + ['eda', 'vcc'].map(function (t) { return '<button type="button" class="' + (t === e.tipo ? 'on' : '') + '" aria-pressed="' + (t === e.tipo) + '" data-ent="' + t + '">' + ICO(t) + '<span><b>' + EST_N[t] + '</b><small>' + EST_L[t] + '</small></span><i></i></button>'; }).join('') + '</div><p class="tq-nota">Podés marcar los dos aunque falte escribir uno: se suma solo a este QR cuando lo firmás.</p><label class="en-ok"><input type="checkbox" id="enOk"><span>El paciente aceptó recibir sus informes por este QR</span></label><button class="btn prim tq-pri" data-en="crear" disabled>' + ICO('qr') + '<span>Crear QR</span></button></div>';
+        var b = c.querySelector('[data-en=crear]'), ok = c.querySelector('#enOk');
+        function ver() { b.disabled = !ok.checked || !sel.length; }
+        ok.onchange = ver;
+        c.querySelectorAll('[data-ent]').forEach(function (x) { x.onclick = function () { var i = sel.indexOf(x.dataset.ent); if (i >= 0) sel.splice(i, 1); else sel.push(x.dataset.ent); x.classList.toggle('on', i < 0); x.setAttribute('aria-pressed', i < 0); ver(); }; });
+        b.onclick = function () { b.disabled = true; b.lastChild.textContent = 'Creando…'; LUMEN_NUBE.crearAcceso(k, ['eda', 'vcc'].filter(function (t) { return sel.indexOf(t) >= 0; }), /^\d+$/.test(LUMEN_ENTREGA.doc(p.dni))).then(function (a) { acc = a; LUMEN_FIRMA.registrar(e.id, 'QR para el paciente creado', 'aceptado por el paciente', quienAud()); return mostrar(); }).catch(mal); };
+      }
+      function mostrar() {
+        var url = esc(LUMEN_ENTREGA.url(acc));
+        c.innerHTML = '<div class="tq-cuerpo"><section class="tq-qr"><div class="tq-marco">' + LUMEN_QR.svg(LUMEN_ENTREGA.url(acc)) + '</div><p><b>Se escanea con la cámara</b>y se abre con el DNI del paciente</p></section><section class="tq-inf"><div class="tq-tit"><h4>Recorrido del paciente</h4><button type="button" class="tq-act" data-en="reint">' + ICO('act') + '<span>Actualizar</span></button></div><div id="enE" aria-live="polite"><p class="meta">Revisando los informes…</p></div></section></div>' +
+          '<footer class="tq-pie"><button class="btn prim tq-pri" data-en="imp">' + ICO('imp') + '<span>Imprimir para el paciente</span></button><a class="btn" href="' + url + '&m=1" target="_blank" rel="noopener">' + ICO('ojo') + '<span>Ver como paciente</span></a><button class="btn tq-anular" data-en="anular">' + ICO('no') + '<span>Anular QR</span></button></footer>';
+        return conLimite(nubeSync().then(function () { return entregarDia(k, acc, p); })).then(function (l) {
+          return LUMEN_NUBE.aperturas(acc, l).then(function (us) { l.forEach(function (s) { s.uso = us[s.id]; }); return l; }, function () { return l; });
+        }).then(function (l) {
+          var T = { listo: 'Disponible', firma: 'Falta firmar', hablar: 'En espera' };
+          c.querySelector('#enE').innerHTML = l.sort(function (a, b) { return a.t < b.t ? -1 : 1; }).map(function (s) {
+            return '<article class="tq-inf-e ' + s.st + '"><div class="tq-e-cab">' + ICO(s.t) + '<div><b>' + EST_N[s.t] + '</b><small>' + EST_L[s.t] + '</small></div><em>' + T[s.st] + '</em></div>' +
+              (s.st === 'firma' ? '<p class="tq-nota">' + (s.t === e.tipo && !e.firmado ? 'Cuando firmes este informe, se suma solo a este QR.' : 'Cuando lo escribas y lo firmes, se suma solo a este QR.' + (s.t !== e.tipo ? ' Para empezarlo, tocá «' + (s.t === 'vcc' ? 'VCC · colon' : 'VEDA · alta') + '» arriba de todo.' : '')) + '</p>' :
+                s.st === 'hablar' ? '<p class="tq-nota"><b>Hallazgo importante: el paciente todavía no lo ve.</b> Hablá primero con él.</p><button class="btn tq-hablar" data-hablado="' + esc(s.clave) + '">Ya hablé con el paciente</button>' : recorridoPac(s)) + '</article>';
+          }).join('');
+        }).catch(function () { c.querySelector('#enE').innerHTML = '<p>El QR sirve, pero no se pudo revisar si los informes ya llegaron. <button class="btn chico" data-en="reint">Reintentar</button></p>'; });
+      }
+      function arrancar() { return conLimite(LUMEN_NUBE.acceso(k)).then(function (a) { acc = a; return a ? mostrar() : crear(); }).catch(mal); }
+      v.addEventListener('click', function (x) {
+        var b = x.target.closest('[data-en],[data-hablado]'); if (!b) return;
+        if (b.dataset.hablado) { b.disabled = true; LUMEN_NUBE.marcarHablado(k, acc, b.dataset.hablado).then(function () { LUMEN_FIRMA.registrar(b.dataset.hablado.split('@')[0], 'Hallazgo conversado con el paciente', 'se habilita la entrega por QR', quienAud()); return mostrar(); }).catch(mal); return; }
+        if (b.dataset.en === 'reint') { arrancar(); return; }
+        if (b.dataset.en === 'imp') { imprimirQR(acc, p); return; }
+        if (b.dataset.en === 'anular') { if (!confirm('¿Anular este QR? El papel que tiene el paciente deja de funcionar. Los informes firmados no se tocan y podés crear otro QR.')) return; b.disabled = true; LUMEN_NUBE.anularAcceso(k, acc).then(function () { LUMEN_FIRMA.registrar(e.id, 'QR para el paciente anulado', '', quienAud()); acc = null; crear(); toast('QR anulado.'); }).catch(mal); }
+      });
+      arrancar();
+    });
+  }
+  /* papel para el paciente: iniciales y fecha, sin nombre completo, DNI ni diagnóstico */
+  function imprimirQR(a, p) {
+    var f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.appendChild(f);
+    f.onload = function () { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(function () { f.remove(); }, 60000); };
+    f.srcdoc = '<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>QR para el paciente</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:15px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#0d1b26;margin:0}.p{border:1px solid #b9c9d2;border-radius:6mm;overflow:hidden}.c{display:flex;align-items:center;gap:4mm;padding:5mm 7mm;background:#0b1f2a;color:#fff}.c svg{width:11mm;height:11mm;flex:none}.c b{display:block;font-size:21px;line-height:1.2}.c span{font-size:13px;color:#cfe3e6}.m{display:flex;gap:9mm;align-items:center;padding:8mm 7mm}.q{position:relative;padding:4mm;flex:none}.q svg{display:block;width:56mm;height:56mm}.q:before,.q:after{content:"";position:absolute;width:11mm;height:11mm;border:1mm solid #0e8f84}.q:before{left:0;top:0;border-right:0;border-bottom:0;border-radius:3mm 0 0}.q:after{right:0;bottom:0;border-left:0;border-top:0;border-radius:0 0 3mm}ol{list-style:none;margin:0;padding:0;position:relative}li{display:flex;gap:4mm;align-items:center;padding:2.5mm 0;font-size:17px}li i{width:9mm;height:9mm;border-radius:50%;background:#e2f4f1;color:#0b6f66;font-style:normal;font-weight:800;display:grid;place-items:center;flex:none}.n{margin:4mm 0 0;font-size:14px;color:#3b4b59}.f{padding:4mm 7mm;background:#f1f6f7;font-size:12.5px;color:#3b4b59}</style><div class="p"><div class="c"><svg viewBox="0 0 48 48" fill="none" stroke="#18b6a8" stroke-width="2.4"><circle cx="24" cy="24" r="20" opacity=".45"/><circle cx="24" cy="24" r="13" opacity=".75"/><circle cx="24" cy="24" r="5" fill="#fff" stroke="none"/><circle cx="35" cy="10" r="3.500" fill="#f4705a" stroke="none"/></svg><div><b>Tus informes de endoscopía</b><span>' + esc(AJ.institucion) + '</span></div></div><div class="m"><div class="q">' + LUMEN_QR.svg(LUMEN_ENTREGA.url(a)) + '</div><div><ol><li><i>1</i><span>Escaneá el código con la cámara del celular</span></li><li><i>2</i><span>Escribí tu número de DNI</span></li><li><i>3</i><span>Leé y guardá tus informes</span></li></ol><p class="n"><b>¿Todavía no están listos?</b> Volvé a escanear este mismo código más tarde.</p><p class="n">Son <b>los mismos informes</b> que firmó y guardó tu médico: uno explicado para vos y otro para llevarle a tu médico de cabecera.</p></div></div><div class="f">Es personal: guardá este papel y no lo compartas. Vence a los ' + LUMEN_ENTREGA.DIAS + ' días de recibir el informe. · ' + esc(iniciales(p.nombre)) + ' · ' + fechaLarga(p.fecha) + '</div></div></html>';
+  }
   function dialogo(html, alAbrir) {
     var v = document.createElement('div'); v.className = 'velo'; v.innerHTML = '<div class="dialogo">' + html + '</div>';
     v.addEventListener('click', function (e) { if (e.target === v || e.target.dataset.cerrar) v.remove(); });
@@ -1257,10 +1387,10 @@
       var yo0 = perfil(); if (yo0) { if (yo0.nombre) S.est.paciente.endoscopista = yo0.nombre; if (yo0.matricula) S.est.cierre.matricula = yo0.matricula; }
       if (S.est.modificacion) { S.est.modificacion.cuando = Date.now(); S.est.modificacion.por = quien(); }
       LUMEN_FIRMA.huella(S.est).then(function (h) {
-        var c = S.est.cierre, cod = LUMEN_FIRMA.codigo(h);
+        var c = S.est.cierre, cod = LUMEN_FIRMA.codigo(h), firmado0 = S.est;
         S.est.firmado = { cuando: Date.now(), advertencias: errs.length, codigo: cod, huella: h, matricula: c.matricula || '', especialidad: c.especialidad || '', nombre: S.est.paciente.endoscopista || '' }; var yo = perfil(); if (yo) { S.est.firmado.usuario = yo.email; S.est.firmado.uid = yo.uid; }
         escribir(CLAVE, S.est); guardarEnLista(); refrescar();
-        LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : ''), quienAud()).then(function () { nubeSync(); });
+        LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : ''), quienAud()).then(function () { return nubeSync(); }).then(function () { entregarSiHayQR(firmado0); });
         S.firmando = false;
         toast(esEjemplo(S.est) ? 'Ejemplo firmado (código ' + cod + '): sirve para practicar; no se guarda ni se registra en la base.' : 'Informe firmado: código ' + cod + '. Queda en el registro de auditoría.');
       }, function () { S.firmando = false; toast('No se pudo firmar. Probá de nuevo.'); });
@@ -1360,6 +1490,7 @@
     }
     if (d.ingreso) { if (d.ingreso === 'entrar') verNube(); else verEjemplos(); return; }
     if (d.modif) { modificar(); return; }
+    if (d.qrpac) { verEntrega(); return; }
     if (d.imp) { verPDF(d.imp); return; }
     if (d.aud === 'todo') { $$('.sa-linea li.mas').forEach(function (li) { li.classList.remove('mas'); }); t.closest('li').remove(); return; }
     if (d.aud === 'bajar') { var bl = new Blob([LUMEN_FIRMA.exportar()], { type: 'application/json' }), ae = document.createElement('a'); ae.href = URL.createObjectURL(bl); ae.download = 'lumen-auditoria-' + hoy() + '.json'; ae.click(); setTimeout(function () { URL.revokeObjectURL(ae.href); }, 2000); return; }
