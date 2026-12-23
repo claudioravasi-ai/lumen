@@ -21,7 +21,7 @@ label { font-weight: 700; display: block; margin-bottom: 6px; }
 input { width: 100%; font: inherit; font-size: 22px; padding: 12px 14px; border: 2px solid var(--linea); border-radius: 12px; }
 input:focus-visible, button:focus-visible { outline: 3px solid #18b6a8; outline-offset: 2px; }
 button { font: inherit; font-weight: 700; width: 100%; min-height: 52px; border-radius: 12px; border: 2px solid var(--cian); background: #fff; color: var(--cian); padding: 10px 14px; margin-top: 10px; cursor: pointer; }
-button.prim { background: var(--cian); color: #fff; } button:disabled { opacity: .5; }
+button.prim { background: var(--cian); color: #fff; } a.bot { display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 10px; padding: 8px 16px; border: 2px solid var(--cian); border-radius: 14px; color: inherit; font-weight: 700; text-decoration: none; text-align: center; } button:disabled { opacity: .5; }
 .est { border: 1px solid var(--linea); border-radius: 16px; padding: 16px; margin-top: 14px; } .est h2 { margin: 0 0 2px; font-size: 19px; } .est p { margin: 0 0 4px; font-size: 15px; }
 body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-weight: 700; margin: 10px 0 0; } .pie { padding: 0 20px 20px; font-size: 14px; color: var(--t2); }
 </style>
@@ -82,12 +82,15 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
       }).then(function (l) { l.forEach(function (x) { avisar(x, 'abrio'); }); lista(l, cab); }).catch(function (er) { decir(er.message === 'dni' ? 'Ese DNI no corresponde a este código. Revisalo y probá de nuevo.' : 'No se pudo abrir. Revisá internet y probá de nuevo.'); });
     };
   }).catch(sinRed);
+  /* la llave va después del #: el navegador no la manda a ningún servidor */
+  var METRIA = 'https://claudioravasi-ai.github.io/metria/';
   function lista(l, cab) {
     l.sort(function (a, b) { return a.tipo < b.tipo ? -1 : 1; }); abiertos = l;
     var faltan = (cab.espera || []).filter(function (t) { return !l.some(function (x) { return x.tipo === t; }); });
     r.innerHTML = '<h1>' + (l.length > 1 ? 'Tus informes están listos' : 'Tu informe está listo') + '</h1><p><b>' + esc(l[0].nombre) + '</b></p><p>' + (l.length > 1 ? 'Son los mismos informes que firmó y guardó' : 'Es el mismo informe que firmó y guardó') + ' el médico que te hizo el estudio. Podés guardarlo y enviárselo a tu médico de cabecera.</p>' + l.map(function (x, i) {
       return '<section class="est"><h2>' + N[x.tipo] + '</h2><p>' + esc(x.fecha.split('-').reverse().join('/')) + (x.version > 1 ? ' · versión corregida' : '') + '</p><button class="prim" data-v="' + i + '" data-c="simple">Explicado en palabras simples</button><button data-v="' + i + '" data-c="medico">Informe médico completo, para tu médico</button></section>';
-    }).join('') + faltan.map(function (t) { return '<section class="est"><h2>' + N[t] + '</h2><p>Todavía no está listo. Volvé a escanear el código más tarde.</p></section>'; }).join('');
+    }).join('') + faltan.map(function (t) { return '<section class="est"><h2>' + N[t] + '</h2><p>Todavía no está listo. Volvé a escanear el código más tarde.</p></section>'; }).join('')
+      + (q.m ? '' : '<section class="est"><h2>¿Usás METRIA?</h2><p>Es la app donde sacás los turnos. Sumalo ahí y lo tenés siempre a mano, sin buscar el papel.</p><a class="bot" target="_blank" rel="noopener noreferrer" href="' + METRIA + '#lumen/i=' + q.i + '&amp;k=' + q.k + '">Sumar a METRIA</a></section>');
     window.scrollTo(0, 0);
   }
   r.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) abrir(abiertos[+b.dataset.v], b.dataset.c); });

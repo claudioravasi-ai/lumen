@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.19';
+  var VERSION = '0.3.21';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -706,7 +706,7 @@ var LUMEN = (function () {
       r.pronostico = 'Excelente.';
     } else {
       r.nivel = (mm >= 20 || h === 'dag' || h === 'atv' || h === 'ssld') ? 2 : 1;
-      r.significa = (d.res === 'no' || d.res === 'bx') ? 'Parece ser el tipo de pólipo que, con los años, podría transformarse. Por eso conviene sacarlo; su médico le indicará cómo.' : 'Parece ser el tipo de pólipo que, con los años, podría transformarse. Según lo que se sabe hoy, sacarlo completo reduciría mucho ese riesgo.';
+      r.significa = (d.res === 'no' || d.res === 'bx') ? 'Parece ser el tipo de pólipo que, con los años, podría transformarse. Por eso conviene sacarlo; tu médico te va a indicar cómo.' : 'Parece ser el tipo de pólipo que, con los años, podría transformarse. Según lo que se sabe hoy, sacarlo completo reduciría mucho ese riesgo.';
       r.pronostico = d.completa === 'no' || d.completa === 'dudosa' ? 'Bueno si se completa la resección en el control.' : 'Excelente tras resección completa.';
     }
 
@@ -887,7 +887,7 @@ var LUMEN = (function () {
     var r = R({ refs: [] });
     r.titulo = d.txt || 'Hallazgo'; r.tecnico = (d.txt || '') + ' (' + segNombre(seg).toLowerCase() + ').';
     r.nivel = +d.nivel || 0; r.dx = d.txt || '';
-    r.paciente = 'Se describió: ' + (d.txt || '') + '.'; r.significa = 'Su médico le explicará este hallazgo.';
+    r.paciente = 'Se describió: ' + (d.txt || '') + '.'; r.significa = 'Tu médico te va a explicar este hallazgo.';
     alerta(r, 'info', 'Hallazgo de texto libre: el motor no lo puede interpretar. Si existe una clasificación, preferir el formulario estructurado.');
     return r;
   };

@@ -22,7 +22,19 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
-## 0.3.19 (22-12-2026, sin publicar) · QR para el paciente
+## 0.3.21 (23-12-2026) · preparación usada y botón «Sumar a METRIA»
+- «Preparación usada» en la colonoscopia: tres opciones, FOSFO-DOM, PICOPREP y polietilenglicol 4 litros (las que indica METRIA). Un informe guardado con «Polietilenglicol 2 litros con ascorbato» u «Otra» la conserva y la sigue mostrando.
+- Página del paciente (`paciente.html`): botón «Sumar a METRIA». Abre METRIA con el código del informe después del `#` (el navegador no lo manda a ningún servidor); METRIA lo suma a la lista del paciente, que lo confirma. No aparece cuando el médico mira «como paciente». Necesita METRIA 1.10.0.
+- Sin cambios de reglas de Firebase ni del PDF.
+
+## 0.3.20 (23-12-2026) · hojas sin cortes ni textos huérfanos
+- PDF del paciente, «Qué vimos, qué significa y qué sigue»: una columna por gravedad, del mismo ancho y alto; si una gravedad tiene muchos hallazgos, cada gravedad va en su fila, centrada. Ninguna tarjeta se parte.
+- Todas las hojas (médico, segunda mirada, fotos y paciente) miden una A4 exacta. `lumenHojas()` (en `pdf.js`, corre dentro del documento): achica hasta 92 %; si no entra, reparte por secciones enteras. La firma y el pie van siempre con la última sección. Solo se divide lo que ocupa más de una hoja, entre renglones y con «(continúa)».
+- Las hojas de continuación del médico repiten nombre y DNI, y se numeran «hoja 1 de 2».
+- «Tu médico te va a explicar…» en lugar de «Su médico…».
+- Los informes ya entregados por QR quedan como fueron. Sin cambios de reglas de Firebase.
+
+## 0.3.19 (22-12-2026, publicada) · QR para el paciente
 - Un QR por paciente y día (DNI + fecha): sirve para la VEDA y la VCC. Archivos: `entrega.js`, `paciente.html`, y agregados en `app.js`, `nube.js`, `pdf.js`, `estilos.css`, `index.html`, `firestore.rules`.
 - El informe se cifra en el equipo del médico (AES-256-GCM). La llave va en el QR después del «#» y se combina con el DNI; a `entregas` sube solo lo cifrado. `accesos` guarda la llave y la leen solo los médicos habilitados.
 - Límite: no hay contador de intentos. Quien tenga el papel podría probar DNI; por eso el QR se anula si se pierde.
