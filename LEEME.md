@@ -22,6 +22,12 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.22 (23-12-2026) · el próximo control llega a METRIA
+- Al firmar con el QR del paciente activo, la entrega guarda por estudio tres datos nuevos: en cuántos meses es el próximo control (0 = no hace falta), si hay muestras en estudio y el día del estudio. Nunca el hallazgo ni el nombre. METRIA 1.11.0 los lee al sumar el QR.
+- Si el informe tiene algo importante y no se cargó ningún plazo, no se manda «sin control»: METRIA avisa que hay que mirarlo en el informe.
+- Los informes ya entregados siguen abriendo igual; el plazo aparece en los que se firmen o corrijan desde esta versión.
+- Sin cambios de reglas de Firebase ni del PDF.
+
 ## 0.3.21 (23-12-2026) · preparación usada y botón «Sumar a METRIA»
 - «Preparación usada» en la colonoscopia: tres opciones, FOSFO-DOM, PICOPREP y polietilenglicol 4 litros (las que indica METRIA). Un informe guardado con «Polietilenglicol 2 litros con ascorbato» u «Otra» la conserva y la sigue mostrando.
 - Página del paciente (`paciente.html`): botón «Sumar a METRIA». Abre METRIA con el código del informe después del `#` (el navegador no lo manda a ningún servidor); METRIA lo suma a la lista del paciente, que lo confirma. No aparece cuando el médico mira «como paciente». Necesita METRIA 1.10.0.

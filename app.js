@@ -1133,6 +1133,8 @@
             var ev = L.evaluar(e);
             if (delicado(e, ev) && (a.hablado || []).indexOf(x.clave) < 0) { salida.push({ id: x.id, clave: x.clave, t: x.tipo, st: 'hablar' }); return ya && ya.n ? LUMEN_NUBE.ocultarEntrega(a, x, ya).then(function () { return null; }) : null; }
             return selloDatos(e).then(function (sd) {
+              x.ctl = { b: ev.frascos.length > 0, f: e.paciente.fecha }; /* para METRIA: solo el plazo del próximo control, nunca el hallazgo */
+              if (ev.proximo) x.ctl.m = Math.min(240, Math.max(1, Math.round(ev.proximo.m))); else if (ev.nivelMax < 2) x.ctl.m = 0; /* algo importante sin plazo cargado: no se dice «sin control» */
               var cfg = cfgPDF(e); cfg.sello = sd; /* el paciente recibe el mismo documento que imprime y guarda LUMEN, sin quitarle nada */
               return { tipo: e.tipo, fecha: e.paciente.fecha, nombre: e.paciente.nombre, version: e.version || 1, simple: LUMEN_PDF.documento(e, ev, 'paciente', cfg), medico: LUMEN_PDF.documento(e, ev, 'medico', cfg) };
             });

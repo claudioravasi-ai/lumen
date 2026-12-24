@@ -189,7 +189,10 @@ var LUMEN_NUBE = (function () {
   function publicarEntrega(a, x, trozos, anterior) {
     var col = fs.collection('entregas'), lote = LUMEN_ENTREGA.azar(6), v = venceEn();
     return trozos.reduce(function (p, d, i) { return p.then(function () { return col.doc(a.id + '-' + lote + '-' + i).set({ uid: usuario.uid, d: d, vence: v }); }); }, Promise.resolve()).then(function () {
-      var c = { uid: usuario.uid, vence: v }; c['est.' + x.id] = { t: x.tipo, v: x.version, l: lote, n: trozos.length, c: Date.now() };
+      var c = { uid: usuario.uid, vence: v }, y = { t: x.tipo, v: x.version, l: lote, n: trozos.length, c: Date.now() };
+      /* m: meses hasta el próximo control (0 = ninguno) · b: hay muestras en estudio · f: día del estudio. Los lee METRIA al sumar el QR */
+      if (x.ctl) { y.b = x.ctl.b; if (x.ctl.m != null) y.m = x.ctl.m; if (x.ctl.f) y.f = x.ctl.f; }
+      c['est.' + x.id] = y;
       return col.doc(a.id).update(c);
     }).then(function () { return anterior && anterior.n ? borrarTrozos(a.id, anterior) : null; }).then(function () { return lote; });
   }
