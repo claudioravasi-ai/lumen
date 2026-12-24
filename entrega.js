@@ -10,9 +10,16 @@ var LUMEN_ENTREGA = (function () {
   function aB64(buf) { var u = new Uint8Array(buf), s = ''; for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
   function deB64(t) { var b = atob(t), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
   function doc(d) { return String(d || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  /* el número del documento, igual para quien lo carga y para quien lo tipea: sin puntos, sin «DNI» ni letras sueltas,
+     y con la O, la I o la L que se colaron en lugar del 0 y el 1 (en el PDF no se notan) */
+  function num(d) {
+    var t = doc(d), n = t.replace(/^[A-Z]+/, '').replace(/[OQ]/g, '0').replace(/[IL]/g, '1').replace(/[A-Z]+$/, '');
+    return /^\d{6,}$/.test(n) ? n.replace(/^0+/, '') : t;
+  }
+  function puntos(d) { var n = num(d); return /^\d+$/.test(n) ? n.replace(/\B(?=(\d{3})+$)/g, '.') : n; }
   function llave(id, clave, dni) {
     var t = new TextEncoder();
-    return crypto.subtle.importKey('raw', t.encode(clave + '|' + doc(dni)), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+    return crypto.subtle.importKey('raw', t.encode(clave + '|' + num(dni)), 'PBKDF2', false, ['deriveKey']).then(function (k) {
       return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: t.encode('LUMEN|' + id), iterations: VUELTAS }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     });
   }
@@ -68,6 +75,41 @@ var LUMEN_ENTREGA = (function () {
     var u = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) u[i] = t.charCodeAt(i) & 255;
     return new Blob([u], { type: 'application/pdf' });
   }
+  /* ---- lectura pública, la misma para el paciente y para la comprobación de LUMEN ---- */
+  function valor(x) { if (!x) return null; if (x.mapValue) { var o = {}, f = x.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = valor(f[k]); }); return o; } if (x.arrayValue) return (x.arrayValue.values || []).map(valor); if (x.integerValue != null) return +x.integerValue; if (x.booleanValue != null) return x.booleanValue; return x.stringValue != null ? x.stringValue : x.doubleValue != null ? x.doubleValue : x.timestampValue; }
+  function pedir(id) {
+    var C = LUMEN_NUBE_CONFIG;
+    return fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(C.projectId) + '/databases/(default)/documents/entregas/' + encodeURIComponent(id) + '?key=' + encodeURIComponent(C.apiKey), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (s) {
+      if (s.status === 404 || s.status === 403) return null; if (!s.ok) throw new Error('red'); return s.json().then(function (j) { return valor({ mapValue: { fields: j.fields } }); });
+    });
+  }
+  function falla(t) { return function () { throw new Error(t); }; }
+  /* abre los informes de un QR: { abiertos, fallas: { id: motivo } }.
+     Motivos: 'dni' (ese informe no se guardó con este número), 'red' (faltó bajar algo), 'roto' (el número es bueno pero el contenido llegó mal) */
+  function abrirTodo(id, clave, dni, cab, ids) {
+    var out = { abiertos: [], fallas: {} };
+    return llave(id, clave, dni).then(function (k) {
+      return ids.reduce(function (p, e) {
+        return p.then(function () {
+          var x = cab.est[e];
+          return (x.r ? descifrar(k, id + '|' + e + '|tto', [x.r]).catch(falla('dni')) : Promise.resolve()).then(function () {
+            var ps = []; for (var i = 0; i < x.n; i++) ps.push(pedir(id + '-' + x.l + '-' + i).catch(falla('red'))); return Promise.all(ps);
+          }).then(function (t) {
+            if (t.some(function (y) { return !y; })) throw new Error('red');
+            return descifrar(k, id + '|' + e, t.map(function (y) { return y.d; })).catch(falla(x.r ? 'roto' : 'dni'));
+          }).then(function (o) { o.id = e; o.lote = x.l; out.abiertos.push(o); }, function (er) { out.fallas[e] = er.message; });
+        });
+      }, Promise.resolve());
+    }).then(function () { return out; });
+  }
+  /* para el paciente: con que abra uno, entra. Si no abre ninguno, dice el motivo de verdad */
+  function abrir(id, clave, dni, cab, ids) {
+    return abrirTodo(id, clave, dni, cab, ids).then(function (o) {
+      if (o.abiertos.length) return o.abiertos;
+      var m = Object.keys(o.fallas).map(function (k) { return o.fallas[k]; });
+      throw new Error(m.indexOf('red') >= 0 ? 'red' : m.indexOf('roto') >= 0 ? 'roto' : 'dni');
+    });
+  }
   function url(a) { return location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '') + 'paciente.html#i=' + a.id + '&k=' + a.clave; }
-  return { DIAS: DIAS, azar: azar, doc: doc, llave: llave, cifrar: cifrar, descifrar: descifrar, juntarFotos: juntarFotos, ponerFotos: ponerFotos, pdf: pdf, url: url };
+  return { DIAS: DIAS, azar: azar, doc: doc, num: num, puntos: puntos, pedir: pedir, abrir: abrir, abrirTodo: abrirTodo, llave: llave, cifrar: cifrar, descifrar: descifrar, juntarFotos: juntarFotos, ponerFotos: ponerFotos, pdf: pdf, url: url };
 })();

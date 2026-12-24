@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.23';
+  var VERSION = '0.3.24';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -1277,6 +1277,44 @@ var LUMEN = (function () {
   /* gravedad en palabras para el paciente (21-12): título y qué quiere decir; nada se da por sentado */
   var NIVEL_P = [['Sin importancia', 'Normal o sin actividad'], ['Leve', 'Con el tratamiento o el control que indique tu médico'], ['Requiere tratamiento o control', 'Con tu médico, en los plazos que te indique'], ['Importante: actuar pronto', 'Consultá a tu médico en los próximos días']]; /* describen, no indican: el tratamiento lo dice cada hallazgo y el médico */
   var NIVEL_CORTO = ['Normal', 'Leve', 'Tratamiento o control', 'Actuar pronto']; /* leyendas de los dibujos, médico y paciente */
+  /* ---- noticias que se dan en persona ----
+     Busca las palabras y lee la frase: «sin lesiones neoplásicas» o «prevención de cáncer» no son un hallazgo. Ante la duda, avisa. */
+  var DELICADA = /[a-záéíóúñ]*(?:carcinoma|c[áa]ncer|neopl[áa]s|linfoma|malign|sospechos|tumor|met[áa]stas)[a-záéíóúñ]*|alto grado/gi;
+  function esAviso(antes, despues) {
+    var a = ' ' + antes.toLowerCase().replace(/\s+/g, ' '), d = despues.toLowerCase();
+    if (/(?:prevenci[óo]n|prevenir|rastreo|tamizaje|screening|pesquisa|detecci[óo]n (?:temprana|precoz))(?: [a-záéíóúñ]+){0,3} $/.test(a) || / bajo riesgo de $/.test(a)) return false;
+    if (/(?:antecedentes? (?:familiar(?:es)?|heredofamiliar(?:es)?)|familiar(?:es)?|padre|madre|herman[oa]s?|ti[oa]|abuel[oa]|hij[oa])(?: [a-záéíóúñ.º°0-9]+){0,5} (?:de|con|por) $/.test(a)) return false;
+    /* «no se descarta», «para descartar», «sin poder descartar»: hay sospecha */
+    if (/(?:no (?:se )?(?:puede |pudo |permite )?descart|sin (?:poder )?descart|(?:para|a|debe|hay que|conviene|a fin de) descartar|no excluye|no se excluye)/.test(a)) return true;
+    /* entre el «no» y la palabra solo se aceptan estas, o una enumeración de cosas ausentes: cualquier otra cosa («no se pudo avanzar por tumor») avisa */
+    var PUENTE = '(?:evidencias?|signos?|im[áa]gen(?:es)?|lesi[óo]n(?:es)?|hallazgos?|elementos?|[áa]reas?|c[ée]lulas?|focos?|datos?|criterios?|caracter[íi]sticas?|se|hay|hubo|observ[a-zó]+|v[ei][a-zó]*|identific[a-zó]+|reconoc[a-zó]+|detect[a-zó]+|encontr[a-zó]+|visualiz[a-zó]+|presenta|muestran?|macrosc[óo]pic[oa]s?|endosc[óo]pic[oa]s?|sospechos[oa]s?|visibles?|aparentes?|claros?|alguna?|ningun[oa]?|ning[úu]n|otr[oa]s?|p[óo]lipos?|tumores|[úu]lceras?|sangrado|estenosis|masas?|de|del|la|el|los|las|una?|ni|o|y|para|en|colon|recto|est[óo]mago|es[óo]fago|mucosa)';
+    /* después de una coma sigue negado solo si es una enumeración con «ni»: «sin sangrado, lesión sospechosa» avisa */
+    if (/,[^,]*$/.test(a) && !/ ni /.test(a.slice(a.lastIndexOf(','))) && !/^[^.;:,]{0,40}? ni /.test(d)) return true;
+    return !new RegExp(' (?:sin|no|ni|ningun[oa]?|ning[úu]n|tampoco|ausencia|libre|negativ[oa]s?|se descarta|se descartan|se descart[óo]|se descartaron|descartad[oa]s?)(?:,? ' + PUENTE + ')*,? $').test(a);
+  }
+  function frasesDelicadas(txt) {
+    var out = [];
+    String(txt || '').split(/(?:[.;\n]+(?:\s|$)|\b(?:pero|aunque|sin embargo|excepto|salvo)\b)/i).forEach(function (f) {
+      var m; DELICADA.lastIndex = 0;
+      while ((m = DELICADA.exec(f))) if (esAviso(f.slice(0, m.index), f.slice(m.index + m[0].length))) { out.push({ palabra: m[0], frase: f.trim() }); break; }
+    });
+    return out;
+  }
+  /* [{ donde, palabra, frase, firme }] · firme: lo dice el semáforo o el diagnóstico; si no, es solo una frase escrita */
+  function delicados(e, ev) {
+    var l = [], c = e.cierre || {};
+    function ver(donde, txt, firme) { frasesDelicadas(txt).forEach(function (x) { l.push({ donde: donde, palabra: x.palabra, frase: x.frase, firme: !!firme }); }); }
+    ev.hallazgos.forEach(function (h) {
+      if (h.nivel >= 3) l.push({ donde: 'Hallazgo', palabra: '', frase: h.titulo || h.dx, firme: true });
+      var o = h.orig || h; /* aunque el médico lo reescriba, lo que detectó la app sigue contando */
+      else_(h, o);
+    });
+    function else_(h, o) { var antes = l.length; [h.dx, h.titulo, o.dx, o.titulo].concat(h.diferencial || [], o.diferencial || []).some(function (t) { ver('Diagnóstico', t, true); return l.length > antes; }); }
+    if (ev.nivelMax >= 3 && !l.length) l.push({ donde: 'Semáforo', palabra: '', frase: 'Importante: actuar pronto', firme: true });
+    ver('Conclusión', c.conclusion); ver('Desarrollo', c.desarrollo); ver('Indicaciones', c.indicaciones); ver('Opinión de la IA', e.ia && e.ia.texto);
+    ev.alertas.forEach(function (a) { if (a.tipo !== 'info') ver('Aviso de la app', a.txt, true); });
+    return l;
+  }
   var NIVEL_FRASE = ['Tu estudio no mostró lesiones de importancia', 'Encontramos cambios leves', 'Encontramos algo que requiere tratamiento o control', 'Encontramos algo importante: hay que actuar pronto'];
   /* ---------- tratamiento MÉDICO por diagnóstico, para «Tratamiento sugerido» de METRIA (24-12-2026) ----------
      Remedios, dieta, medidas y derivaciones. Quedan afuera los procedimientos endoscópicos, las biopsias y los estudios: esos siguen en el informe.
@@ -1309,6 +1347,6 @@ var LUMEN = (function () {
     return l;
   }
 
-  return { NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

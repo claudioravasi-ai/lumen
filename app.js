@@ -1152,26 +1152,60 @@
     if (!LUMEN_NUBE.hayConfig()) return '';
     return '<div class="entrega no-imp"><span class="en-ic">' + ICO('qr') + '</span><div><b>Entrega al paciente</b><small>Un solo QR para la VEDA y la VCC del día</small></div><button class="btn prim" data-qrpac="1">Abrir QR</button></div>';
   }
-  function claveDia(p) { return LUMEN_ENTREGA.doc(p.dni) + '_' + p.fecha; }
-  var EST_N = { eda: 'VEDA', vcc: 'VCC' }, EST_L = { eda: 'Endoscopía alta', vcc: 'Colonoscopía' };
-  /* noticias que se dan en persona: lo rojo y todo lo que nombre cáncer o lesión sospechosa, aunque el semáforo sea naranja */
-  function delicado(e, ev) {
-    if (ev.nivelMax >= 3) return true;
-    var t = ev.hallazgos.map(function (h) { var o = h.orig || h; /* aunque el médico lo reescriba, lo que detectó la app sigue contando */ return [h.dx, h.titulo, o.dx, o.titulo].concat(h.diferencial || [], o.diferencial || []).join(' '); }).concat(e.cierre.conclusion || '', e.cierre.desarrollo || '', (e.ia && e.ia.texto) || '', ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).map(function (a) { return a.txt; })).join(' ');
-    return /carcinoma|c[áa]ncer|neopl[áa]s|linfoma|maligno|alto grado|sospechos/i.test(t);
+  function claveDia(p) { return LUMEN_ENTREGA.num(p.dni) + '_' + p.fecha; }
+  /* El QR del paciente para este informe. Si el DNI o la fecha se corrigieron después de imprimirlo, el MISMO papel pasa a abrir con el número nuevo.
+     Si el número viejo era el de otra persona que también se atendió ese día, su QR no se toca: solo se le saca este informe. */
+  function buscarAcceso(e) {
+    var p = e.paciente, k = claveDia(p), viejas = [LUMEN_ENTREGA.doc(p.dni) + '_' + p.fecha], quienEs = LUMEN_DB.norm(p.nombre);
+    return Promise.all([LUMEN_NUBE.acceso(k), LUMEN_NUBE.datosAnteriores(e.id, e.version || 1)]).then(function (r) {
+      var a = r[0];
+      r[1].forEach(function (x) { if (x.dni) viejas.push(LUMEN_ENTREGA.num(x.dni) + '_' + x.fecha, x.dni + '_' + x.fecha); });
+      viejas = viejas.filter(function (x, i) { return x !== k && viejas.indexOf(x) === i; });
+      return viejas.reduce(function (pr, kv) {
+        return pr.then(function () { return LUMEN_NUBE.acceso(kv); }).then(function (v) {
+          if (!v) return;
+          var c = kv.lastIndexOf('_');
+          return LUMEN_NUBE.firmadosDelDia(kv.slice(0, c).replace(/\D/g, ''), kv.slice(c + 1)).then(function (l) {
+            if (l.some(function (x) { return x.id !== e.id && x.nombreN !== quienEs; })) return LUMEN_NUBE.cabezal(v.id).then(function (cab) { var ya = cab && (cab.est || {})[e.id]; return ya && ya.n ? LUMEN_NUBE.ocultarEntrega(v, { id: e.id, tipo: e.tipo }, ya) : null; });
+            if (a) return LUMEN_NUBE.anularAcceso(kv, v);
+            return LUMEN_NUBE.mudarAcceso(kv, k, v).then(function (n) { a = n; LUMEN_FIRMA.registrar(e.id, 'QR del paciente actualizado', 'el DNI o la fecha se corrigieron: el mismo papel abre con los datos nuevos', quienAud()); });
+          });
+        });
+      }, Promise.resolve()).then(function () { return a; });
+    });
   }
+  /* se lee lo publicado igual que lo lee el teléfono del paciente, con el DNI del informe: { idEstudio: motivo } de lo que no abre */
+  function comprobar(a, p, l) {
+    var ids = l.filter(function (s) { return s.st === 'listo'; }).map(function (s) { return s.id; });
+    if (!ids.length) return Promise.resolve(null);
+    return LUMEN_ENTREGA.pedir(a.id).then(function (cab) { if (!cab) throw new Error('red'); return LUMEN_ENTREGA.abrirTodo(a.id, a.clave, p.dni, cab, ids.filter(function (i) { return cab.est[i] && cab.est[i].n; })); }).then(function (o) { return o.fallas; });
+  }
+  /* entrega y comprueba; lo que no abre se vuelve a mandar una vez */
+  function entregarSeguro(k, a, p) {
+    return entregarDia(k, a, p).then(function (l) {
+      return comprobar(a, p, l).then(function (f) {
+        var mal = f ? Object.keys(f).filter(function (i) { return f[i] !== 'red'; }) : [];
+        if (!mal.length) return f;
+        return entregarDia(k, a, p, mal).then(function (l2) { l = l2; return comprobar(a, p, l); });
+      }).then(function (f) { l.prueba = !f ? '' : Object.keys(f).length ? 'mal' : 'ok'; return l; }, function () { l.prueba = 'red'; return l; });
+    });
+  }
+  var EST_N = { eda: 'VEDA', vcc: 'VCC' }, EST_L = { eda: 'Endoscopía alta', vcc: 'Colonoscopía' };
+  /* noticias que se dan en persona: lo rojo y todo lo que afirme o deje en duda cáncer o lesión sospechosa (lo decide el motor, leyendo la frase) */
+  function delicado(e, ev) { return L.delicados(e, ev).length > 0; }
   /* publica lo firmado que falte; devuelve el estado de cada estudio del día */
-  function entregarDia(k, a, p) {
+  function entregarDia(k, a, p, deNuevo) {
     var salida = [];
     return Promise.all([LUMEN_NUBE.cabezal(a.id), LUMEN_NUBE.firmadosDelDia(String(p.dni).replace(/\D/g, ''), p.fecha)]).then(function (r) {
       var cab = r[0] || { est: {} }, llave = null;
       return r[1].reduce(function (pr, x) {
         return pr.then(function () {
           var ya = (cab.est || {})[x.id];
-          if (ya && ya.n && ya.v >= x.version) { salida.push({ id: x.id, t: x.tipo, st: 'listo', l: ya.l }); return; }
+          if (ya && ya.n && ya.v >= x.version && (deNuevo || []).indexOf(x.id) < 0) { salida.push({ id: x.id, t: x.tipo, st: 'listo', l: ya.l }); return; }
           return LUMEN_NUBE.traer(x.clave).then(function () { return LUMEN_DB.abrir(x.clave); }).then(function (e) {
             var ev = L.evaluar(e);
-            if (delicado(e, ev) && (a.hablado || []).indexOf(x.clave) < 0) { salida.push({ id: x.id, clave: x.clave, t: x.tipo, st: 'hablar' }); return ya && ya.n ? LUMEN_NUBE.ocultarEntrega(a, x, ya).then(function () { return null; }) : null; }
+            var por = L.delicados(e, ev);
+            if (por.length && (a.hablado || []).indexOf(x.clave) < 0) { salida.push({ id: x.id, clave: x.clave, t: x.tipo, st: 'hablar', por: por }); return ya && ya.n ? LUMEN_NUBE.ocultarEntrega(a, x, ya).then(function () { return null; }) : null; }
             return selloDatos(e).then(function (sd) {
               x.ctl = { b: ev.frascos.length > 0, f: e.paciente.fecha }; /* para METRIA: solo el plazo del próximo control, nunca el hallazgo */
               if (ev.proximo) x.ctl.m = Math.min(240, Math.max(1, Math.round(ev.proximo.m))); else if (ev.nivelMax < 2) x.ctl.m = 0;
@@ -1198,11 +1232,11 @@
   function entregarSiHayQR(e) {
     var p = e.paciente; if (esEjemplo(e) || !perfil() || !LUMEN_ENTREGA.doc(p.dni)) return;
     var k = claveDia(p);
-    LUMEN_NUBE.acceso(k).then(function (a) {
+    buscarAcceso(e).then(function (a) {
       if (!a) return;
-      return entregarDia(k, a, p).then(function (l) {
+      return entregarSeguro(k, a, p).then(function (l) {
         var m = l.filter(function (s) { return s.id === e.id; })[0];
-        toast(m && m.st === 'listo' ? 'El paciente ya puede ver este informe con su QR.' : m && m.st === 'hablar' ? 'Hallazgo importante: el paciente todavía NO lo ve. Hablá con él y confirmalo en «QR para el paciente».' : 'El informe todavía no llegó al paciente. Abrí «QR para el paciente» para reintentar.');
+        toast(m && m.st === 'listo' && l.prueba !== 'mal' ? 'El paciente ya puede ver este informe con su QR.' : m && m.st === 'hablar' ? 'El paciente todavía NO ve este informe: abrí «QR para el paciente» y mirá por qué.' : 'El informe todavía no llegó al paciente. Abrí «QR para el paciente» para reintentar.');
       });
     }).catch(function () { toast('El informe quedó firmado, pero todavía no llegó al paciente. Abrí «QR para el paciente» para reintentar.'); });
   }
@@ -1219,6 +1253,15 @@
     var ley = [u.simple && 'la explicación simple', u.medico && 'el informe médico'].filter(Boolean);
     return h + '<p class="tq-nota">' + (!u.abrio ? 'Ya lo puede ver. Todavía no entró.' : ley.length ? 'Leyó ' + ley.join(' y ') + '.' : 'Entró, pero todavía no abrió este informe.') + '</p>';
   }
+  /* por qué un informe espera: el hallazgo o la frase exacta, para que el médico decida sin adivinar */
+  function porQue(s) {
+    var firme = s.por.some(function (x) { return x.firme; }), vistas = {};
+    var li = s.por.filter(function (x) { return !vistas[x.frase] && (vistas[x.frase] = 1); }).slice(0, 3).map(function (x) {
+      var f = x.frase, i = x.palabra ? f.indexOf(x.palabra) : -1, d = Math.max(0, i - 50), h = Math.min(f.length, (i < 0 ? 0 : i + x.palabra.length) + 50);
+      return '<li><small>' + esc(x.donde) + '</small>' + (i < 0 ? esc(f) : '«' + (d ? '…' : '') + esc(f.slice(d, i)) + '<mark>' + esc(x.palabra) + '</mark>' + esc(f.slice(i + x.palabra.length, h)) + (h < f.length ? '…' : '') + '»') + '</li>';
+    }).join('');
+    return '<p class="tq-nota"><b>El paciente todavía no lo ve.</b> ' + (firme ? 'Hay un hallazgo para conversar en persona:' : 'No hay un hallazgo grave cargado, pero el texto que va a leer dice:') + '</p><ul class="tq-porque">' + li + '</ul><button class="btn tq-hablar' + (firme ? '' : ' suave') + '" data-hablado="' + esc(s.clave) + '" data-firme="' + (firme ? 1 : '') + '">' + (firme ? 'Ya hablé con el paciente' : 'Lo revisé: puede verlo') + '</button>';
+  }
   /* sin internet la nube espera sin avisar: a los 25 segundos se ofrece reintentar */
   function conLimite(pr) { return Promise.race([pr, new Promise(function (ok, mal) { setTimeout(function () { mal(new Error('La base no responde. Revisá internet y reintentá.')); }, 25000); })]); }
   function verEntrega() {
@@ -1232,32 +1275,34 @@
       function mal(er) { c.innerHTML = '<p><b>No se pudo completar.</b> ' + esc(/permission/i.test((er && (er.code || er.message)) || '') ? 'La base no lo permitió: falta publicar las reglas nuevas.' : (er && er.message) || 'Revisá la conexión.') + '</p><p><button class="btn prim" data-en="reint">Reintentar</button></p>'; }
       function crear() {
         var sel = [e.tipo];
-        c.innerHTML = '<div class="tq-crear"><h4>¿Qué estudios se hace hoy?</h4><div class="tq-est">' + ['eda', 'vcc'].map(function (t) { return '<button type="button" class="' + (t === e.tipo ? 'on' : '') + '" aria-pressed="' + (t === e.tipo) + '" data-ent="' + t + '">' + ICO(t) + '<span><b>' + EST_N[t] + '</b><small>' + EST_L[t] + '</small></span><i></i></button>'; }).join('') + '</div><p class="tq-nota">Podés marcar los dos aunque falte escribir uno: se suma solo a este QR cuando lo firmás.</p><label class="en-ok"><input type="checkbox" id="enOk"><span>El paciente aceptó recibir sus informes por este QR</span></label><button class="btn prim tq-pri" data-en="crear" disabled>' + ICO('qr') + '<span>Crear QR</span></button></div>';
+        c.innerHTML = '<div class="tq-crear"><h4>¿Qué estudios se hace hoy?</h4><div class="tq-est">' + ['eda', 'vcc'].map(function (t) { return '<button type="button" class="' + (t === e.tipo ? 'on' : '') + '" aria-pressed="' + (t === e.tipo) + '" data-ent="' + t + '">' + ICO(t) + '<span><b>' + EST_N[t] + '</b><small>' + EST_L[t] + '</small></span><i></i></button>'; }).join('') + '</div><p class="tq-nota">Podés marcar los dos aunque falte escribir uno: se suma solo a este QR cuando lo firmás.</p><p class="tq-dni"><strong>' + esc(LUMEN_ENTREGA.puntos(p.dni)) + '</strong><span>Con este DNI lo va a abrir. Si está mal, cerrá y corregilo en «1 · Paciente».</span></p><label class="en-ok"><input type="checkbox" id="enOk"><span>El paciente aceptó recibir sus informes por este QR</span></label><button class="btn prim tq-pri" data-en="crear" disabled>' + ICO('qr') + '<span>Crear QR</span></button></div>';
         var b = c.querySelector('[data-en=crear]'), ok = c.querySelector('#enOk');
         function ver() { b.disabled = !ok.checked || !sel.length; }
         ok.onchange = ver;
         c.querySelectorAll('[data-ent]').forEach(function (x) { x.onclick = function () { var i = sel.indexOf(x.dataset.ent); if (i >= 0) sel.splice(i, 1); else sel.push(x.dataset.ent); x.classList.toggle('on', i < 0); x.setAttribute('aria-pressed', i < 0); ver(); }; });
-        b.onclick = function () { b.disabled = true; b.lastChild.textContent = 'Creando…'; LUMEN_NUBE.crearAcceso(k, ['eda', 'vcc'].filter(function (t) { return sel.indexOf(t) >= 0; }), /^\d+$/.test(LUMEN_ENTREGA.doc(p.dni))).then(function (a) { acc = a; LUMEN_FIRMA.registrar(e.id, 'QR para el paciente creado', 'aceptado por el paciente', quienAud()); return mostrar(); }).catch(mal); };
+        b.onclick = function () { b.disabled = true; b.lastChild.textContent = 'Creando…'; LUMEN_NUBE.crearAcceso(k, ['eda', 'vcc'].filter(function (t) { return sel.indexOf(t) >= 0; }), /^\d+$/.test(LUMEN_ENTREGA.num(p.dni))).then(function (a) { acc = a; LUMEN_FIRMA.registrar(e.id, 'QR para el paciente creado', 'aceptado por el paciente', quienAud()); return mostrar(); }).catch(mal); };
       }
       function mostrar() {
         var url = esc(LUMEN_ENTREGA.url(acc));
-        c.innerHTML = '<div class="tq-cuerpo"><section class="tq-qr"><div class="tq-marco">' + LUMEN_QR.svg(LUMEN_ENTREGA.url(acc)) + '</div><p><b>Se escanea con la cámara</b>y se abre con el DNI del paciente</p></section><section class="tq-inf"><div class="tq-tit"><h4>Recorrido del paciente</h4><button type="button" class="tq-act" data-en="reint">' + ICO('act') + '<span>Actualizar</span></button></div><div id="enE" aria-live="polite"><p class="meta">Revisando los informes…</p></div></section></div>' +
+        c.innerHTML = '<div class="tq-cuerpo"><section class="tq-qr"><div class="tq-marco">' + LUMEN_QR.svg(LUMEN_ENTREGA.url(acc)) + '</div><p><b>Se escanea con la cámara</b>y se abre con este DNI:</p><p class="tq-dni" id="enD"><strong>' + esc(LUMEN_ENTREGA.puntos(p.dni)) + '</strong><span>Comprobando…</span></p></section><section class="tq-inf"><div class="tq-tit"><h4>Recorrido del paciente</h4><button type="button" class="tq-act" data-en="reint">' + ICO('act') + '<span>Actualizar</span></button></div><div id="enE" aria-live="polite"><p class="meta">Revisando los informes…</p></div></section></div>' +
           '<footer class="tq-pie"><button class="btn prim tq-pri" data-en="imp">' + ICO('imp') + '<span>Imprimir para el paciente</span></button><a class="btn" href="' + url + '&m=1" target="_blank" rel="noopener">' + ICO('ojo') + '<span>Ver como paciente</span></a><button class="btn tq-anular" data-en="anular">' + ICO('no') + '<span>Anular QR</span></button></footer>';
-        return conLimite(nubeSync().then(function () { return entregarDia(k, acc, p); })).then(function (l) {
+        return conLimite(nubeSync().then(function () { return entregarSeguro(k, acc, p); })).then(function (l) {
           return LUMEN_NUBE.aperturas(acc, l).then(function (us) { l.forEach(function (s) { s.uso = us[s.id]; }); return l; }, function () { return l; });
         }).then(function (l) {
+          c.querySelector('#enD').className = 'tq-dni ' + l.prueba;
+          c.querySelector('#enD span').textContent = { ok: '✓ Comprobado: abre', mal: 'No abre: tocá «Actualizar»', red: 'No se pudo comprobar ahora' }[l.prueba] || 'Se comprueba solo cuando el informe se entrega';
           var T = { listo: 'Disponible', firma: 'Falta firmar', hablar: 'En espera' };
           c.querySelector('#enE').innerHTML = l.sort(function (a, b) { return a.t < b.t ? -1 : 1; }).map(function (s) {
             return '<article class="tq-inf-e ' + s.st + '"><div class="tq-e-cab">' + ICO(s.t) + '<div><b>' + EST_N[s.t] + '</b><small>' + EST_L[s.t] + '</small></div><em>' + T[s.st] + '</em></div>' +
               (s.st === 'firma' ? '<p class="tq-nota">' + (s.t === e.tipo && !e.firmado ? 'Cuando firmes este informe, se suma solo a este QR.' : 'Cuando lo escribas y lo firmes, se suma solo a este QR.' + (s.t !== e.tipo ? ' Para empezarlo, tocá «' + (s.t === 'vcc' ? 'VCC · colon' : 'VEDA · alta') + '» arriba de todo.' : '')) + '</p>' :
-                s.st === 'hablar' ? '<p class="tq-nota"><b>Hallazgo importante: el paciente todavía no lo ve.</b> Hablá primero con él.</p><button class="btn tq-hablar" data-hablado="' + esc(s.clave) + '">Ya hablé con el paciente</button>' : recorridoPac(s)) + '</article>';
+                s.st === 'hablar' ? porQue(s) : recorridoPac(s)) + '</article>';
           }).join('');
         }).catch(function () { c.querySelector('#enE').innerHTML = '<p>El QR sirve, pero no se pudo revisar si los informes ya llegaron. <button class="btn chico" data-en="reint">Reintentar</button></p>'; });
       }
-      function arrancar() { return conLimite(LUMEN_NUBE.acceso(k)).then(function (a) { acc = a; return a ? mostrar() : crear(); }).catch(mal); }
+      function arrancar() { return conLimite(nubeSync().then(function () { return buscarAcceso(e); })).then(function (a) { acc = a; return a ? mostrar() : crear(); }).catch(mal); }
       v.addEventListener('click', function (x) {
         var b = x.target.closest('[data-en],[data-hablado]'); if (!b) return;
-        if (b.dataset.hablado) { b.disabled = true; LUMEN_NUBE.marcarHablado(k, acc, b.dataset.hablado).then(function () { LUMEN_FIRMA.registrar(b.dataset.hablado.split('@')[0], 'Hallazgo conversado con el paciente', 'se habilita la entrega por QR', quienAud()); return mostrar(); }).catch(mal); return; }
+        if (b.dataset.hablado) { b.disabled = true; LUMEN_NUBE.marcarHablado(k, acc, b.dataset.hablado).then(function () { LUMEN_FIRMA.registrar(b.dataset.hablado.split('@')[0], b.dataset.firme ? 'Hallazgo conversado con el paciente' : 'Texto revisado por el médico', 'se habilita la entrega por QR', quienAud()); return mostrar(); }).catch(mal); return; }
         if (b.dataset.en === 'reint') { arrancar(); return; }
         if (b.dataset.en === 'imp') { imprimirQR(acc, p); return; }
         if (b.dataset.en === 'anular') { if (!confirm('¿Anular este QR? El papel que tiene el paciente deja de funcionar. Los informes firmados no se tocan y podés crear otro QR.')) return; b.disabled = true; LUMEN_NUBE.anularAcceso(k, acc).then(function () { LUMEN_FIRMA.registrar(e.id, 'QR para el paciente anulado', '', quienAud()); acc = null; crear(); toast('QR anulado.'); }).catch(mal); }
@@ -1598,6 +1643,11 @@
       return;
     }
     if (e.target.dataset && e.target.dataset.h && e.target.dataset.c && e.target.tagName === 'TEXTAREA') { repintarConFoco(); return; }
+    if (e.target.dataset && e.target.dataset.k === 'paciente.dni') { /* solo el número: sin «DNI», puntos ni espacios. Un pasaporte queda como está */
+      var dn = e.target.value.replace(/^\s*d\.?\s*n\.?\s*i\.?[\s:.nº°]*/i, '').replace(/[.\s-]/g, '');
+      if (/^\d+$/.test(dn) && dn !== e.target.value) { e.target.value = dn; setP('paciente.dni', dn); cambio(); }
+      if (/^\d+$/.test(dn) && (dn.length < 7 || dn.length > 8)) toast('Revisá el DNI: tiene ' + dn.length + ' números (lo habitual son 7 u 8).');
+    }
     if (e.target.dataset && /^uge\.(z|uge|hiato)$/.test(e.target.dataset.k || '')) {
       var mu = String(e.target.value).replace(',', '.').match(/\d+(\.\d+)?/), lu = mu ? mu[0] : '';
       if (lu !== e.target.value) { var habia = String(e.target.value).trim(); e.target.value = lu; setP(e.target.dataset.k, lu); if (!lu && habia) toast('Escribí solo el número, en cm (por ejemplo 38).'); }

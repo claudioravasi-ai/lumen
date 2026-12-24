@@ -715,3 +715,10 @@ body.noche .dialogo.tq { --ok: #0f8a66; } body.noche .tq-act, body.noche .tq .ic
 body.noche .tx-pie { background: var(--papel); }
 body.noche .tx-c textarea { background: rgba(255, 255, 255, .05); }
 #informe .tx-fila { margin: 12px 16px 0; }
+/* 0.3.24 · con qué número abre el QR y por qué un informe espera */
+.tq-qr .tq-dni { margin-top: 8px; } .tq-dni { margin: 0; display: grid; gap: 2px; font-size: 14px; color: var(--tinta2); } .tq-qr .tq-dni { color: #3b4b59; }
+.tq-dni strong { font-size: 24px; line-height: 1.2; letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--tinta); } .tq-qr .tq-dni strong { color: #0d1b26; }
+.tq-qr .tq-dni.ok span { color: #0b6b3a; font-weight: 700; } .tq-qr .tq-dni.mal span { color: #a3261b; font-weight: 700; }
+.tq-porque { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; } .tq-porque li { font-size: 14px; line-height: 1.45; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--n3) 9%, transparent); overflow-wrap: anywhere; }
+.tq-porque small { display: block; font-size: 12px; color: var(--tinta2); } .tq-porque mark { background: none; color: inherit; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; }
+.tq .btn.tq-hablar.suave { background: transparent; border-color: var(--n3); color: var(--tinta); }

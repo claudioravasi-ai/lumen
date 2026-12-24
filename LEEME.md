@@ -22,6 +22,14 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.24 (24-12-2026) · el QR abre con el DNI correcto y «hallazgo importante» sin falsas alarmas
+- El DNI se compara solo por sus números (`LUMEN_ENTREGA.num`): puntos, espacios o «DNI» adelante ya no cambian la llave. METRIA usa la misma función (`numDoc`).
+- Si se corrige el DNI o la fecha con «Modificar informe», el mismo QR impreso pasa a abrir con el dato nuevo. El QR de otra persona no se toca.
+- Al abrir la ventana del QR la app lo prueba como lo haría el paciente: «✓ Comprobado: abre». Lo que no abre se vuelve a entregar solo.
+- La página del paciente dice qué pasó de verdad: DNI distinto, informe incompleto o falta de internet.
+- «Hallazgo importante» muestra la frase que lo frenó. Entiende negaciones («sin signos de malignidad»); ante la duda, avisa. Prueba: `pruebas/prueba-delicado.js`.
+- Sin cambios de reglas de Firebase ni del PDF.
+
 ## 0.3.23 (24-12-2026) · el tratamiento médico llega a METRIA
 - La entrega con QR suma, por estudio, el tratamiento MÉDICO ordenado por diagnóstico (`LUMEN.tratamientoMedico`): remedios, dieta, medidas, derivaciones y las indicaciones del médico. Los procedimientos endoscópicos, las biopsias y los estudios no viajan: siguen en el informe.
 - Va cifrado con la misma llave que el informe: solo se abre con el QR y el DNI. METRIA 1.12.0 lo muestra en «Tratamiento sugerido».

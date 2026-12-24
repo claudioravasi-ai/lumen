@@ -55,12 +55,7 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
   var N = { eda: 'Endoscopía alta (VEDA)', vcc: 'Colonoscopía (VCC)' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function aviso(t, x, re) { r.innerHTML = '<h1>' + t + '</h1><p>' + x + '</p>' + (re ? '<button class="prim" onclick="location.reload()">Probar de nuevo</button>' : ''); }
-  function valor(x) { if (!x) return null; if (x.mapValue) { var o = {}, f = x.mapValue.fields || {}; Object.keys(f).forEach(function (k) { o[k] = valor(f[k]); }); return o; } if (x.arrayValue) return (x.arrayValue.values || []).map(valor); if (x.integerValue != null) return +x.integerValue; if (x.booleanValue != null) return x.booleanValue; return x.stringValue != null ? x.stringValue : x.doubleValue != null ? x.doubleValue : x.timestampValue; }
-  function pedir(id) {
-    return fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(C.projectId) + '/databases/(default)/documents/entregas/' + encodeURIComponent(id) + '?key=' + encodeURIComponent(C.apiKey), { cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (s) {
-      if (s.status === 404 || s.status === 403) return null; if (!s.ok) throw new Error('red'); return s.json().then(function (j) { return valor({ mapValue: { fields: j.fields } }); });
-    });
-  }
+  var pedir = LUMEN_ENTREGA.pedir, fallos = 0;
   function sinRed() { aviso('No hay conexión', 'Revisá internet y probá otra vez.', 1); }
   if (!/^[\w-]{22}$/.test(q.i || '') || !/^[\w-]{43}$/.test(q.k || '')) { aviso('Falta parte del código', 'Escaneá de nuevo el QR del papel que te dieron, entero y con buena luz.'); return; }
   aviso('Un momento…', 'Buscando tus informes.');
@@ -74,12 +69,11 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
     document.getElementById('f').onsubmit = function (e) {
       e.preventDefault(); if (LUMEN_ENTREGA.doc(d.value).length < 5) { decir('Escribí el número completo.'); return; }
       b.disabled = true; b.textContent = 'Abriendo…'; m.hidden = true;
-      LUMEN_ENTREGA.llave(q.i, q.k, d.value).then(function (k) {
-        return Promise.all(ids.map(function (id) {
-          var x = cab.est[id], ps = []; for (var i = 0; i < x.n; i++) ps.push(pedir(q.i + '-' + x.l + '-' + i));
-          return Promise.all(ps).then(function (t) { if (t.some(function (y) { return !y; })) throw new Error('red'); return LUMEN_ENTREGA.descifrar(k, q.i + '|' + id, t.map(function (y) { return y.d; })).catch(function () { throw new Error('dni'); }).then(function (o) { o.id = id; o.lote = x.l; return o; }); });
-        }));
-      }).then(function (l) { l.forEach(function (x) { avisar(x, 'abrio'); }); lista(l, cab); }).catch(function (er) { decir(er.message === 'dni' ? 'Ese DNI no corresponde a este código. Revisalo y probá de nuevo.' : 'No se pudo abrir. Revisá internet y probá de nuevo.'); });
+      /* se vuelve a mirar el cabezal: si la Unidad corrigió algo mientras tanto, entra con lo nuevo */
+      pedir(q.i).then(function (n) { if (n) { cab = n; ids = Object.keys(cab.est || {}).filter(function (k) { return cab.est[k].n > 0; }); } return LUMEN_ENTREGA.abrir(q.i, q.k, d.value, cab, ids); }).then(function (l) { l.forEach(function (x) { avisar(x, 'abrio'); }); lista(l, cab); }).catch(function (er) {
+        if (er.message === 'dni') { fallos++; decir('Escribiste ' + LUMEN_ENTREGA.puntos(d.value) + ' y con ese número no abre. Revisá que sea el DNI de la persona que se hizo el estudio.' + (fallos > 1 ? ' Si está bien, avisá en la Unidad de Endoscopía: tienen que revisar el DNI cargado en el informe.' : '')); }
+        else decir(er.message === 'roto' ? 'El DNI es correcto, pero el informe no llegó completo. Avisá en la Unidad de Endoscopía para que lo vuelvan a enviar.' : 'No se pudo abrir. Revisá internet y probá de nuevo.');
+      });
     };
   }).catch(sinRed);
   /* la llave va después del #: el navegador no la manda a ningún servidor */

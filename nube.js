@@ -176,6 +176,19 @@ var LUMEN_NUBE = (function () {
       return b.commit().then(function () { return a; });
     });
   }
+  /* el mismo QR (misma dirección y misma llave) pasa a otro DNI o fecha; el cabezal no se toca acá: lo nuevo se vuelve a cifrar al entregar */
+  function mudarAcceso(kv, k, a) {
+    return conSesion().then(function () {
+      var n = JSON.parse(JSON.stringify(a)), b = fs.batch(); n.uid = usuario.uid; n.anulado = false;
+      b.set(fs.collection('accesos').doc(k), n); b.set(fs.collection('accesos').doc(kv), Object.assign({}, a, { anulado: true, uid: usuario.uid }));
+      return b.commit().then(function () { return n; });
+    });
+  }
+  /* DNI y fecha que tuvo este informe en sus versiones anteriores */
+  function datosAnteriores(id, version) {
+    var l = []; for (var i = 1; i < version; i++) l.push(fs.collection('informes').doc(id + '@v' + i).get().then(function (d) { return d.exists ? d.data() : null; }, function () { return null; }));
+    return conSesion().then(function () { return Promise.all(l); }).then(function (r) { return r.filter(Boolean); });
+  }
   function marcarHablado(k, a, id) { return conSesion().then(function () { var l = (a.hablado || []).concat(id); return fs.collection('accesos').doc(k).update({ hablado: l, uid: usuario.uid }).then(function () { a.hablado = l; return a; }); }); }
   function cabezal(id) { return fs.collection('entregas').doc(id).get().then(function (d) { return d.exists ? d.data() : null; }); }
   /* informes firmados de ese paciente ese día, solo la última versión de cada uno */
@@ -213,5 +226,5 @@ var LUMEN_NUBE = (function () {
     }).then(function () { return fs.collection('accesos').doc(k).update({ anulado: true, uid: usuario.uid }); });
   }
   function alCambiar(f) { avisos.push(f); }
-  return { acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
+  return { acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, mudarAcceso: mudarAcceso, datosAnteriores: datosAnteriores, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
 })();
