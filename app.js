@@ -40,13 +40,7 @@
   var S = { est: leer(CLAVE) || nuevo('eda'), seg: null, pes: 'paciente', vista: 'medico', ia: { estado: '', texto: '' }, ev: null };
 
   /* ---------- textos normales por estación ---------- */
-  var NORMAL = {
-    esof_sup: 'Mucosa de aspecto normal, patrón vascular conservado.', esof_med: 'Mucosa de aspecto normal, patrón vascular conservado.', esof_inf: 'Mucosa de aspecto normal, sin erosiones.',
-    uge: 'Unión escamocolumnar regular, coincidente con el pinzamiento diafragmático.', cardias: 'En retrovisión, cardias continente sin lesiones.', fundus: 'Mucosa y pliegues de aspecto normal.',
-    cuerpo: 'Pliegues y patrón vascular conservados.', incisura: 'Sin lesiones.', antro: 'Mucosa sin lesiones.', piloro: 'Permeable, de aspecto normal.', bulbo: 'Sin lesiones.', d2: 'Patrón velloso conservado; papila de aspecto normal.',
-    anal: 'Sin lesiones.', recto: 'Mucosa con patrón vascular conservado, sin lesiones. Retrovisión sin hallazgos.', sigma: 'Sin lesiones.', desc: 'Sin lesiones.', esplen: 'Sin lesiones.', transv: 'Sin lesiones.', hepat: 'Sin lesiones.', asc: 'Sin lesiones.',
-    ciego: 'Válvula ileocecal y orificio apendicular identificados, sin lesiones.', ileon: 'Mucosa ileal de aspecto normal.'
-  };
+  var NORMAL = L.NORMAL; /* en el motor, para poder editarlos */
   var COLORES = ['var(--n0)', 'var(--n1)', 'var(--n2)', 'var(--n3)'];
   var NIVEL_TXT = LUMEN.NIVEL_P.map(function (x) { return x[0]; }); /* una sola fuente con el PDF */
 
@@ -430,7 +424,7 @@
         '<div class="ajuste"><b>2. Cuándo repetir si salió normal o de bajo riesgo</b><p>Es opcional y no depende de la guía: las dos dicen 10 años para la colonoscopía normal. Solo cambia la normal y la de bajo riesgo (con USMSTF, solo la normal o con hiperplásicos chicos); los de alto riesgo (3 años, 1 año, 6 meses) no se tocan.</p>' + chipsK('rastreoMeses', S.est.rastreoMeses, [[120, 'A los 10 años (lo que dice la guía)'], [60, 'A los 5 años (criterio de la unidad)']]) + '</div>';
     }
     h += '<div class="grilla" style="margin-top:12px">' + campo('Institución / servicio (encabezado)', inp('cierre.institucion', c.institucion != null ? c.institucion : AJ.institucion), { ancho: 1 }) + '</div>' +
-      '<div class="sec">Agregados del endoscopista</div><div class="grilla">' +
+      (S.est.firmado ? '' : filaTextos()) + '<div class="sec">Agregados del endoscopista</div><div class="grilla">' +
       campo('Conclusión adicional (opcional)', '<textarea data-k="cierre.conclusion">' + esc(c.conclusion || '') + '</textarea>', { ancho: 1 }) +
       campo('Indicaciones adicionales (opcional)', '<textarea data-k="cierre.indicaciones">' + esc(c.indicaciones || '') + '</textarea>', { ancho: 1 }) +
       campo('Desarrollo del informe · descripción del endoscopista (opcional, sale en el PDF del médico)', '<textarea data-k="cierre.desarrollo" rows="6">' + esc(c.desarrollo || '') + '</textarea>' + (S.est.importado && S.est.importado.ia ? '<small class="meta">Corregido por la ' + esc(S.est.importado.ia) + '. Podés editarlo.</small>' : ''), { ancho: 1 }) +
@@ -576,9 +570,56 @@
   var EQUIPO = {}; EQ_VCC.concat(EQ_EDA).forEach(function (o) { EQUIPO[o[0]] = o[1].charAt(0).toLowerCase() + o[1].slice(1); });
   var TEC = {}; TEC_OPS.forEach(function (o) { TEC[o[0]] = o[1]; });
 
+  /* un solo lugar para cambiar todo lo que la app escribió sola */
+  function filaTextos() {
+    if (S.historico) return '';
+    var n = S.ev.editables.filter(function (x) { return x.cambio; }).length;
+    return '<div class="tx-fila no-imp"><button type="button" class="btn" data-textos="1">✎ Editar los textos</button><span class="meta">' + (n ? (n > 1 ? n + ' textos cambiados por vos.' : '1 texto cambiado por vos.') : 'Todo lo que escribió la app se puede cambiar.') + '</span></div>';
+  }
+  function editarTextos() {
+    if (sinCuenta()) { cambio(); return; }
+    if (S.est.firmado) { toast('El informe está firmado. Tocá «Modificar», escribí el motivo y después cambiá los textos.'); return; }
+    var fs = S.ev.editables, gs = []; fs.forEach(function (x) { if (gs.indexOf(x.g) < 0) gs.push(x.g); });
+    var ab = Math.max(0, gs.indexOf((fs.filter(function (x) { return x.viejo; })[0] || {}).g));
+    var v = dialogo('<h3>Editar los textos</h3><p class="meta">Lo que cambies sale en el informe, en la hoja del paciente y en METRIA. Los tamaños, clasificaciones y fechas se cambian en su lugar de siempre.</p>' + gs.map(function (g, i) {
+      var l = fs.filter(function (x) { return x.g === g; }), c = l.filter(function (x) { return x.cambio; }).length;
+      return '<details class="tx-g"' + (i === ab ? ' open' : '') + '><summary><b>' + esc(g) + '</b><small>' + (c ? c + (c > 1 ? ' cambiados' : ' cambiado') : '') + '</small></summary>' + l.map(function (x) { var k = fs.indexOf(x);
+        return '<div class="tx-c" data-tx="' + k + '"><div class="tx-cab"><label for="tx' + k + '">' + esc(x.l) + (x.lista ? ' <i>(un renglón por punto)</i>' : '') + '</label><button type="button" class="btn chico" data-txauto="' + k + '">Volver al de la app</button></div>' + (x.viejo ? '<p class="tx-viejo">Cambiaron los datos. Ahora la app diría: «' + esc(x.auto.replace(/\n/g, ' · ') || 'nada') + '»</p>' : '') + '<textarea id="tx' + k + '">' + esc(x.valor) + '</textarea></div>'; }).join('') + '</details>';
+    }).join('') + '<div class="pie tx-pie"><span class="meta" aria-live="polite"></span><button type="button" class="btn" data-txno="1">Cancelar</button><button type="button" class="btn prim" data-txsi="1">Guardar los cambios</button></div>');
+    v.querySelector('.dialogo').classList.add('tx');
+    var si = v.querySelector('[data-txsi]'), dice = v.querySelector('.tx-pie .meta');
+    function limpio(x, t) { return x.lista ? t.split('\n').map(function (r) { return r.trim(); }).filter(Boolean).join('\n') : t.trim(); }
+    function valor(k) { return limpio(fs[k], v.querySelector('#tx' + k).value); }
+    function alto(t) { t.style.height = 'auto'; if (t.scrollHeight) t.style.height = Math.min(320, t.scrollHeight + 2) + 'px'; }
+    function hay() { return fs.some(function (x, k) { return valor(k) !== limpio(x, x.valor); }); }
+    function ver() {
+      var vacio = null, viejo = fs.some(function (x) { return x.viejo; });
+      fs.forEach(function (x, k) { var t = valor(k); if (!t && x.auto && !x.vacio && !vacio) vacio = x; v.querySelector('[data-txauto="' + k + '"]').hidden = t === limpio(x, x.auto); });
+      si.disabled = !!vacio || !(hay() || viejo); si.textContent = viejo && !hay() ? 'Están bien así' : 'Guardar los cambios';
+      dice.textContent = vacio ? '«' + vacio.l + '» no puede quedar vacío.' : si.disabled ? 'Todavía no cambiaste nada.' : '';
+    }
+    function cerrar() { if (!hay() || confirm('¿Salir sin guardar lo que cambiaste?')) v.remove(); }
+    v.addEventListener('input', function (e) { if (e.target.id) alto(e.target); ver(); });
+    v.querySelectorAll('details').forEach(function (d) { d.addEventListener('toggle', function () { d.querySelectorAll('textarea').forEach(alto); }); });
+    v.addEventListener('click', function (e) {
+      if (e.target === v) { e.stopPropagation(); cerrar(); return; }
+      var b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+      if (b.dataset.txno) return cerrar();
+      if (b.dataset.txauto) { var t = v.querySelector('#tx' + b.dataset.txauto); t.value = fs[+b.dataset.txauto].auto; alto(t); ver(); t.focus(); return; }
+      if (b.dataset.txsi && !b.disabled) {
+        b.disabled = true;
+        var tx = {}, n = 0;
+        fs.forEach(function (x, k) { var t = valor(k), igual = t === limpio(x, x.valor); if (igual) t = x.valor; if (t === limpio(x, x.auto) || t === x.auto) return; n++; x.k.forEach(function (c) { tx[c] = { t: t, b: x.auto, c: igual && x.cuando ? x.cuando : Date.now() }; }); });
+        if (n) S.est.textos = tx; else delete S.est.textos;
+        LUMEN_FIRMA.registrar(S.est.id, 'Textos del informe editados', n + ' texto(s) distinto(s) de los de la app', quienAud());
+        v.remove(); cambio(); toast(n ? 'Guardado: así salen en el informe.' : 'Quedaron los textos de la app.');
+      }
+    }, true);
+    v.querySelectorAll('textarea').forEach(alto); ver();
+  }
   function infMedico() {
     var e = S.est, p = e.paciente, ev = S.ev, vcc = e.tipo === 'vcc', q = e.calidad;
-    var h = '<div class="hoja"><div class="meta">' + esc(e.cierre.institucion != null ? e.cierre.institucion : AJ.institucion) + '</div>' +
+    var h = filaTextos() + '<div class="hoja"><div class="meta">' + esc(e.cierre.institucion != null ? e.cierre.institucion : AJ.institucion) + '</div>' +
       '<h1>' + (vcc ? 'Informe de videocolonoscopía' : 'Informe de videoendoscopía digestiva alta') + '</h1>' +
       (e.firmado ? '<span class="sello ok">Firmado' + (e.version > 1 ? ' · v' + e.version : '') + '</span> ' : '<span class="sello">Borrador' + (e.version > 1 ? ' · v' + e.version : '') + '</span> ') + (e.modificacion ? '<div class="modif-app"><b>Modificado</b> por ' + esc(String(e.modificacion.por || '—').replace(/ · cuenta \S+/, '')) + ' el ' + horaCorta(e.modificacion.cuando) + ' · <b>Motivo:</b> ' + esc(e.modificacion.motivo) + (e.modificacion.codigoAnterior ? ' · reemplaza la versión ' + e.modificacion.versionAnterior + ' (' + esc(e.modificacion.codigoAnterior) + ')' : '') + '</div>' : '') + (p.urgente === 'si' ? '<span class="sello">Urgente</span>' : '') +
       '<h4>Paciente</h4><table><tr><td><b>' + esc(p.nombre || '—') + '</b>' + (p.dni ? ' · DNI ' + esc(p.dni) : '') + '</td><td>' + (p.edad ? esc(p.edad) + ' años' : '') + (p.sexo ? ' · ' + ({ F: 'femenino', M: 'masculino', X: 'otro' })[p.sexo] : '') + '</td></tr>' +
@@ -622,9 +663,9 @@
     if (e.cierre.compl && e.cierre.compl !== 'no') h += '<h4>Complicaciones</h4><p>' + esc({ sang: 'Sangrado', perf: 'Perforación', sed: 'Relacionada con sedación', otra: 'Otra' }[e.cierre.compl]) + (e.cierre.complTxt ? ': ' + esc(e.cierre.complTxt) : '') + '.</p>';
     else if (e.cierre.compl === 'no') h += '<p class="meta">Sin complicaciones inmediatas.</p>';
     if ((e.fotos || []).length) h += '<h4>Imágenes</h4>' + (e === S.est && !e.firmado && !S.historico ? '<p class="meta" style="margin:0 0 6px">Para señalar la lesión con flecha, círculo o regla: <button type="button" class="btn chico" data-irmarcar="1">✎ Marcar las fotos</button></p>' : '') + '<div class="fotos">' + e.fotos.map(function (f, i) { return LUMEN_PDF.fotoConMarcas(f, (e.marcas || [])[i], 'slice', 'Imagen ' + (i + 1)); }).join('') + '</div>';
-    var alSM = ev.alertas.filter(function (a) { return a.tipo !== 'info'; });
-    h += '<h4>Segunda mirada por IA</h4><div class="sm-caja"><div><b>Revisión automática</b>' + (alSM.length ? '<ul>' + alSM.slice(0, 5).map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul>' + (alSM.length > 5 ? '<small>+ ' + (alSM.length - 5) + ' más en la app</small>' : '') : '<p>Sin incoherencias: clasificaciones, conducta e intervalo según guías.</p>') + '</div>' +
-      (e.ia ? '<div class="sm-ia"><b>Opinión de la IA (orientativa)</b><p style="white-space:pre-line">' + esc(limpiarIA(e.ia.texto)) + '</p><small>' + esc(e.ia.fuente) + ' · resumen sin datos personales · no reemplaza el criterio médico</small></div>' : '') + '</div>';
+    var alSM = ev.hoja.revision ? ev.hoja.revision.map(function (t) { return { txt: t }; }) : ev.alertas.filter(function (a) { return a.tipo !== 'info' && !a.editar; });
+    h += '<h4>Segunda mirada por IA</h4><div class="sm-caja"><div><b>Revisión automática</b>' + (alSM.length ? '<ul>' + alSM.slice(0, 5).map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul>' + (alSM.length > 5 ? '<small>+ ' + (alSM.length - 5) + ' más en la app</small>' : '') : '<p>' + (ev.hoja.revision ? 'Observaciones automáticas revisadas por el médico.' : 'Sin incoherencias: clasificaciones, conducta e intervalo según guías.') + '</p>') + '</div>' +
+      (e.ia ? '<div class="sm-ia"><b>Opinión de la IA (orientativa)</b><p style="white-space:pre-line">' + esc(limpiarIA(ev.hoja.ia)) + '</p><small>' + esc(e.ia.fuente) + ' · resumen sin datos personales · no reemplaza el criterio médico</small></div>' : '') + '</div>';
     var refs = []; dxs.forEach(function (x) { (x.refs || []).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); }); });
     h += '<div class="aviso-optico">Los diagnósticos ópticos realizados con el endoscopio y la cromoendoscopía digital (BLI, LCI, FICE) son orientativos y no definitivos: deben ser corroborados o rectificados por histopatología o por el estudio que el médico tratante considere conveniente.</div>';
     h += '<p class="meta" style="font-size:11.5px">Informe médico hospitalario emitido en el marco de la Ley 17.132 (ejercicio de la medicina), la Ley 26.529 y su modificatoria 26.742 (derechos del paciente, historia clínica y consentimiento informado) y la Ley 25.326 (protección de datos personales; los datos de salud son datos sensibles). Documento confidencial que integra la historia clínica.</p>';
@@ -636,12 +677,11 @@
   }
 
   /* ---------- versión paciente ---------- */
-  var TITULOS = L.NIVEL_FRASE.map(function (x) { return x + '.'; });
   function infPaciente() {
     var e = S.est, ev = S.ev, vcc = e.tipo === 'vcc', n = ev.nivelMax;
     var nombre = (e.paciente.nombre || '').split(/[ ,]+/).filter(Boolean);
-    var h = '<div class="hoja"><div class="pac-hero"><div style="font-size:12px;opacity:.75;letter-spacing:.08em;text-transform:uppercase">' + (vcc ? 'Tu colonoscopía' : 'Tu endoscopía alta') + ' · ' + fechaLarga(e.paciente.fecha) + '</div>' +
-      '<div class="grande">' + TITULOS[n] + '</div><div style="opacity:.85;font-size:14px">' + (nombre.length ? esc(e.paciente.nombre) + ', a' : 'A') + 'cá te explicamos qué vimos, qué significa y qué sigue.</div>' +
+    var h = filaTextos() + '<div class="hoja"><div class="pac-hero"><div style="font-size:12px;opacity:.75;letter-spacing:.08em;text-transform:uppercase">' + (vcc ? 'Tu colonoscopía' : 'Tu endoscopía alta') + ' · ' + fechaLarga(e.paciente.fecha) + '</div>' +
+      '<div class="grande">' + esc(ev.hoja.frase) + '</div><div style="opacity:.85;font-size:14px">' + (nombre.length ? esc(e.paciente.nombre) + ', a' : 'A') + 'cá te explicamos qué vimos, qué significa y qué sigue.</div>' +
       '<div class="semaforo">' + [0, 1, 2, 3].map(function (i) { return '<span class="' + (i <= n ? 'on' : '') + '" style="--c:' + COLORES[n] + '"></span>'; }).join('') + '</div></div>';
     h += '<div class="sec">El recorrido</div><div class="minilinea">' + L.SEG[e.tipo].map(function (s) { var st = estadoSeg(s.id); return '<div class="m" style="--c:' + (st.n >= 0 ? COLORES[st.n] : 'var(--sin)') + '"><i></i>' + esc(s.c) + '</div>'; }).join('') + '</div>';
     var hs = ev.hallazgos.filter(function (x) { return !x.incompleto; });
@@ -662,8 +702,8 @@
       var d = sumarMeses(e.paciente.fecha || hoy(), ev.proximo.m);
       h += '<div class="proximo"><div class="cal"><b>' + MESES[d.getMonth()].slice(0, 3) + '</b><span>' + d.getFullYear() + '</span></div><div><b>Tu próximo control</b><br>' + esc(ev.proximo.txt) + (ev.vigilancia && ev.vigilancia.provisorio ? '<br><small>Puede cambiar cuando llegue el resultado de las muestras.</small>' : '') + '</div></div>';
     }
-    h += '<div class="alarma"><h3>Consultá a la guardia si tenés</h3><ul><li>Dolor de panza fuerte o que aumenta</li><li>Fiebre</li><li>' + (vcc ? 'Sangrado por el ano en cantidad (puede pasar hasta 2 semanas después de sacar pólipos)' : 'Vómitos con sangre o materia fecal negra') + '</li><li>Vómitos que no paran o panza muy hinchada</li><li>Dificultad para respirar o dolor de pecho</li></ul>' +
-      (e.paciente.sedacion && e.paciente.sedacion !== 'topica' ? '<p style="margin:6px 0 0">Recibiste sedación: hoy no manejes ni firmes papeles importantes.</p>' : '') + '</div>';
+    if (ev.hoja.glosario.length) h += '<div class="pac-card" style="--c:#3a87c8"><h3>Palabras que aparecen en tu informe</h3>' + ev.hoja.glosario.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>';
+    h += '<div class="alarma"><h3>Consultá a la guardia si tenés</h3><ul>' + ev.hoja.guardia.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul><p style="margin:6px 0 0"><b>Hoy:</b> ' + esc(ev.hoja.hoy) + '</p></div>';
     h += '<div class="aviso-optico">Lo que vimos con la cámara y la luz especial es una orientación, no un diagnóstico definitivo: lo confirma o lo corrige el análisis de las muestras (biopsia) u otro estudio que indique tu médico.</div><p class="meta" style="font-size:12px">Este informe forma parte de tu historia clínica: es confidencial y está protegido por la Ley 26.529 de Derechos del Paciente y la Ley 25.326 de Protección de Datos Personales. Tenés derecho a pedir una copia.</p><div class="aviso-ia">Este resumen explica tu informe en palabras simples. No reemplaza la consulta con tu médico, que conoce toda tu historia.</div>';
     h += '<p class="no-imp" style="margin-top:14px"><button class="btn prim" data-imp="paciente">PDF para el paciente</button></p></div>';
     return h;
@@ -678,7 +718,7 @@
       '<p><span class="sello" style="background:#fff1f3;color:#9f1239">' + cuenta.err + ' importantes</span> <span class="sello">' + cuenta.warn + ' a revisar</span> <span class="sello" style="background:#eef6fb;color:#1d5d8f">' + cuenta.info + ' sugerencias</span></p>';
     h += al.length ? al.map(alertaHTML).join('') : '<div class="alert info"><span class="ic">✓</span><div>Sin incoherencias detectadas.</div></div>';
     var vistoDif = {}, dif = ev.hallazgos.filter(function (x) { if (!(x.diferencial || []).length) return false; var k = x.titulo + '|' + x.diferencial.join('|'); if (vistoDif[k]) return false; vistoDif[k] = 1; return true; });
-    if (dif.length) h += '<h4>Diagnósticos diferenciales a considerar</h4><ul>' + dif.map(function (x) { return '<li><b>' + esc(x.titulo) + ':</b> ' + esc(x.diferencial.join(', ')) + '</li>'; }).join('') + '</ul>';
+    if (dif.length) h += '<h4>Diagnósticos diferenciales a considerar</h4><ul>' + dif.map(function (x) { return '<li><b>' + esc(x.titulo) + ':</b> ' + esc(x.diferencial.map(function (t) { return L.difPartes(t).n; }).join(', ')) + '</li>'; }).join('') + '</ul>';
     var resumen = L.resumenAnonimo(S.est, ev);
     var hayLocal = !!(window.LanguageModel || (window.ai && window.ai.languageModel));
     h += '<div class="ia-caja"><b>Segunda opinión con IA</b><div style="font-size:13px;opacity:.85;margin-top:4px">Como en Google: la pregunta ya está escrita con el caso <u>sin nombre, DNI ni fechas</u>. Podés cambiarla y tocar <b>Preguntar</b>.</div>' +
@@ -1117,7 +1157,7 @@
   /* noticias que se dan en persona: lo rojo y todo lo que nombre cáncer o lesión sospechosa, aunque el semáforo sea naranja */
   function delicado(e, ev) {
     if (ev.nivelMax >= 3) return true;
-    var t = ev.hallazgos.map(function (h) { return [h.dx, h.titulo].concat(h.diferencial || []).join(' '); }).concat(e.cierre.conclusion || '', e.cierre.desarrollo || '', (e.ia && e.ia.texto) || '', ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).map(function (a) { return a.txt; })).join(' ');
+    var t = ev.hallazgos.map(function (h) { var o = h.orig || h; /* aunque el médico lo reescriba, lo que detectó la app sigue contando */ return [h.dx, h.titulo, o.dx, o.titulo].concat(h.diferencial || [], o.diferencial || []).join(' '); }).concat(e.cierre.conclusion || '', e.cierre.desarrollo || '', (e.ia && e.ia.texto) || '', ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).map(function (a) { return a.txt; })).join(' ');
     return /carcinoma|c[áa]ncer|neopl[áa]s|linfoma|maligno|alto grado|sospechos/i.test(t);
   }
   /* publica lo firmado que falte; devuelve el estado de cada estudio del día */
@@ -1134,13 +1174,16 @@
             if (delicado(e, ev) && (a.hablado || []).indexOf(x.clave) < 0) { salida.push({ id: x.id, clave: x.clave, t: x.tipo, st: 'hablar' }); return ya && ya.n ? LUMEN_NUBE.ocultarEntrega(a, x, ya).then(function () { return null; }) : null; }
             return selloDatos(e).then(function (sd) {
               x.ctl = { b: ev.frascos.length > 0, f: e.paciente.fecha }; /* para METRIA: solo el plazo del próximo control, nunca el hallazgo */
-              if (ev.proximo) x.ctl.m = Math.min(240, Math.max(1, Math.round(ev.proximo.m))); else if (ev.nivelMax < 2) x.ctl.m = 0; /* algo importante sin plazo cargado: no se dice «sin control» */
+              if (ev.proximo) x.ctl.m = Math.min(240, Math.max(1, Math.round(ev.proximo.m))); else if (ev.nivelMax < 2) x.ctl.m = 0;
+              if (ev.nivelMax >= 3 || (!ev.proximo && delicado(e, ev))) x.ctl.u = true; /* «Actuar pronto»: METRIA lo pone en Urgente, sin decir qué es */
+              /* algo importante sin plazo cargado: no se dice «sin control» */
+              x.tto = L.tratamientoMedico(e, ev); /* para «Tratamiento sugerido» de METRIA: sale cifrado con la misma llave que el informe (QR + DNI) */
               var cfg = cfgPDF(e); cfg.sello = sd; /* el paciente recibe el mismo documento que imprime y guarda LUMEN, sin quitarle nada */
               return { tipo: e.tipo, fecha: e.paciente.fecha, nombre: e.paciente.nombre, version: e.version || 1, simple: LUMEN_PDF.documento(e, ev, 'paciente', cfg), medico: LUMEN_PDF.documento(e, ev, 'medico', cfg) };
             });
           }).then(function (carga) {
             if (!carga) return;
-            return (llave || (llave = LUMEN_ENTREGA.llave(a.id, a.clave, p.dni))).then(function (ll) { return LUMEN_ENTREGA.cifrar(ll, a.id + '|' + x.id, LUMEN_ENTREGA.juntarFotos(carga)); }).then(function (tr) { return LUMEN_NUBE.publicarEntrega(a, x, tr, ya); }).then(function (lote) {
+            return (llave || (llave = LUMEN_ENTREGA.llave(a.id, a.clave, p.dni))).then(function (ll) { return LUMEN_ENTREGA.cifrar(ll, a.id + '|' + x.id, LUMEN_ENTREGA.juntarFotos(carga)).then(function (tr) { return LUMEN_ENTREGA.cifrar(ll, a.id + '|' + x.id + '|tto', x.tto).then(function (c) { x.ctl.r = c.join(''); return tr; }); }); }).then(function (tr) { return LUMEN_NUBE.publicarEntrega(a, x, tr, ya); }).then(function (lote) {
               salida.push({ id: x.id, t: x.tipo, st: 'listo', l: lote });
               LUMEN_FIRMA.registrar(x.id, 'Entregado al paciente por QR', EST_N[x.tipo] + ' · versión ' + x.version, quienAud()).then(function () { nubeSync(); });
             });
@@ -1480,6 +1523,7 @@
     if (d.ck) { var val = getP(d.ck), nv = (String(val) === d.v) ? '' : (d.ck === 'rastreoMeses' ? +d.v : d.v); setP(d.ck, nv); if (d.ck === 'guia') AJ.guia = nv || 'esge'; if (d.ck === 'rastreoMeses') AJ.rastreoMeses = nv || 120; escribir(CLAVE_AJ, AJ); cambio(); return; }
     if (d.mk) { var arr = (getP(d.mk) || []).slice(), j = arr.indexOf(d.v); if (j >= 0) arr.splice(j, 1); else arr.push(d.v); setP(d.mk, arr); cambio(); return; }
     if (d.foto !== undefined) { S.est.fotos.splice(+d.foto, 1); if (S.est.marcas) S.est.marcas.splice(+d.foto, 1); cambio(); return; }
+    if (d.textos) { editarTextos(); return; }
     if (d.irmarcar) { S.pes = 'cierre'; pintarLinea(); pintarEditor(); irMovil('colEditor'); var fz = $('#editor .fotos'); if (fz) fz.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (d.fmarcar !== undefined) { editarMarcas(+d.fmarcar); return; }
     if (d.prev) { marcarPrevio(d.prev, d.pv); return; }

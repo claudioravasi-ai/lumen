@@ -107,7 +107,7 @@ var LUMEN_PDF = (function () {
     var p = e.paciente, vcc = e.tipo === 'vcc', ms = [];
     if (ev.criterio) return proximaCriterio(e, ev);
     hs.forEach(function (h) { if (h.meses && h.tipo !== 'polipo') ms.push({ m: h.meses, t: vcc ? 'Colonoscopía de control' : 'Videoendoscopía digestiva alta de control', s: h.seguimiento }); });
-    if (ev.vigilancia && ev.vigilancia.meses) ms.push({ m: ev.vigilancia.meses, t: vcc ? (ev.vigilancia.motivo === 'Preparación inadecuada' || ev.vigilancia.motivo === 'Estudio incompleto' ? 'Repetir la colonoscopía' : 'Colonoscopía de vigilancia') : 'Control', s: ev.vigilancia.texto, prov: ev.vigilancia.provisorio, mot: ev.vigilancia.motivo });
+    if (ev.vigilancia && ev.vigilancia.meses) ms.push({ m: ev.vigilancia.meses, t: vcc ? (ev.vigilancia.clave === 'Preparación inadecuada' || ev.vigilancia.clave === 'Estudio incompleto' ? 'Repetir la colonoscopía' : 'Colonoscopía de vigilancia') : 'Control', s: ev.vigilancia.texto, prov: ev.vigilancia.provisorio, mot: ev.vigilancia.motivo });
     var vistos = {}; ms = ms.sort(function (a, b) { return a.m - b.m; }).filter(function (x) { if (vistos[x.m]) return false; vistos[x.m] = 1; return true; });
     var pat = ev.frascos.length ? 'Antes: traer el resultado de anatomía patológica a la consulta.' : '';
     if (!ms.length) return '<div class="prox sin"><div><div class="k">Próxima endoscopía</div><div class="v" style="font-size:12.5px">Sin endoscopía de control programada por estos hallazgos</div>' + (pat ? '<div class="s">' + pat + '</div>' : '') + '</div></div>';
@@ -217,37 +217,15 @@ var LUMEN_PDF = (function () {
     return s;
   }
 
-  var TITULO = L.NIVEL_FRASE;
-  /* palabras del glosario del paciente: solo las de lo que de verdad aparece en su informe (21-12) */
-  var GLOSA_T = {
-    polipo: ['Pólipo', 'pequeña elevación de la pared; se saca para estudiarla y para que no crezca'], polipo_g: ['Pólipo', 'pequeña elevación de la pared; se saca o se biopsia para estudiarla'],
-    diverticulos: ['Divertículo', 'bolsillo en la pared del colon'], hemorroides: ['Hemorroides', 'venas dilatadas en la salida del recto'],
-    cu: ['Colitis ulcerosa', 'inflamación crónica del colon que va y viene; se controla con medicación'], crohn: ['Enfermedad de Crohn', 'inflamación crónica que puede tomar distintas partes del intestino'],
-    masa: ['Lesión tumoral', 'zona de la pared que creció de forma anormal; la biopsia dice qué es'], angio: ['Angiodisplasia', 'pequeños vasos dilatados de la pared que pueden sangrar'],
-    lipoma: ['Lipoma', 'bultito de grasa debajo de la mucosa, benigno'], subepitelial: ['Lesión subepitelial', 'bulto cubierto por mucosa normal que nace en capas más profundas de la pared'],
-    ulcera: ['Úlcera', 'llaga en la pared del estómago o duodeno'], hernia: ['Hernia de hiato', 'parte del estómago sube sobre el diafragma'],
-    esofagitis: ['Esofagitis', 'inflamación del esófago, casi siempre por el reflujo'], barrett: ['Esófago de Barrett', 'cambio de la mucosa del final del esófago por el reflujo; se controla con endoscopías'],
-    gastropatia: ['Gastritis', 'inflamación de la mucosa del estómago'], varices_e: ['Várices', 'venas dilatadas que aparecen cuando la presión del hígado está alta'], varices_g: ['Várices', 'venas dilatadas que aparecen cuando la presión del hígado está alta'],
-    eoe: ['Esofagitis eosinofílica', 'inflamación del esófago de tipo alérgico'], celiaca: ['Celiaquía', 'el gluten daña la mucosa del duodeno'], mallory: ['Desgarro de Mallory-Weiss', 'pequeño desgarro por los vómitos que suele curar solo'],
-    estenosis_e: ['Estenosis', 'estrechez del esófago'], gave: ['Ectasia vascular antral', 'vasos dilatados en el estómago que pueden sangrar']
-  };
-  function glosario(e, ev, hs) {
-    var out = [], visto = {};
-    var poner = function (g) { if (g && !visto[g[0]]) { visto[g[0]] = 1; out.push(g); } };
-    hs.forEach(function (h) { poner(GLOSA_T[h.tipo]); });
-    if ((e.hallazgos || []).some(function (h) { return h.tipo === 'gastropatia' && h.d && h.d.hp === 'pos'; })) poner(['H. pylori', 'bacteria que irrita el estómago; se cura con antibióticos']);
-    if (ev.frascos.length) poner(['Biopsia', 'muestra mínima que se analiza en el laboratorio']);
-    return out.slice(0, 6);
-  }
   function hojaPaciente(e, ev, cfg) {
     var p = e.paciente, vcc = e.tipo === 'vcc', nv = ev.nivelMax;
     var hs = L.ordenRecorrido(ev.hallazgos.filter(function (h) { return !h.incompleto; }), e.tipo);
     var px = ev.proximo, f = px ? sumar(p.fecha, px.m) : null;
     var s = '<section class="hoja pac-h"><div class="cab">' + LOGO + '<div><div class="inst">' + esc(cfg.inst) + '</div><h1>Tu ' + (vcc ? 'colonoscopía' : 'endoscopía') + ' explicada</h1></div><div class="der">' + esc(p.nombre) + '<br>' + fl(p.fecha) + '</div></div>' +
-      '<div class="hero" style="margin-top:10px"><div><div class="k">En una frase</div><div class="g">' + TITULO[nv] + '.</div><div style="opacity:.85">' + (hs.length ? (L.agruparIguales(hs).length > 1 ? 'Vimos ' + L.agruparIguales(hs).length + ' cosas. Abajo te explicamos cada una con el mismo número del dibujo.' : 'Vimos una cosa. Abajo te la explicamos con el mismo número del dibujo.') : 'Todo lo que se revisó está normal.') + '</div></div><div class="semaf">' + [3, 2, 1, 0].map(function (i) { return '<span class="' + (i === nv ? 'on' : '') + '" style="--c:' + COL[i] + '"></span>'; }).join('') + '</div></div>';
+      '<div class="hero" style="margin-top:10px"><div><div class="k">En una frase</div><div class="g">' + esc(ev.hoja.frase) + '</div><div style="opacity:.85">' + (hs.length ? (L.agruparIguales(hs).length > 1 ? 'Vimos ' + L.agruparIguales(hs).length + ' cosas. Abajo te explicamos cada una con el mismo número del dibujo.' : 'Vimos una cosa. Abajo te la explicamos con el mismo número del dibujo.') : 'Todo lo que se revisó está normal.') + '</div></div><div class="semaf">' + [3, 2, 1, 0].map(function (i) { return '<span class="' + (i === nv ? 'on' : '') + '" style="--c:' + COL[i] + '"></span>'; }).join('') + '</div></div>';
     /* mismo diseño que la hoja del médico, en palabras simples: dibujo, próximo control resaltado y muestras numeradas */
     s += '<div style="margin-top:8px">' + atlas(e, ev, hs, true) + '</div>';
-    var hoy = (p.sedacion && p.sedacion !== 'topica' ? 'Recibiste sedación: no manejes ni firmes papeles importantes hasta mañana. ' : '') + 'Podés comer liviano cuando se te pase el efecto.';
+    var hoy = esc(ev.hoja.hoy);
     var proxP = px ? '<div class="prox"><div class="cal"><b>' + MESES[f.getMonth()] + '</b><span>' + f.getFullYear() + '</span></div><div><div class="k">Tu próxima ' + (vcc ? 'colonoscopía' : 'endoscopía') + ' · ' + enCuanto(px.m) + '</div><div class="v">' + MESL[f.getMonth()].charAt(0).toUpperCase() + MESL[f.getMonth()].slice(1) + ' de ' + f.getFullYear() + '</div><div class="s">' + esc(px.txt) + '</div>' + (ev.frascos.length ? '<div class="s"><b>Antes, traé a la consulta el resultado de tus muestras: puede cambiar esta fecha.</b></div>' : '') + '</div></div>'
       : '<div class="prox sin"><div><div class="k">Tu próxima ' + (vcc ? 'colonoscopía' : 'endoscopía') + '</div><div class="v" style="font-size:12.5px">Por lo que vimos hoy no hace falta programar otra' + (ev.frascos.length ? ', salvo que el resultado de las muestras diga lo contrario' : '') + '.</div><div class="s">Tu médico te va a decir si por otro motivo la necesitás.</div></div></div>';
     var mueP = ev.frascos.length ? '<div class="ap"><div class="ap-cab"><div><b>Tus muestras para el laboratorio</b><small>' + (ev.frascos.length > 1 ? ev.frascos.length + ' frascos' : '1 frasco') + ' · pedí el resultado y traelo a la consulta</small></div></div><ol>' + ev.frascos.map(function (fr) { var k = 0, sn = ''; hs.forEach(function (h, i) { if (h.id === fr.hid) { k = i + 1; sn = h.segNombre; } }); return '<li><span class="fn">' + fr.n + '</span><span>Frasco ' + fr.n + (k ? ': de lo que vimos en el n.º ' + k + '<em>' + esc(sn) + '</em>' : '') + '</span></li>'; }).join('') + '</ol></div>'
@@ -272,9 +250,9 @@ var LUMEN_PDF = (function () {
     s += '<h2>Qué vimos, qué significa y qué sigue</h2>' + (hs.length ? (renglon.length ? '<div class="sem-renglon"><i>✓</i>' + renglon.join(' · ') + '</div>' : '') +
       '<div class="sem ' + (filas ? 'filas' : 'cols') + '" style="--k:' + cols.length + '">' + cols.map(function (n) { var l = porNv[n], sola = filas && l.length === 1; return '<div class="sem-col"' + (filas ? ' style="--k:' + enFila(l.length) + '"' : '') + '><div class="sem-cab" style="--c:' + COL[n] + '"><div class="sem-t">' + NIVEL_P[n][0] + '</div><div class="sem-s">' + NIVEL_P[n][1] + '</div></div><div class="sem-its">' + l.map(function (g) { return tarjetaP(g, sola); }).join('') + '</div></div>'; }).join('') + '</div>'
       : '<div class="sem-renglon"><i>✓</i><b>' + L.NIVEL_CORTO[0] + '</b>: no encontramos lesiones.</div>');
-    var glo = glosario(e, ev, hs);
-    if (glo.length) s += '<h2>Palabras que aparecen en tu informe</h2><div class="glosa">' + glo.map(function (g) { return '<span><b>' + g[0] + ':</b> ' + g[1] + '</span>'; }).join('') + '</div>';
-    s += '<h2>Cuándo ir a la guardia</h2><div class="alarma"><b>Consultá enseguida si tenés:</b><ul><li>Dolor de panza fuerte o que aumenta</li><li>Fiebre</li><li>' + (vcc ? 'Sangrado por el ano en cantidad (hasta 2 semanas después)' : 'Vómitos con sangre o materia fecal negra') + '</li><li>Vómitos que no paran</li><li>Panza muy hinchada</li><li>Falta de aire o dolor de pecho</li></ul></div>';
+    var glo = ev.hoja.glosario.map(function (t) { var i = t.indexOf(': '); return i > 0 ? [t.slice(0, i), t.slice(i + 2)] : ['', t]; });
+    if (glo.length) s += '<h2>Palabras que aparecen en tu informe</h2><div class="glosa">' + glo.map(function (g) { return '<span>' + (g[0] ? '<b>' + esc(g[0]) + ':</b> ' : '') + esc(g[1]) + '</span>'; }).join('') + '</div>';
+    s += '<h2>Cuándo ir a la guardia</h2><div class="alarma"><b>Consultá enseguida si tenés:</b><ul>' + ev.hoja.guardia.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
     s += '<div class="pie"><div class="nota" style="flex:1"><b>Lo que vimos con la cámara y la luz especial es una orientación, no un diagnóstico definitivo: lo confirma o lo corrige el análisis de las muestras (biopsia) u otro estudio que indique tu médico.</b><br>Este resumen explica tu informe en palabras simples y según la evidencia médica actual. No reemplaza la consulta con tu médico.<br>' + (e.modificacion ? '<b style="color:#7a3d00">Informe corregido el ' + hm(e.modificacion.cuando) + '. Motivo: ' + esc(e.modificacion.motivo) + '.</b> ' : '') + '<span class="ley">Este informe forma parte de tu historia clínica: es confidencial y está protegido por la Ley 26.529 de Derechos del Paciente y la Ley 25.326 de Protección de Datos Personales. Tenés derecho a pedir una copia.</span></div></div><span class="pagina">Hoja 2 · paciente</span></section>';
     return s;
   }
@@ -323,14 +301,15 @@ var LUMEN_PDF = (function () {
   function limpiar(t) { return String(t || '').replace(/\r/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s{0,3}#{1,6}\s*/gm, '').replace(/^\s*[-*+]\s+/gm, '• ').replace(/\n{3,}/g, '\n\n').trim(); }
   function hojaSegunda(e, ev, cfg) {
     var al = [], porTxt = {};
-    ev.alertas.filter(function (a) { return a.tipo !== 'info'; }).forEach(function (a) { if (porTxt[a.txt]) { porTxt[a.txt].n += a.n || 1; return; } porTxt[a.txt] = { tipo: a.tipo, txt: a.txt, n: a.n || 1 }; al.push(porTxt[a.txt]); });
+    ev.alertas.filter(function (a) { return a.tipo !== 'info' && !a.editar; }).forEach(function (a) { if (porTxt[a.txt]) { porTxt[a.txt].n += a.n || 1; return; } porTxt[a.txt] = { tipo: a.tipo, txt: a.txt, n: a.n || 1 }; al.push(porTxt[a.txt]); });
+    var tocada = ev.hoja.revision; if (tocada) al = tocada.map(function (t) { return { tipo: 'warn', txt: t, n: 1 }; });
     var hsO = L.ordenRecorrido(ev.hallazgos.filter(function (h) { return !h.incompleto; }), e.tipo);
     var dif = [], porDif = {};
     hsO.forEach(function (x, i) { if (!(x.diferencial || []).length) return; var k = x.titulo + '|' + x.diferencial.join('|'); if (porDif[k]) { porDif[k].ks.push(i + 1); porDif[k].nv.push(x.nivel); porDif[k].segs.push(x.segNombre); return; } porDif[k] = { h: x, k: i + 1, ks: [i + 1], nv: [x.nivel], segs: [x.segNombre] }; dif.push(porDif[k]); });
-    var t = e.ia ? limpiar(e.ia.texto) : '';
+    var t = ev.hoja.ia ? limpiar(ev.hoja.ia) : '';
     return '<section class="hoja hoja-ia"><div class="cab">' + LOGO + '<div><div class="inst">' + esc(cfg.inst) + '</div><h1>Segunda mirada por IA</h1></div><div class="der">' + esc(e.paciente.nombre || '') + '<br>' + fl(e.paciente.fecha) + '</div></div>' +
-      '<h2>Revisión automática de coherencia y guías</h2><div class="mirada">' + (al.length ? al.map(function (a) { return '<div class="a"><i style="background:' + (a.tipo === 'err' ? 'var(--n3)' : 'var(--n2)') + '">!</i><span>' + esc(a.txt) + (a.n > 1 ? ' <span class="cuantas">(en ' + a.n + ' hallazgos)</span>' : '') + '</span></div>'; }).join('') : '<div class="a"><i style="background:var(--n0)">✓</i><span>Sin incoherencias: clasificaciones, conducta e intervalo según guías.</span></div>') + '</div>' +
-      (dif.length ? '<h2>Diagnósticos diferenciales a considerar</h2>' + dif.map(function (o) { var x = o.h; return '<div class="dif-h"><b>' + o.ks.map(function (k, j) { return '<span class="num" style="--c:' + COL[o.nv[j]] + '">' + k + '</span>'; }).join('') + esc(x.titulo) + ' <small>· ' + esc(o.segs.join(', ')) + '</small></b>' + x.diferencial.map(function (n) { var inf = L.infoDiferencial ? L.infoDiferencial(n) : null; return '<div class="dif"><b>' + esc(n) + '</b>' + (inf ? '<p>' + esc(inf.explica) + '</p><div class="fuente">Fuente: ' + esc(inf.cita) + ' <a href="' + esc(inf.url) + '">' + esc(inf.url.replace('https://', '')) + '</a></div>' : '') + '</div>'; }).join('') + '</div>'; }).join('') : '') +
+      '<h2>Revisión automática de coherencia y guías</h2><div class="mirada">' + (al.length ? al.map(function (a) { return '<div class="a"><i style="background:' + (a.tipo === 'err' ? 'var(--n3)' : 'var(--n2)') + '">!</i><span>' + esc(a.txt) + (a.n > 1 ? ' <span class="cuantas">(en ' + a.n + ' hallazgos)</span>' : '') + '</span></div>'; }).join('') : '<div class="a"><i style="background:var(--n0)">✓</i><span>' + (tocada ? 'Observaciones automáticas revisadas por el médico.' : 'Sin incoherencias: clasificaciones, conducta e intervalo según guías.') + '</span></div>') + '</div>' +
+      (dif.length ? '<h2>Diagnósticos diferenciales a considerar</h2>' + dif.map(function (o) { var x = o.h; return '<div class="dif-h"><b>' + o.ks.map(function (k, j) { return '<span class="num" style="--c:' + COL[o.nv[j]] + '">' + k + '</span>'; }).join('') + esc(x.titulo) + ' <small>· ' + esc(o.segs.join(', ')) + '</small></b>' + x.diferencial.map(function (n) { var inf = L.difPartes(n); return '<div class="dif"><b>' + esc(inf.n) + '</b>' + (inf.explica ? '<p>' + esc(inf.explica) + '</p>' : '') + (inf.cita ? '<div class="fuente">Fuente: ' + esc(inf.cita) + ' <a href="' + esc(inf.url) + '">' + esc(inf.url.replace('https://', '')) + '</a></div>' : '') + '</div>'; }).join('') + '</div>'; }).join('') : '') +
       '<h2>Opinión de la IA (orientativa)</h2>' + (t ? '<div class="ia-completa">' + esc(t) + '</div>' : '<p style="font-size:11.5px;color:var(--t2)">No se pidió opinión de IA para este estudio.</p>') +
       '<div class="optico deslinde-pdf" style="margin-top:10px"><i>i</i><span><b>Deslinde de responsabilidad:</b> herramienta de apoyo a la decisión clínica (revisión automática según guías y, si se pidió, IA generativa' + (t ? ' de ' + esc(e.ia.fuente || 'IA') : '') + ' sobre un resumen sin datos personales). No es un dispositivo médico certificado, no ve las imágenes y puede equivocarse. No reemplaza el criterio, el diagnóstico ni la responsabilidad del médico, que revisa y decide; el diagnóstico definitivo lo dan la anatomía patológica u otros estudios indicados. Solo ayuda a precisar hallazgos y diferenciales del estudio actual.</span></div><span class="pagina">Segunda mirada por IA</span></section>';
   }

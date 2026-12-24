@@ -22,6 +22,16 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.23 (24-12-2026) · el tratamiento médico llega a METRIA
+- La entrega con QR suma, por estudio, el tratamiento MÉDICO ordenado por diagnóstico (`LUMEN.tratamientoMedico`): remedios, dieta, medidas, derivaciones y las indicaciones del médico. Los procedimientos endoscópicos, las biopsias y los estudios no viajan: siguen en el informe.
+- Va cifrado con la misma llave que el informe: solo se abre con el QR y el DNI. METRIA 1.12.0 lo muestra en «Tratamiento sugerido».
+- Suma también, sin decir qué es, si el informe pide actuar pronto: METRIA lo pone en Urgente.
+- `pruebas/prueba-tratamiento.js` tiene la decisión tomada para cada frase de tratamiento: al sumar una nueva hay que decidirla ahí.
+- Los informes ya entregados siguen abriendo igual; el tratamiento aparece en los que se entreguen o corrijan desde esta versión.
+- Sin cambios de reglas de Firebase ni del PDF.
+- Tratamiento sugerido también en gastritis sin H. pylori y en hernia hiatal sin úlceras de Cameron, solo si hay síntomas. Lo firmado antes del 24-12 no cambia.
+- «✎ Editar los textos»: todo lo que escribe la app (hallazgos, tratamiento, seguimiento, diferenciales, hoja del paciente, segunda mirada) se puede cambiar antes de firmar. Los casilleros aparecen solo al tocar el botón. Se guarda en `est.textos[clave] = { t, b, c }` (lo tuyo, lo que decía la app, cuándo) y se aplica en `evaluar()`. Si después cambian los datos, avisa; nunca pisa lo escrito. A la IA de afuera va siempre el texto de la app. Prueba: `pruebas/prueba-textos.js`.
+
 ## 0.3.22 (23-12-2026) · el próximo control llega a METRIA
 - Al firmar con el QR del paciente activo, la entrega guarda por estudio tres datos nuevos: en cuántos meses es el próximo control (0 = no hace falta), si hay muestras en estudio y el día del estudio. Nunca el hallazgo ni el nombre. METRIA 1.11.0 los lee al sumar el QR.
 - Si el informe tiene algo importante y no se cargó ningún plazo, no se manda «sin control»: METRIA avisa que hay que mirarlo en el informe.

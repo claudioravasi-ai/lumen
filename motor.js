@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.22';
+  var VERSION = '0.3.23';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -327,6 +327,75 @@ var LUMEN = (function () {
   }
   function alerta(r, tipo, txt) { r.alertas.push({ tipo: tipo, txt: txt }); }
 
+  var NORMAL = {
+    esof_sup: 'Mucosa de aspecto normal, patrón vascular conservado.', esof_med: 'Mucosa de aspecto normal, patrón vascular conservado.', esof_inf: 'Mucosa de aspecto normal, sin erosiones.',
+    uge: 'Unión escamocolumnar regular, coincidente con el pinzamiento diafragmático.', cardias: 'En retrovisión, cardias continente sin lesiones.', fundus: 'Mucosa y pliegues de aspecto normal.',
+    cuerpo: 'Pliegues y patrón vascular conservados.', incisura: 'Sin lesiones.', antro: 'Mucosa sin lesiones.', piloro: 'Permeable, de aspecto normal.', bulbo: 'Sin lesiones.', d2: 'Patrón velloso conservado; papila de aspecto normal.',
+    anal: 'Sin lesiones.', recto: 'Mucosa con patrón vascular conservado, sin lesiones. Retrovisión sin hallazgos.', sigma: 'Sin lesiones.', desc: 'Sin lesiones.', esplen: 'Sin lesiones.', transv: 'Sin lesiones.', hepat: 'Sin lesiones.', asc: 'Sin lesiones.',
+    ciego: 'Válvula ileocecal y orificio apendicular identificados, sin lesiones.', ileon: 'Mucosa ileal de aspecto normal.'
+  };
+  /* palabras del glosario del paciente: solo las de lo que de verdad aparece en su informe (21-12) */
+  var GLOSA_T = {
+    polipo: ['Pólipo', 'pequeña elevación de la pared; se saca para estudiarla y para que no crezca'], polipo_g: ['Pólipo', 'pequeña elevación de la pared; se saca o se biopsia para estudiarla'],
+    diverticulos: ['Divertículo', 'bolsillo en la pared del colon'], hemorroides: ['Hemorroides', 'venas dilatadas en la salida del recto'],
+    cu: ['Colitis ulcerosa', 'inflamación crónica del colon que va y viene; se controla con medicación'], crohn: ['Enfermedad de Crohn', 'inflamación crónica que puede tomar distintas partes del intestino'],
+    masa: ['Lesión tumoral', 'zona de la pared que creció de forma anormal; la biopsia dice qué es'], angio: ['Angiodisplasia', 'pequeños vasos dilatados de la pared que pueden sangrar'],
+    lipoma: ['Lipoma', 'bultito de grasa debajo de la mucosa, benigno'], subepitelial: ['Lesión subepitelial', 'bulto cubierto por mucosa normal que nace en capas más profundas de la pared'],
+    ulcera: ['Úlcera', 'llaga en la pared del estómago o duodeno'], hernia: ['Hernia de hiato', 'parte del estómago sube sobre el diafragma'],
+    esofagitis: ['Esofagitis', 'inflamación del esófago, casi siempre por el reflujo'], barrett: ['Esófago de Barrett', 'cambio de la mucosa del final del esófago por el reflujo; se controla con endoscopías'],
+    gastropatia: ['Gastritis', 'inflamación de la mucosa del estómago'], varices_e: ['Várices', 'venas dilatadas que aparecen cuando la presión del hígado está alta'], varices_g: ['Várices', 'venas dilatadas que aparecen cuando la presión del hígado está alta'],
+    eoe: ['Esofagitis eosinofílica', 'inflamación del esófago de tipo alérgico'], celiaca: ['Celiaquía', 'el gluten daña la mucosa del duodeno'], mallory: ['Desgarro de Mallory-Weiss', 'pequeño desgarro por los vómitos que suele curar solo'],
+    estenosis_e: ['Estenosis', 'estrechez del esófago'], gave: ['Ectasia vascular antral', 'vasos dilatados en el estómago que pueden sangrar']
+  };
+  function glosario(est, frascos, hs) {
+    var out = [], visto = {};
+    var poner = function (g) { if (g && !visto[g[0]]) { visto[g[0]] = 1; out.push(g[0] + ': ' + g[1]); } };
+    hs.forEach(function (h) { poner(GLOSA_T[h.tipo]); });
+    if ((est.hallazgos || []).some(function (h) { return h.tipo === 'gastropatia' && h.d && h.d.hp === 'pos'; })) poner(['H. pylori', 'bacteria que irrita el estómago; se cura con antibióticos']);
+    if (frascos.length) poner(['Biopsia', 'muestra mínima que se analiza en el laboratorio']);
+    return out.slice(0, 6);
+  }
+
+  /* ---------- textos que el médico puede cambiar (pedido de Claudio, 24-12-2026) ----------
+     est.textos[clave] = { t: lo que escribió, b: lo que decía la app en ese momento, c: cuándo }.
+     Manda lo del médico. Si después cambian los datos y la app diría otra cosa, avisa para que lo revise: nunca lo pisa ni lo calla. */
+  var CAMPOS_H = [['nombre', 'Lesión hallada'], ['titulo', 'Título del hallazgo'], ['tecnico', 'Descripción'], ['dx', 'Diagnóstico'], ['tratamiento', 'Tratamiento aconsejado', 1], ['seguimiento', 'Seguimiento · qué sigue'],
+    ['pronostico', 'Pronóstico'], ['diferencial', 'Diagnósticos diferenciales', 1], ['paciente', 'Para el paciente · qué vimos'], ['significa', 'Para el paciente · qué significa']];
+  var SIEMPRE = { tratamiento: 1, seguimiento: 1 }, PUEDE_VACIO = { tratamiento: 1, seguimiento: 1, pronostico: 1, diferencial: 1 };
+  function lineas(t) { return String(t || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function editor(est) {
+    var l = [], tx = est.textos || {};
+    /* devuelve el texto que vale; auto y resultado son lista si «lista» */
+    function texto(k, grupo, rotulo, auto, lista, vacio) {
+      var b = lista ? auto.join('\n') : String(auto || ''), x = tx[k], cambio = !!x && x.t !== b, v = cambio ? x.t : b;
+      l.push({ k: [k], g: grupo, l: rotulo, lista: !!lista, vacio: !!vacio, auto: b, valor: v, cambio: cambio, viejo: cambio && x.b !== b, cuando: cambio ? x.c : null });
+      return cambio ? (lista ? lineas(v) : v) : auto;
+    }
+    /* el mismo texto del mismo cuadro en varias regiones es un solo renglón para editar */
+    function juntos() {
+      var out = [], por = {};
+      l.forEach(function (x) { var q = x.tipo ? x.tipo + '|' + x.l + '|' + x.auto : null; if (q && x.auto && por[q] && por[q].valor === x.valor) { por[q].k = por[q].k.concat(x.k); por[q].viejo = por[q].viejo || x.viejo; return; } if (q) por[q] = x; out.push(x); });
+      return out;
+    }
+    return { texto: texto, lista: l, juntos: juntos, hay: function (k) { return !!tx[k]; } };
+  }
+  function editarHallazgo(ed, r, grupo) {
+    r.orig = { dx: r.dx, titulo: r.titulo, tecnico: r.tecnico, diferencial: r.diferencial, tratamiento: r.tratamiento };
+    CAMPOS_H.forEach(function (c) {
+      var auto = r[c[0]] || (c[2] ? [] : '');
+      if (c[0] === 'diferencial') auto = auto.map(function (n) { var i = infoDiferencial(n); return i ? n + ': ' + i.explica : n; });
+      if (!auto.length && !SIEMPRE[c[0]] && !(ed.hay(r.id + '|' + c[0]))) return;
+      var v = ed.texto(r.id + '|' + c[0], grupo, c[1], auto, c[2], PUEDE_VACIO[c[0]]);
+      ed.lista[ed.lista.length - 1].tipo = r.tipo;
+      if (ed.lista[ed.lista.length - 1].cambio) r[c[0]] = v;
+    });
+  }
+  /* «Nombre: explicación» → partes; la cita va solo si la explicación es la de la app */
+  function difPartes(t) {
+    var i = t.indexOf(': '), n = i > 0 ? t.slice(0, i) : t, inf = infoDiferencial(n), e = i > 0 ? t.slice(i + 2) : (inf ? inf.explica : '');
+    return { n: n, explica: e, cita: inf && inf.explica === e ? inf.cita : '', url: inf && inf.explica === e ? inf.url : '' };
+  }
+
   /* ---------- Evaluación de cada hallazgo ---------- */
   var EV = {};
 
@@ -411,6 +480,12 @@ var LUMEN = (function () {
     r.paciente = hay ? 'Una pequeña parte del estómago sube por encima del diafragma (hernia de hiato).' : 'La válvula entre el esófago y el estómago ' + (d.hill === 'III' || d.hill === 'IV' ? 'cierra menos de lo ideal.' : 'cierra bien.');
     r.significa = hay ? 'Es muy frecuente y favorece el reflujo. Se opera solo en casos seleccionados, sobre todo si da síntomas que no ceden con el tratamiento (SAGES 2024).' : 'Ayuda a entender si hay reflujo.';
     if (d.cameron === 'si') { r.nivel = 2; alerta(r, 'info', 'Erosiones de Cameron: pueden explicar anemia ferropénica. Pedir hemograma y ferritina.'); r.tratamiento.push('IBP y hierro si hay anemia'); }
+    var tp = (ctx && ctx.tipos) || {};
+    if (hay && d.cameron !== 'si' && !tp.esofagitis && !tp.barrett && conTextos2412(ctx || {})) {
+      if (!otroIBP(ctx || {})) r.tratamiento.push('Hernia hiatal sin síntomas: no requiere tratamiento', 'Hernia hiatal con acidez o reflujo: IBP una vez al día, antes de comer, durante 8 semanas; si mejora, intentar suspenderlo o usar la dosis más baja que alcance');
+      r.tratamiento.push('Si hay reflujo: bajar de peso si hay sobrepeso, no comer 2 a 3 horas antes de acostarse, evitar el tabaco y elevar la cabecera si molesta de noche');
+      r.refs.push('ACG 2022 ERGE');
+    }
     if (hay && cm >= 5) r.tratamiento.push('Evaluar consulta quirúrgica si hay síntomas refractarios o volvulación');
     if (hay) r.seguimiento = 'Ninguna guía indica control endoscópico por la hernia sola: se sigue según los síntomas.';
     return r;
@@ -528,6 +603,13 @@ var LUMEN = (function () {
     return r;
   };
 
+  /* gastritis con H. pylori negativo y hernia sin Cameron (textos aprobados por Claudio el 24-12-2026).
+     Un informe firmado antes conserva lo que decía: el tratamiento nuevo no se le agrega. */
+  var DESDE_24_12 = Date.UTC(2026, 11, 24, 3);
+  function conTextos2412(ctx) { var f = ctx.est && ctx.est.firmado; return !f || new Date(f.cuando).getTime() >= DESDE_24_12; }
+  /* otro hallazgo del mismo estudio ya indica IBP: no se repite ni se contradice */
+  function otroIBP(ctx) { return ['ulcera', 'esofagitis', 'barrett', 'mallory', 'eoe', 'estenosis_e', 'schatzki'].some(function (t) { return (ctx.tipos || {})[t]; }); }
+
   EV.gastropatia = function (d, ctx, seg) {
     var hpDueno = ctx.dueno('hp'), duenoSyd = ctx.dueno('sydney'), kDueno = ctx.dueno('kimura');
     var g = ctx.gastro || { mi: [], at: [], bxHp: false, zonas: false };
@@ -554,6 +636,13 @@ var LUMEN = (function () {
     r.nivel = extenso ? 2 : (k === '0' && !hayMi) ? 0 : 1;
     if (d.hp === 'pos' && hpDueno) r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP');
     if (d.hp === 'pos') r.nivel = Math.max(r.nivel, 1);
+    if (d.hp === 'neg' && hpDueno && !(ctx.tipos || {}).ulcera && conTextos2412(ctx)) {
+      if (!otroIBP(ctx)) {
+        r.tratamiento.push('Gastritis sin síntomas: no requiere medicación por este hallazgo', 'Gastritis con dolor o ardor de estómago: IBP una vez al día, antes de comer, hasta 8 semanas; después, suspender o seguir con la dosis más baja que controle los síntomas');
+        r.refs.push('BSG 2022 dispepsia funcional', 'ACG/CAG 2017 dispepsia');
+      }
+      r.tratamiento.push('Evitar antiinflamatorios (AINE) si es posible, el alcohol y el tabaco');
+    }
     if (d.hp === 'pend' && hpDueno) r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
     var conAtrofia = k !== '0' || hayMi;
     if (extenso) {
@@ -998,7 +1087,7 @@ var LUMEN = (function () {
     ctx.gastro = { mi: gas.filter(function (h) { return (h.d.zona || []).indexOf('mi') >= 0; }).map(function (h) { return h.seg; }), bxHp: gas.some(function (h) { return (h.d.bxr || []).indexOf('hp') >= 0; }), zonas: gas.some(function (h) { return (h.d.zona || []).length > 0; }) };
     var rep = est.tipo === 'eda' ? reparos(est) : { hernia: null, barrett: null, txt: '', alertas: [] };
     ctx.rep = rep; ctx.retro = est.retro || {};
-    var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [];
+    var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [], ed = editor(est);
     rep.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: 'Unión GE · distancias' }); });
     (est.hallazgos || []).forEach(function (h) {
       ctx.hid = h.id;
@@ -1022,6 +1111,7 @@ var LUMEN = (function () {
         var dueno1 = duenoCampo(est, UNA_VEZ[h.tipo][0], h.tipo);
         if (dueno1 !== h.id) { var o1 = est.hallazgos.filter(function (x) { return x.id === dueno1; })[0]; r.tecnico = 'Continuación del hallazgo descripto en ' + segNombre(o1.seg).toLowerCase() + '.'; r.continua = o1.id; r.alertas = []; }
       }
+      if (!r.incompleto) editarHallazgo(ed, r, r.segNombre + ' · ' + (r.dx || r.nombre));
       if (r.muestra) {
         /* el mismo protocolo de biopsias de un cuadro que abarca varias regiones va en un solo frasco; un hallazgo puede tener más de un frasco */
         r.frascos = [];
@@ -1040,6 +1130,7 @@ var LUMEN = (function () {
       if (!r.incompleto) { nivelMax = Math.max(nivelMax, r.nivel); if (r.meses) meses.push({ m: r.meses, por: r.titulo, txt: r.seguimiento }); }
       res.push(r);
     });
+    var nF = {}; frascos.forEach(function (f) { nF[f.hid] = (nF[f.hid] || 0) + 1; f.txt = ed.texto('frasco|' + f.hid + '|' + nF[f.hid], 'Muestras para anatomía patológica', 'Frasco ' + f.n, f.txt); });
     var q = calidad(est);
     q.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: 'Calidad del estudio' }); });
 
@@ -1051,7 +1142,12 @@ var LUMEN = (function () {
       if (q.adecuada === false || q.boston === null) { vig = { meses: 12, texto: 'Repetir la colonoscopía dentro del año por preparación inadecuada; recién entonces se define la vigilancia.', motivo: 'Preparación inadecuada', provisorio: false, alertas: [] }; }
       else if (est.calidad && est.calidad.ciego !== 'si') { vig = { meses: 3, texto: 'Completar la evaluación del colon (colonoscopía o colonografía por TC) en los próximos meses.', motivo: 'Estudio incompleto', provisorio: false, alertas: [] }; }
       if (hayCu && vig && vig.motivo === 'Sin pólipos') vig = null;
-      if (vig) { vig.alertas.forEach(function (t) { alertas.push({ tipo: 'warn', txt: t, donde: 'Vigilancia' }); }); if (vig.meses) meses.push({ m: vig.meses, por: 'Vigilancia de pólipos', txt: vig.texto }); }
+      if (vig) {
+        vig.clave = vig.motivo;
+        vig.texto = ed.texto('vig|texto', 'Próximo control', 'Qué control y cuándo', vig.texto);
+        vig.motivo = ed.texto('vig|motivo', 'Próximo control', 'Motivo', vig.motivo);
+        vig.alertas.forEach(function (t) { alertas.push({ tipo: 'warn', txt: t, donde: 'Vigilancia' }); }); if (vig.meses) meses.push({ m: vig.meses, por: 'Vigilancia de pólipos', txt: vig.texto });
+      }
     }
     meses.sort(function (a, b) { return a.m - b.m; });
     var proximo = meses.length ? meses[0] : null;
@@ -1073,6 +1169,28 @@ var LUMEN = (function () {
     });
     sinVer.forEach(function (s) { alertas.push({ tipo: 'warn', txt: s.n + ': sin evaluar (marcar normal o cargar hallazgo).', donde: 'Recorrido' }); });
 
+    /* lo demás que escribe la app: hoja del paciente, uniones, estaciones sin lesiones y segunda mirada */
+    var vccE = est.tipo === 'vcc', GP = 'Hoja del paciente', hsOk = ordenRecorrido(res.filter(function (h) { return !h.incompleto; }), est.tipo);
+    var rtx = est.tipo === 'eda' ? retroTxt(est) : '', textoNormal = {};
+    if (rep.txt) rep.txt = ed.texto('reparos', 'Unión gastroesofágica y cardias', 'Unión gastroesofágica', rep.txt);
+    if (rtx) rtx = ed.texto('retro', 'Unión gastroesofágica y cardias', 'Cardias en retrovisión', rtx);
+    if (rep.txt) textoNormal.uge = rep.txt;
+    if (rtx) textoNormal.cardias = rtx.replace(/\.$/, '') + (/grado (III|IV)|con erosiones/.test(rtx) ? '; sin otras lesiones.' : '; cardias sin lesiones.');
+    segs.forEach(function (s) { if (textoNormal[s.id] || !vistos[s.id] || (est.hallazgos || []).some(function (h) { return h.seg === s.id; })) return; textoNormal[s.id] = ed.texto('normal|' + s.id, 'Estaciones sin lesiones', s.n, NORMAL[s.id]); });
+    var seda = p.sedacion && p.sedacion !== 'topica';
+    var hoja = {
+      frase: ed.texto('hoja|frase', GP, 'En una frase', NIVEL_FRASE[nivelMax] + '.'),
+      hoy: ed.texto('hoja|hoy', GP, 'Hoy', (seda ? 'Recibiste sedación: no manejes ni firmes papeles importantes hasta mañana. ' : '') + 'Podés comer liviano cuando se te pase el efecto.'),
+      guardia: ed.texto('hoja|guardia', GP, 'Cuándo ir a la guardia', ['Dolor de panza fuerte o que aumenta', 'Fiebre', vccE ? 'Sangrado por el ano en cantidad (hasta 2 semanas después)' : 'Vómitos con sangre o materia fecal negra', 'Vómitos que no paran', 'Panza muy hinchada', 'Falta de aire o dolor de pecho'], 1)
+    };
+    var glo = glosario(est, frascos, hsOk); if (glo.length || ed.hay('hoja|glosario')) hoja.glosario = ed.texto('hoja|glosario', GP, 'Palabras que aparecen en tu informe', glo, 1, 1); else hoja.glosario = [];
+    var obs = [], porO = {}; alertas.forEach(function (a) { if (a.tipo === 'info') return; if (porO[a.txt]) { porO[a.txt].n += a.n || 1; return; } obs.push(porO[a.txt] = { tipo: a.tipo, txt: a.txt, n: a.n || 1 }); });
+    var obsT = obs.map(function (o) { return o.txt + (o.n > 1 ? ' (en ' + o.n + ' hallazgos)' : ''); });
+    if (obsT.length || ed.hay('ia|revision')) { var obsM = ed.texto('ia|revision', 'Segunda mirada por IA', 'Revisión automática', obsT, 1, 1); hoja.revision = ed.lista[ed.lista.length - 1].cambio ? obsM : null; }
+    hoja.ia = est.ia && est.ia.texto ? ed.texto('ia|opinion', 'Segunda mirada por IA', 'Opinión de la IA', est.ia.texto) : '';
+    var editables = ed.juntos(), viejos = editables.filter(function (x) { return x.viejo; });
+    if (viejos.length) alertas.push({ tipo: 'err', txt: 'Cambiaron los datos después de que editaste ' + (viejos.length > 1 ? viejos.length + ' textos' : 'un texto') + ' (' + viejos.map(function (x) { return x.l.toLowerCase(); }).filter(function (x, i, l) { return l.indexOf(x) === i; }).join(', ') + '). Abrí «Editar los textos» y revisá que sigan siendo correctos.', donde: 'Textos editados', editar: true });
+
     /* completitud */
     var total = 0, hecho = 0, faltan = [];
     var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'], NOMP = { nombre: 'Apellido y nombre del paciente', edad: 'Edad', fecha: 'Fecha del estudio', indicacion: 'Indicación', endoscopista: 'Endoscopista', consentimiento: 'Consentimiento informado' };
@@ -1090,11 +1208,7 @@ var LUMEN = (function () {
     var completitud = total ? Math.round(100 * hecho / total) : 0;
 
     var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
-    var rtx = est.tipo === 'eda' ? retroTxt(est) : '';
-    var textoNormal = {};
-    if (rep.txt) textoNormal.uge = rep.txt;
-    if (rtx) textoNormal.cardias = rtx.replace(/\.$/, '') + (/grado (III|IV)|con erosiones/.test(rtx) ? '; sin otras lesiones.' : '; cardias sin lesiones.');
-    return { hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, reparos: rep, retroTxt: rtx, textoNormal: textoNormal, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
+    return { editables: editables, hoja: hoja, hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, reparos: rep, retroTxt: rtx, textoNormal: textoNormal, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
   }
 
   /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
@@ -1104,9 +1218,9 @@ var LUMEN = (function () {
     l.push('Estudio: ' + (est.tipo === 'vcc' ? 'colonoscopía' : 'endoscopía digestiva alta') + '. Edad: ' + (p.edad || '?') + '. Sexo: ' + (p.sexo || '?') + '.');
     l.push('Indicación: ' + String(p.indicacion || '?').replace(/[.\s]+$/, '') + '.');
     if (ev.calidad.ok.length) l.push('Calidad: ' + ev.calidad.ok.join('; ') + '.');
-    ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + h.tecnico); });
+    ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + (h.orig || h).tecnico); }); /* a la IA va lo que armó la app, nunca lo escrito a mano: podría tener un nombre */
     if (!ev.hallazgos.length) l.push('Sin hallazgos patológicos.');
-    l.push('Conclusiones del motor: ' + ev.hallazgos.map(function (h) { return h.dx; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' | '));
+    l.push('Conclusiones del motor: ' + ev.hallazgos.map(function (h) { return (h.orig || h).dx; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(' | '));
     return l.join('\n');
   }
 
@@ -1164,6 +1278,37 @@ var LUMEN = (function () {
   var NIVEL_P = [['Sin importancia', 'Normal o sin actividad'], ['Leve', 'Con el tratamiento o el control que indique tu médico'], ['Requiere tratamiento o control', 'Con tu médico, en los plazos que te indique'], ['Importante: actuar pronto', 'Consultá a tu médico en los próximos días']]; /* describen, no indican: el tratamiento lo dice cada hallazgo y el médico */
   var NIVEL_CORTO = ['Normal', 'Leve', 'Tratamiento o control', 'Actuar pronto']; /* leyendas de los dibujos, médico y paciente */
   var NIVEL_FRASE = ['Tu estudio no mostró lesiones de importancia', 'Encontramos cambios leves', 'Encontramos algo que requiere tratamiento o control', 'Encontramos algo importante: hay que actuar pronto'];
-  return { ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  /* ---------- tratamiento MÉDICO por diagnóstico, para «Tratamiento sugerido» de METRIA (24-12-2026) ----------
+     Remedios, dieta, medidas y derivaciones. Quedan afuera los procedimientos endoscópicos, las biopsias y los estudios: esos siguen en el informe.
+     pruebas/prueba-tratamiento.js tiene la decisión tomada para CADA frase: al sumar una nueva hay que decidirla ahí. */
+  var NO_MEDICO = /^(Tratamiento endoscópico|Sin tratamiento endoscópico|Resección|Luego, ablación|Confirmar con un segundo|Si se confirma: (terapia endoscópica|ESD)|Ligadura|Considerar (TIPS|remover|dilatación)|Cianoacrilato|Si IGV1|Dilatación|Biopsia|Hemostasia|TC de|Ateneo|No intentar|Revisar criterios|CEA|RM de|Estadificación|Argón|Tratar solo si|Entero-RM|Manometría|Esofagograma|Descartar pseudo|Ecoendoscopía|Si hubo impacto|Si da síntomas: tratamiento endoscópico|Z-POEM|Si sangra: argón|Serología|Pediculado|Control del sitio|Hiperplásico)/;
+  /* frases que mezclan las dos cosas: queda la parte médica */
+  var SOLO_MEDICO = [
+    [/^Profilaxis primaria: betabloqueante/, 'Profilaxis primaria: betabloqueante no selectivo (carvedilol de preferencia)'],
+    [/^Se manejan como las esofágicas/, 'Betabloqueante, como en las várices esofágicas'],
+    [/^Aciclovir si se confirma/, 'Aciclovir si la biopsia confirma herpes'],
+    [/^Oxígeno hiperbárico/, 'Oxígeno hiperbárico si el sangrado no responde a los otros tratamientos'],
+    [/^H\. pylori: test de ureasa y biopsias/, 'Erradicar H. pylori si el resultado es positivo']
+  ];
+  function parteMedica(t) {
+    for (var i = 0; i < SOLO_MEDICO.length; i++) if (SOLO_MEDICO[i][0].test(t)) return SOLO_MEDICO[i][1];
+    return NO_MEDICO.test(t) ? null : t;
+  }
+  /* [{ d: diagnóstico, t: [indicaciones] }] en el orden del informe (lo más importante primero). d vacío = indicaciones que escribió el médico */
+  function tratamientoMedico(e, ev) {
+    var l = [];
+    ordenRecorrido(ev.hallazgos.filter(function (h) { return !h.incompleto; }), e.tipo).sort(function (a, b) { return b.nivel - a.nivel; }).forEach(function (h) {
+      var d = h.dx || h.titulo, g = l.filter(function (x) { return x.d === d; })[0];
+      (h.tratamiento || []).map(function (t) { return h.orig && h.orig.tratamiento.indexOf(t) < 0 ? (NO_MEDICO.test(t) ? null : t) : parteMedica(t); }).filter(Boolean).forEach(function (t) {
+        if (!g) l.push(g = { d: d, t: [] });
+        if (g.t.indexOf(t) < 0) g.t.push(t);
+      });
+    });
+    var ind = String((e.cierre || {}).indicaciones || '').split('\n').map(function (t) { return t.trim(); }).filter(Boolean);
+    if (ind.length) l.push({ d: '', t: ind });
+    return l;
+  }
+
+  return { NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;
