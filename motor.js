@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.24';
+  var VERSION = '0.3.25';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -214,6 +214,22 @@ var LUMEN = (function () {
     TIPOS[k] = { e: x.e, n: x.n, ic: '•', segs: x.segs, simple: true, campos: [{ k: 'nota', l: 'Detalle (opcional)', t: 'texto' }] };
   });
 
+  /* 0.3.25: la anastomosis pregunta por qué se operó; si fue por cáncer, de ahí sale la fecha del control */
+  TIPOS.anastomosis.campos = [
+    { k: 'motivo', l: '¿Por qué se operó?', t: 'chips', req: 1, ops: [['ca', 'Cáncer de colon o recto'], ['otro', 'Otra causa']] },
+    { k: 'ctrl', l: '¿Qué control de la cirugía es este?', t: 'chips', req: 1, ops: [['0', 'Todavía no cumplió el año'], ['1', 'El del año'], ['4', 'El de los 4 años'], ['9', 'El de los 9 años o posterior']] },
+    { k: 'mesesq', l: 'Tiempo desde la cirugía', t: 'num', u: 'meses', req: 1 }].concat(TIPOS.anastomosis.campos);
+
+  /* Un informe firmado antes de la 0.3.25 conserva los plazos y textos con los que se firmó (al firmar se guarda la versión del motor). */
+  function reglas25(est) { var f = est && est.firmado; return !f || !!f.motor; }
+
+  /* Campos que dependen de otro: si no corresponden, no se muestran ni se piden */
+  function campoCorresponde(h, k) {
+    if (h.tipo !== 'anastomosis') return true;
+    var d = h.d || {};
+    return k === 'ctrl' ? d.motivo === 'ca' : k === 'mesesq' ? d.motivo === 'ca' && d.ctrl === '0' : true;
+  }
+
   function tiposPara(estudio, seg) {
     var out = [];
     for (var k in TIPOS) {
@@ -311,7 +327,8 @@ var LUMEN = (function () {
     /* la válvula de Hill se mira en retrovisión: se marca en el Cardias (informes viejos la traen dentro de la hernia) */
     if (h.tipo === 'hernia' && (!est || duenoCampo(est, 'cm', 'hernia') === h.id) && !h.d.hill && !((est || {}).retro || {}).hill && !(est && (est.hallazgos || []).some(function (x) { return x.tipo === 'hernia' && x.d.hill; }))) f.push('Válvula de Hill (en Cardias · retrovisión)');
     t.campos.forEach(function (c) {
-      if (!c.req) return;
+      if (!c.req || !campoCorresponde(h, c.k)) return;
+      if (h.tipo === 'anastomosis' && !reglas25(est)) return; /* informe firmado antes de que se preguntara */
       if (est && esUnaVez(h.tipo, c.k) && duenoCampo(est, c.k, h.tipo) !== h.id) return; /* ya se pregunta en otra región */
       if (c.k === 'paquet' && h.d.tam) return; /* informe viejo con tamaño en mm */
       if (h.tipo === 'hernia' && c.k === 'cm' && est && reparos(est).hernia !== null) return; /* sale de las distancias de la Unión GE */
@@ -615,7 +632,9 @@ var LUMEN = (function () {
     var g = ctx.gastro || { mi: [], at: [], bxHp: false, zonas: false };
     var r = R({ refs: ['Kimura-Takemoto', 'MAPS III 2025', 'Maastricht VI'] });
     var fact = (d.factores || []).length > 0;
-    var k = d.kimura, abierta = k && k.charAt(0) === 'O', eggim = num(d.eggim);
+    var k = d.kimura, abierta = k && k.charAt(0) === 'O', eggim = num(d.eggim), r25 = reglas25(ctx.est);
+    /* MAPS III 2025: cambios extensos = Kimura C3 o más, o EGGIM 5 o más */
+    var kExt = abierta || (r25 && k === 'C3'), famG = r25 && (d.factores || []).indexOf('fam') >= 0;
     var zona = d.zona || [], at = zona.indexOf('atrofia') >= 0, mi = zona.indexOf('mi') >= 0, bxr = d.bxr || [];
     /* metaplasia en el estudio: limitada (antro o cuerpo) o extensa (antro/incisura y cuerpo/fondo) — MAPS III 2025 */
     var ANTRAL = ['antro', 'incisura', 'piloro'], CORPORAL = ['cuerpo', 'fundus', 'cardias'];
@@ -624,14 +643,14 @@ var LUMEN = (function () {
     r.nombre = at && mi ? 'Gastritis con atrofia y metaplasia intestinal' : at ? 'Gastritis con atrofia' : mi ? 'Gastritis con metaplasia intestinal' : (kDueno && k !== '0' && !g.zonas ? 'Gastritis atrófica' : 'Gastritis');
     r.titulo = k === '0' ? (hayMi ? 'Gastritis con metaplasia intestinal' : 'Gastritis') : 'Atrofia gástrica Kimura-Takemoto ' + k + (hayMi ? ' y metaplasia intestinal' : '');
     var regTxt = at && mi ? 'Atrofia y metaplasia intestinal en esta región.' : at ? 'Atrofia en esta región.' : mi ? 'Metaplasia intestinal en esta región.' : '';
-    var global = kDueno ? (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '') : '';
+    var global = kDueno ? (k === '0' ? 'Sin atrofia endoscópica.' : 'Atrofia tipo ' + k + ' de Kimura-Takemoto (' + (abierta ? 'abierta, extensa' : kExt ? 'cerrada, extensa según MAPS III' : 'cerrada') + ').') + (eggim !== null ? ' EGGIM ' + eggim + '/10.' : '') : '';
     var bxTxt = bxr.length ? ' Biopsias de esta región: ' + bxr.map(function (x) { return x === 'hp' ? 'para H. pylori' : 'mucosa'; }).join(' y ') + '.' : '';
     r.tecnico = ((global + (regTxt ? ' ' + regTxt : '')).trim() || 'Gastritis.') + (hpDueno ? ' H. pylori: ' + ({ pos: 'positivo', neg: 'negativo', pend: 'test pendiente', ne: 'no evaluado' })[d.hp] + '.' : '') + (d.signos && d.signos.length ? ' Signos: ' + d.signos.join(', ') + '.' : '') + bxTxt;
-    r.dx = (k === '0' ? (hayMi ? 'Gastritis con metaplasia intestinal' : 'Gastritis (a definir por histología)') : 'Gastritis crónica atrófica' + (abierta ? ' extensa' : '') + (hayMi ? ' con metaplasia intestinal' : '')) + (hayMi && miExt ? ' (antro y cuerpo)' : '');
+    r.dx = (k === '0' ? (hayMi ? 'Gastritis con metaplasia intestinal' : 'Gastritis (a definir por histología)') : 'Gastritis crónica atrófica' + (kExt ? ' extensa' : '') + (hayMi ? ' con metaplasia intestinal' : '')) + (hayMi && miExt ? ' (antro y cuerpo)' : '');
     r.paciente = mi ? 'En esta zona el revestimiento del estómago cambió a uno parecido al del intestino (metaplasia), casi siempre por la bacteria Helicobacter pylori.'
       : at ? 'En esta zona el revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.'
       : k === '0' || g.zonas ? 'El estómago muestra irritación (gastritis).' : 'El revestimiento del estómago está más fino de lo normal (atrofia), casi siempre por la bacteria Helicobacter pylori.';
-    var extenso = abierta || (eggim !== null && eggim >= 5) || miExt;
+    var extenso = kExt || (eggim !== null && eggim >= 5) || miExt;
     r.significa = extenso ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No parecería grave; se trata la causa si la hay.';
     r.nivel = extenso ? 2 : (k === '0' && !hayMi) ? 0 : 1;
     if (d.hp === 'pos' && hpDueno) r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP');
@@ -645,7 +664,9 @@ var LUMEN = (function () {
     }
     if (d.hp === 'pend' && hpDueno) r.tratamiento.push('Esperar resultado de H. pylori y erradicar si es positivo');
     var conAtrofia = k !== '0' || hayMi;
-    if (extenso) {
+    if (extenso && famG) {
+      r.seguimiento = 'Atrofia/metaplasia extensa y familiar de 1.er grado con cáncer gástrico: endoscopía de alta calidad cada 1 a 2 años (MAPS III 2025).'; r.meses = 24;
+    } else if (extenso) {
       r.seguimiento = 'Atrofia/metaplasia extensa: endoscopía de alta calidad cada 3 años (MAPS III 2025).'; r.meses = 36;
     } else if (conAtrofia && fact) {
       r.seguimiento = (k !== '0' ? 'Atrofia' : 'Metaplasia intestinal') + ' limitada con factores de riesgo (familiar de 1.er grado con cáncer gástrico, metaplasia incompleta o H. pylori persistente): considerar control a los 3 años (MAPS III 2025).'; r.meses = 36; r.nivel = Math.max(r.nivel, 2);
@@ -660,7 +681,7 @@ var LUMEN = (function () {
     if (d.hp === 'ne' && hpDueno && g.bxHp) alerta(r, 'warn', 'Tomaste biopsia para H. pylori pero figura «No evaluado»: marcá «Test pendiente».');
     if (at && k === '0') alerta(r, 'warn', 'Marcaste atrofia en ' + segNombre(seg).toLowerCase() + ', pero Kimura-Takemoto dice «Sin atrofia»: revisá la clasificación.');
     if ((d.signos || []).indexOf('nodular') >= 0) r.diferencial = ['Linfoma MALT gástrico'];
-    r.pronostico = abierta || miExt ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
+    r.pronostico = kExt || miExt ? 'Riesgo de cáncer gástrico aumentado respecto de la población; la erradicación y la vigilancia lo reducen.' : 'Bueno.';
     return r;
   };
 
@@ -822,7 +843,7 @@ var LUMEN = (function () {
     if (d.res === 'no' && !cancer) alerta(r, 'warn', 'Lesión no resecada: dejar explicado el motivo y planificar la resección.');
     if (d.recup === 'no' && d.res !== 'no' && d.res !== 'bx') alerta(r, 'info', 'Pieza no recuperada: el intervalo se calcula con la impresión óptica.');
     if (d.res === 'emrf' && mm >= 20) r.tratamiento.push('Control del sitio de resección a los 3-6 meses (fragmentada ≥20 mm), luego a los 12 meses');
-    if (d.completa === 'no' || d.completa === 'dudosa') alerta(r, 'warn', 'Resección ' + (d.completa === 'no' ? 'incompleta' : 'de completitud dudosa') + ': control del sitio a los 3-6 meses.');
+    if ((d.completa === 'no' || d.completa === 'dudosa') && !(reglas25(ctx && ctx.est) && benigno && mm < 10)) alerta(r, 'warn', 'Resección ' + (d.completa === 'no' ? 'incompleta' : 'de completitud dudosa') + ': control del sitio a los 3-6 meses.');
     if (d.imp === 'hp' && RECTOSIGMA[seg] && mm <= 5 && d.nice === '1') r.tratamiento.push('Hiperplásico diminuto de rectosigma con NICE 1: puede dejarse sin resecar con alta confianza óptica (estrategia "diagnosticar y no resecar").');
     /* diferenciales a considerar mientras no hay histología (segunda mirada) */
     if (!h && !cancer) {
@@ -990,6 +1011,49 @@ var LUMEN = (function () {
     };
   });
 
+  EV.anastomosis = (function (base) {
+    return function (d, ctx, seg) {
+      var r = base(d, ctx, seg);
+      if (!d.motivo) return r; /* informe viejo: queda el aviso general */
+      r.alertas = [];
+      r.tecnico = r.tecnico.replace('permeable,', 'permeable (cirugía ' + (d.motivo === 'ca' ? 'por cáncer colorrectal' : 'por otra causa') + '),');
+      if (d.motivo === 'ca') r.seguimiento = '';
+      return r;
+    };
+  })(EV.anastomosis);
+
+  /* Un pólipo que hay que sacar y no se sacó («resecar») o que quedó incompleto («sitio»). Las tablas de vigilancia
+     valen solo con todas las lesiones neoplásicas resecadas por completo (ESGE 2020, USMSTF 2020). */
+  function polipoPendiente(d) {
+    var mm = num(d.mm) || 0, h = d.histo && d.histo !== 'pend' ? d.histo : null, hp = h ? h === 'hp' : d.imp === 'hp';
+    if (hp && mm < 10) return null;
+    if (d.res === 'no' || (d.res === 'bx' && d.completa !== 'si')) return 'resecar';
+    if (d.completa === 'no' || d.completa === 'dudosa') return 'sitio';
+    return null;
+  }
+
+  /* Situaciones del paciente que acortan el plazo, haya o no pólipos: síndrome hereditario y cirugía por cáncer */
+  var RE_HERED = /lynch|hnpcc|mlh1|msh2|msh6|pms2|poliposis(?! nas)|\bpaf\b|\bfap\b|mutyh/i;
+  function pistaHereditaria(est) {
+    if (!est || est.tipo !== 'vcc' || !reglas25(est)) return null;
+    var p = est.paciente || {}, t = (p.antecedentes || '') + ' ' + (p.indicacion || ''), m = t.match(RE_HERED);
+    return !m ? null : /poliposis|paf|fap|mutyh/i.test(m[0]) ? 'polip' : 'lynch';
+  }
+  function condicionesColon(est) {
+    var l = [], p = est.paciente || {}, her = p.hered || pistaHereditaria(est);
+    if (!reglas25(est)) return l;
+    if (her === 'lynch') l.push({ hered: her, meses: 24, texto: 'Síndrome de Lynch: colonoscopía de alta calidad cada 2 años.', motivo: 'Síndrome de Lynch (ESGE 2019)' });
+    if (her === 'polip') l.push({ hered: her, meses: 12, texto: 'Poliposis: colonoscopía cada 1 a 2 años, según la cantidad de pólipos.', motivo: 'Poliposis adenomatosa familiar o asociada a MUTYH (ESGE 2019)' });
+    (est.hallazgos || []).forEach(function (h) {
+      var d = h.d || {}; if (h.tipo !== 'anastomosis' || d.motivo !== 'ca' || faltantes(h, est).length) return;
+      var MOT = 'Seguimiento de la cirugía por cáncer colorrectal: al año, a los 4 y a los 9 años; después cada 5 (USMSTF 2016, ESGE/ESDO 2019)';
+      if (d.ctrl === '0') l.push({ meses: Math.max(1, Math.min(12, Math.round(12 - (num(d.mesesq) || 0)))), texto: 'Colonoscopía de control al cumplirse un año de la cirugía.', motivo: MOT });
+      else if (d.ctrl === '1') l.push({ meses: 36, texto: 'Colonoscopía de control a los 3 años de esta (4 años de la cirugía).', motivo: MOT });
+      else l.push({ meses: 60, texto: 'Colonoscopía de control a los 5 años de esta.', motivo: MOT });
+    });
+    return l.sort(function (a, b) { return a.meses - b.meses; });
+  }
+
   /* ---------- Vigilancia colorrectal (ESGE 2020 / USMSTF 2020) ---------- */
   function vigilanciaColon(polipos, guia, ctx) {
     var adenomas = 0, adGrande = false, adAvanz = false, ssl = 0, sslGrande = false, sslDisp = false, tsa = false, hpGrande = false, fragm20 = false, carcinoma = false, provisorio = false, n = 0;
@@ -1010,13 +1074,29 @@ var LUMEN = (function () {
     if (carcinoma) { out.texto = 'Definido por el equipo oncológico (no aplica la tabla de vigilancia de pólipos).'; out.motivo = 'carcinoma'; return out; }
     var rastreo = ctx.rastreoMeses || 120, rastreoTxt = rastreo === 120 ? 'a los 10 años' : 'a los ' + (rastreo / 12) + ' años (criterio de la Unidad; la guía indica 10)';
     if (adenomas >= 10) out.alertas.push('10 o más adenomas: asesoramiento genético (descartar poliposis).');
+    if (reglas25(ctx.est)) {
+      var pend = polipos.map(function (p) { return polipoPendiente(p.d); });
+      if (pend.indexOf('resecar') >= 0) {
+        out.meses = 3; out.sitio = true; out.que = 'Colonoscopía para sacar el pólipo pendiente';
+        out.provisorio = polipos.some(function (p, i) { return pend[i] === 'resecar' && p.d.res === 'bx' && !(p.d.histo && p.d.histo !== 'pend'); }); /* sin muestra no hay patología que esperar */
+        out.texto = 'Programar la colonoscopía para sacar el pólipo que quedó, dentro de los 3 meses. El plazo de los controles se cuenta recién después de sacarlo.';
+        out.motivo = 'Pólipo sin resecar: las tablas de vigilancia valen con todas las lesiones resecadas (ESGE 2020)'; return out;
+      }
+      if (pend.indexOf('sitio') >= 0) {
+        out.meses = 6; out.sitio = true; out.que = 'Colonoscopía de control del sitio de resección';
+        out.texto = 'Control del lugar donde se sacó el pólipo a los 3-6 meses, porque puede no haber salido completo. El plazo de los controles se cuenta recién después.';
+        out.motivo = 'Resección incompleta o dudosa: las tablas de vigilancia valen con resección completa (ESGE 2020)'; return out;
+      }
+      if (fragm20) out.sitio = true;
+    }
     if (fragm20) { out.meses = 6; out.texto = 'Control del sitio de resección fragmentada a los ' + (guia === 'esge' ? '3-6' : '6') + ' meses; luego control a los 12 meses de ese estudio.'; out.motivo = 'Resección fragmentada ≥20 mm'; return out; }
     if (guia === 'esge') {
       var alto = adGrande || adenomas >= 5 || sslGrande || sslDisp || tsa || hpGrande || polipos.some(function (p) { return p.d.histo === 'dag'; });
-      if (adenomas >= 10) { out.meses = 12; out.texto = 'Colonoscopía al año (10 o más adenomas) y asesoramiento genético.'; out.motivo = 'ESGE 2020: ≥10 adenomas'; }
+      if (adenomas >= 10) { out.meses = 12; out.texto = 'Colonoscopía al año (10 o más adenomas) y asesoramiento genético.'; out.motivo = reglas25(ctx.est) ? '10 o más adenomas: la ESGE 2020 pide consulta genética; el control al año es el de la USMSTF 2020 (más de 10)' : 'ESGE 2020: ≥10 adenomas'; }
       else if (alto) { out.meses = 36; out.texto = 'Colonoscopía de vigilancia a los 3 años. Si ese control es normal, la siguiente a los 5 años.'; out.motivo = 'Alto riesgo ESGE 2020 (adenoma ≥10 mm o con displasia de alto grado, ≥5 adenomas, o pólipo serrado —incluido hiperplásico— ≥10 mm o con displasia)'; }
       else if (n > 0) { out.meses = 120; out.meses = rastreo; out.texto = 'Sin vigilancia especial: volver al rastreo (sangre oculta inmunológica) o nueva colonoscopía ' + rastreoTxt + '.'; out.motivo = 'Bajo riesgo ESGE 2020 (1-4 adenomas <10 mm con bajo grado, o serrados <10 mm sin displasia)'; }
       else { out.meses = rastreo; out.texto = 'Colonoscopía completa sin pólipos: nueva colonoscopía de rastreo ' + rastreoTxt + '.'; out.motivo = 'Sin pólipos'; }
+      out.sinPolipos = !n;
     } else {
       var cand = [];
       if (adenomas > 10) cand.push([12, '>10 adenomas', '1 año']);
@@ -1031,12 +1111,12 @@ var LUMEN = (function () {
       if (adenomas >= 1 && adenomas <= 2) cand.push([84, '1-2 adenomas tubulares <10 mm (7-10 años)', '7-10 años']);
       if (!cand.length) cand.push([rastreo, (n ? 'Solo hiperplásicos <10 mm' : 'Colonoscopía normal') + (rastreo !== 120 ? ' · criterio del consultorio' : ''), (rastreo / 12) + ' años']);
       cand.sort(function (a, b) { return a[0] - b[0]; });
-      var c = cand[0];
+      var c = cand[0]; out.sinPolipos = !n && reglas25(ctx.est);
       out.meses = c[0]; out.motivo = c[1] + ' (USMSTF 2020)';
       out.texto = 'Próxima colonoscopía en ' + (c[2] || (c[0] / 12) + ' año' + (c[0] > 12 ? 's' : '')) + '.';
     }
     if (ctx.edad >= 80 && out.meses) out.alertas.push('Paciente de ' + ctx.edad + ' años: ESGE sugiere terminar la vigilancia a los 80 años (USMSTF: individualizar entre 75 y 85).');
-    if (ctx.famCCR === 'si' && out.meses && out.meses > 60) { out.meses = 60; out.texto = 'Antecedente familiar de primer grado de cáncer colorrectal: colonoscopía cada 5 años (según edad del familiar).'; out.motivo += ' · ajustado por antecedente familiar'; }
+    if (ctx.famCCR === 'si' && out.meses && (out.meses > 60 || (out.sinPolipos && out.meses === 60 && reglas25(ctx.est)))) { out.sinPolipos = false; out.meses = 60; out.texto = 'Antecedente familiar de primer grado de cáncer colorrectal: colonoscopía cada 5 años (según edad del familiar).'; out.motivo += ' · ajustado por antecedente familiar'; }
     return out;
   }
 
@@ -1139,14 +1219,22 @@ var LUMEN = (function () {
       var pol = (est.hallazgos || []).filter(function (h) { return h.tipo === 'polipo' && !faltantes(h, est).length; });
       var hayCu = (est.hallazgos || []).some(function (h) { return h.tipo === 'cu' || h.tipo === 'crohn' || h.tipo === 'masa'; });
       vig = vigilanciaColon(pol, est.guia || 'esge', ctx);
-      if (q.adecuada === false || q.boston === null) { vig = { meses: 12, texto: 'Repetir la colonoscopía dentro del año por preparación inadecuada; recién entonces se define la vigilancia.', motivo: 'Preparación inadecuada', provisorio: false, alertas: [] }; }
+      var sitio = vig.sitio ? vig : null, conds = condicionesColon(est), her = conds.filter(function (x) { return x.hered; })[0];
+      if (q.adecuada === false || q.boston === null) { vig = her ? { meses: 3, texto: 'Repetir la colonoscopía dentro de los 3 meses, con buena preparación.', motivo: 'Preparación inadecuada en un síndrome hereditario (ESGE 2019)', que: 'Repetir la colonoscopía', provisorio: false, alertas: [] } : { meses: 12, texto: 'Repetir la colonoscopía dentro del año por preparación inadecuada; recién entonces se define la vigilancia.', motivo: 'Preparación inadecuada', provisorio: false, alertas: [] }; }
       else if (est.calidad && est.calidad.ciego !== 'si') { vig = { meses: 3, texto: 'Completar la evaluación del colon (colonoscopía o colonografía por TC) en los próximos meses.', motivo: 'Estudio incompleto', provisorio: false, alertas: [] }; }
-      if (hayCu && vig && vig.motivo === 'Sin pólipos') vig = null;
+      /* lo que quedó por sacar o por controlar no espera al plazo de la preparación ni al del estudio incompleto */
+      if (sitio && vig !== sitio) {
+        if (sitio.meses <= vig.meses) { sitio.texto += ' Ese estudio también completa la revisión: ' + (est.calidad && est.calidad.ciego !== 'si' ? 'esta vez no se llegó al final del colon.' : 'esta vez la limpieza no alcanzó.'); vig = sitio; }
+        else vig.texto += ' En ese estudio, revisar también el lugar donde se sacó el pólipo.';
+      }
+      if (hayCu && vig && vig.sinPolipos) vig = null;
+      var tumor = (est.hallazgos || []).some(function (h) { return h.tipo === 'masa'; }) || (vig && vig.motivo === 'carcinoma');
+      if (conds[0] && !tumor && (!vig || !vig.meses || conds[0].meses < vig.meses)) vig = { meses: conds[0].meses, texto: conds[0].texto, motivo: conds[0].motivo, provisorio: vig ? vig.provisorio && !vig.sinPolipos : false, alertas: vig ? vig.alertas : [] };
       if (vig) {
-        vig.clave = vig.motivo;
+        delete vig.sinPolipos; vig.clave = vig.motivo;
         vig.texto = ed.texto('vig|texto', 'Próximo control', 'Qué control y cuándo', vig.texto);
         vig.motivo = ed.texto('vig|motivo', 'Próximo control', 'Motivo', vig.motivo);
-        vig.alertas.forEach(function (t) { alertas.push({ tipo: 'warn', txt: t, donde: 'Vigilancia' }); }); if (vig.meses) meses.push({ m: vig.meses, por: 'Vigilancia de pólipos', txt: vig.texto });
+        vig.alertas.forEach(function (t) { alertas.push({ tipo: 'warn', txt: t, donde: 'Vigilancia' }); }); if (vig.meses) meses.push({ m: vig.meses, por: conds[0] && vig.clave === conds[0].motivo ? 'Vigilancia' : 'Vigilancia de pólipos', txt: vig.texto });
       }
     }
     meses.sort(function (a, b) { return a.m - b.m; });
@@ -1196,8 +1284,11 @@ var LUMEN = (function () {
     var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'], NOMP = { nombre: 'Apellido y nombre del paciente', edad: 'Edad', fecha: 'Fecha del estudio', indicacion: 'Indicación', endoscopista: 'Endoscopista', consentimiento: 'Consentimiento informado' };
     reqP.forEach(function (k) { total++; if (p[k]) hecho++; else faltan.push({ txt: NOMP[k], pes: 'paciente' }); });
     total += segs.length - (ileonNoCanulado ? 1 : 0); hecho += segs.length - (ileonNoCanulado ? 1 : 0) - sinVer.length;
+    var pista = pistaHereditaria(est);
+    if (pista && !p.hered) { total++; faltan.push({ txt: 'Síndrome hereditario de colon: los antecedentes o la indicación lo nombran, marcá cuál es (o «No»)', pes: 'paciente' }); }
+    else if (pista) { total++; hecho++; }
     sinVer.forEach(function (s) { faltan.push({ txt: s.n + ': sin evaluar (marcar Normal o cargar el hallazgo)', pes: 'segmento', seg: s.id }); });
-    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req; }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
+    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req && campoCorresponde(h, c.k) && !(h.tipo === 'anastomosis' && !reglas25(est)); }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
     if (est.tipo === 'vcc') {
       total += 4; var b = (est.calidad || {}).boston || {}, bd = b.d != null && b.d !== '', bt = b.t != null && b.t !== '', bi = b.i != null && b.i !== '', ci = !!(est.calidad || {}).ciego;
       hecho += (bd ? 1 : 0) + (bt ? 1 : 0) + (bi ? 1 : 0) + (ci ? 1 : 0);
@@ -1347,6 +1438,6 @@ var LUMEN = (function () {
     return l;
   }
 
-  return { NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { campoCorresponde: campoCorresponde, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

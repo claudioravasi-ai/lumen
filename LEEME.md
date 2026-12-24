@@ -22,6 +22,16 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.25 (24-12-2026) · seis plazos corregidos
+Salió de comparar LUMEN con el borrador del «Protocolo HRU de tamizaje y vigilancia endoscópica». Los plazos que tiene que validar el Servicio no se tocaron.
+- **Pólipo sin resecar o solo biopsiado:** colonoscopía para sacarlo dentro de los 3 meses. **Resección incompleta o dudosa:** control del sitio a los 3-6 meses. Antes daba el plazo de la tabla (hasta 10 años). Un hiperplásico de menos de 10 mm no cambia nada. Los 3 meses son criterio de LUMEN (la guía solo dice que su tabla no vale).
+- **Lynch y poliposis:** casillero nuevo en «Paciente» (VCC). Lynch, cada 2 años; poliposis, 1 a 2 años (ESGE 2019); con mala preparación, repetir en 3 meses. Si los antecedentes o la indicación lo nombran, hay que contestar para firmar.
+- **Anastomosis:** pregunta por qué se operó. Si fue por cáncer: al año, a los 4 y a los 9 años de la cirugía, y después cada 5.
+- **Kimura C3** cuenta como atrofia extensa: 3 años. **Extensa con familiar de 1.er grado con cáncer gástrico:** 1 a 2 años (MAPS III 2025).
+- **Tabla USMSTF con colitis, proctitis o Crohn:** ya no agrega un control a 10 años. Con familiar con cáncer de colon queda en 5 años en las dos tablas.
+- **10 o más adenomas:** sigue en 1 año, pero ahora dice que ese plazo es de la USMSTF; la ESGE pide consulta genética.
+- Lo firmado antes no cambia: al firmar se guarda la versión del motor (`firmado.motor`) y lo que no la tiene usa las reglas anteriores. Prueba: `pruebas/prueba-plazos-0325.js`.
+
 ## 0.3.24 (24-12-2026) · el QR abre con el DNI correcto y «hallazgo importante» sin falsas alarmas
 - El DNI se compara solo por sus números (`LUMEN_ENTREGA.num`): puntos, espacios o «DNI» adelante ya no cambian la llave. METRIA usa la misma función (`numDoc`).
 - Si se corrige el DNI o la fecha con «Modificar informe», el mismo QR impreso pasa a abrir con el dato nuevo. El QR de otra persona no se toca.

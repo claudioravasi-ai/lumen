@@ -107,7 +107,7 @@ var LUMEN_PDF = (function () {
     var p = e.paciente, vcc = e.tipo === 'vcc', ms = [];
     if (ev.criterio) return proximaCriterio(e, ev);
     hs.forEach(function (h) { if (h.meses && h.tipo !== 'polipo') ms.push({ m: h.meses, t: vcc ? 'Colonoscopía de control' : 'Videoendoscopía digestiva alta de control', s: h.seguimiento }); });
-    if (ev.vigilancia && ev.vigilancia.meses) ms.push({ m: ev.vigilancia.meses, t: vcc ? (ev.vigilancia.clave === 'Preparación inadecuada' || ev.vigilancia.clave === 'Estudio incompleto' ? 'Repetir la colonoscopía' : 'Colonoscopía de vigilancia') : 'Control', s: ev.vigilancia.texto, prov: ev.vigilancia.provisorio, mot: ev.vigilancia.motivo });
+    if (ev.vigilancia && ev.vigilancia.meses) ms.push({ m: ev.vigilancia.meses, t: ev.vigilancia.que ? ev.vigilancia.que : vcc ? (ev.vigilancia.clave === 'Preparación inadecuada' || ev.vigilancia.clave === 'Estudio incompleto' ? 'Repetir la colonoscopía' : 'Colonoscopía de vigilancia') : 'Control', s: ev.vigilancia.texto, prov: ev.vigilancia.provisorio, mot: ev.vigilancia.motivo });
     var vistos = {}; ms = ms.sort(function (a, b) { return a.m - b.m; }).filter(function (x) { if (vistos[x.m]) return false; vistos[x.m] = 1; return true; });
     var pat = ev.frascos.length ? 'Antes: traer el resultado de anatomía patológica a la consulta.' : '';
     if (!ms.length) return '<div class="prox sin"><div><div class="k">Próxima endoscopía</div><div class="v" style="font-size:12.5px">Sin endoscopía de control programada por estos hallazgos</div>' + (pat ? '<div class="s">' + pat + '</div>' : '') + '</div></div>';

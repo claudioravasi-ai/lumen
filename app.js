@@ -158,6 +158,8 @@
   function getP(path) { return path.split('.').reduce(function (o, k) { return o == null ? undefined : o[k]; }, S.est); }
   function setP(path, v) { var ks = path.split('.'), o = S.est; for (var i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = v; }
 
+  /* los antecedentes o la indicación nombran Lynch o poliposis y todavía no se marcó: se avisa mientras se escribe */
+  function faltaHered() { return !!L.pistaHereditaria(S.est) && !S.est.paciente.hered; }
   function edadDe(nac, fecha) { if (!nac) return ''; var a = new Date(nac + 'T12:00:00'), b = new Date((fecha || hoy()) + 'T12:00:00'); var e = b.getFullYear() - a.getFullYear(); if (b.getMonth() < a.getMonth() || (b.getMonth() === a.getMonth() && b.getDate() < a.getDate())) e--; return e >= 0 && e < 130 ? e : ''; }
 
   function edPaciente() {
@@ -173,7 +175,8 @@
       '<div class="ancho prev-wrap" id="prevCaja" style="grid-column:1/-1">' + htmlPrevPaciente() + '</div>' +
       campo('Antecedentes relevantes', '<textarea data-k="paciente.antecedentes">' + esc(p.antecedentes || '') + '</textarea>', { ancho: 1 }) +
       campo('Anticoagulantes / antiagregantes', chipsK('paciente.antiag', p.antiag, [['no', 'No'], ['si', 'Sí']])) +
-      (vcc ? campo('Familiar 1.er grado con cáncer colorrectal', chipsK('paciente.famCCR', p.famCCR, [['no', 'No'], ['si', 'Sí']])) : '') +
+      (vcc ? campo('Familiar 1.er grado con cáncer colorrectal', chipsK('paciente.famCCR', p.famCCR, [['no', 'No'], ['si', 'Sí']])) +
+        campo('Síndrome hereditario de colon', chipsK('paciente.hered', p.hered, [['no', 'No'], ['lynch', 'Lynch'], ['polip', 'Poliposis (familiar o MUTYH)']]) + '<p class="meta" id="pistaHered" style="margin:6px 0 0;font-size:13px"' + (faltaHered() ? '' : ' hidden') + '><b>Falta marcar:</b> los antecedentes o la indicación nombran un síndrome hereditario. Marcá cuál es, o «No»: cambia la fecha del control.</p>', { ancho: 1 }) : '') +
       '</div><div class="sec">Procedimiento</div><div class="grilla">' +
       campo('Fecha', inp('paciente.fecha', p.fecha, 'date'), { req: 1, falta: f('fecha') }) +
       campo('Hora de inicio', inp('paciente.hIni', p.hIni, 'time')) +
@@ -270,6 +273,7 @@
     cu_ext: 'Extensión de Montreal: E1 solo recto, E2 hasta el ángulo esplénico, E3 más allá. Describe todo el cuadro: se carga una sola vez.',
     cu_anios: 'Años desde el comienzo de los síntomas. Con 8 años o más y colitis más allá del recto empieza la vigilancia de displasia (ECCO). Se carga una sola vez.',
     cu_bx: 'Biopsias de este segmento (actividad o displasia). Van en un frasco por segmento, numerado por la app.',
+    anastomosis_motivo: 'Si la cirugía fue por cáncer, el próximo control se cuenta desde la cirugía: al año, a los 4 y a los 9 años; después cada 5 (USMSTF 2016, ESGE/ESDO 2019).',
     crohn_post: 'Si tiene resección ileocecal previa (anastomosis ileocólica). En ese caso se usa el puntaje de Rutgeerts en el íleon neoterminal. Se carga una sola vez.',
     crohn_rut: 'Rutgeerts: recurrencia en el íleon neoterminal tras la cirugía. i0 sin lesiones, i1 hasta 5 aftas, i2a lesiones en la anastomosis, i2b más de 5 aftas, i3 ileítis difusa, i4 úlceras grandes, nódulos o estenosis. Desde i2b se considera recurrencia.',
     crohn_ulc: 'Úlceras en este segmento: aftoides (chicas, superficiales) o grandes / profundas.',
@@ -357,6 +361,7 @@
     if (L.esUnaVez(h.tipo, c.k) && L.duenoCampo(S.est, c.k, h.tipo) !== h.id) return ''; /* va en el renglón «se marcan una sola vez» */
     if (h.tipo === 'ulcera' && (c.k === 'bxn' || c.k === 'sosp') && L.ESTOMAGO.indexOf(h.seg) < 0) return ''; /* la BSG 2026 habla de la úlcera gástrica */
     if (h.tipo === 'ulcera' && c.k === 'bxn' && h.d.bx !== 'si') return '';
+    if (!L.campoCorresponde(h, c.k)) return '';
     var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), fa = c.req && vacio;
     var inner;
     if (c.t === 'chips') inner = '<div class="chips">' + c.ops.map(function (o) { return '<button type="button" class="chip' + (String(v) === String(o[0]) ? ' on' : '') + (c.k === 'paris' && PARIS_SVG[o[0]] ? ' chip-paris' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-v="' + esc(o[0]) + '">' + (c.k === 'paris' && PARIS_SVG[o[0]] ? PARIS_SVG[o[0]] : '') + esc(o[1]) + '</button>'; }).join('') + '</div>';
@@ -408,7 +413,7 @@
       h += '</div>';
     });
     var tipos = L.tiposPara(S.est.tipo, s.id);
-    h += '<div class="sec">' + (hs.length ? 'Agregar otro hallazgo' : 'Agregar hallazgo') + '</div><button type="button" class="bq-abrir" data-buscar="1"><span aria-hidden="true">⌕</span> Buscar hallazgo o estación <kbd>' + TECLA_K + '</kbd></button><div class="catalogo">' + tipos.map(function (k) { var t = L.TIPOS[k]; return '<button data-add="' + k + '">' + esc(t.n) + (t.simple ? '<small>Un toque</small>' : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="sec">' + (hs.length ? 'Agregar otro hallazgo' : 'Agregar hallazgo') + '</div><button type="button" class="bq-abrir" data-buscar="1"><span aria-hidden="true">⌕</span> Buscar hallazgo o estación <kbd>' + TECLA_K + '</kbd></button><div class="catalogo">' + tipos.map(function (k) { var t = L.TIPOS[k]; return '<button data-add="' + k + '">' + esc(t.n) + (t.simple && k !== 'anastomosis' ? '<small>Un toque</small>' : '') + '</button>'; }).join('') + '</div>';
     var sig = segs[idx + 1];
     h += '<p style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' + (idx > 0 ? '<button class="btn" data-irseg="' + segs[idx - 1].id + '">← ' + esc(segs[idx - 1].c) + '</button>' : '') + (sig ? '<button class="btn prim" data-irseg="' + sig.id + '" data-marcar="' + (hs.length ? '' : s.id) + '">' + (hs.length || normal ? 'Seguir: ' : 'Normal y seguir: ') + esc(sig.c) + ' →</button>' : '<button class="btn prim" data-ir="cierre" data-marcar="' + (hs.length ? '' : s.id) + '">Terminar recorrido →</button>') + '</p>' +
       '<p class="atajos-pista">Con el teclado: <kbd>N</kbd> ' + (hs.length || normal ? 'seguir' : 'normal y seguir') + ' · <kbd>←</kbd> <kbd>→</kbd> estaciones' + (S.est.tipo === 'eda' && s.id === 'cardias' ? ' · <kbd>1</kbd>–<kbd>4</kbd> Hill' : '') + ' · <kbd>' + TECLA_K + '</kbd> buscar <button type="button" class="btn chico" data-atajos="1">Ver atajos</button></p>';
@@ -1481,7 +1486,7 @@
       if (S.est.modificacion) { S.est.modificacion.cuando = Date.now(); S.est.modificacion.por = quien(); }
       LUMEN_FIRMA.huella(S.est).then(function (h) {
         var c = S.est.cierre, cod = LUMEN_FIRMA.codigo(h), firmado0 = S.est;
-        S.est.firmado = { cuando: Date.now(), advertencias: errs.length, codigo: cod, huella: h, matricula: c.matricula || '', especialidad: c.especialidad || '', nombre: S.est.paciente.endoscopista || '' }; var yo = perfil(); if (yo) { S.est.firmado.usuario = yo.email; S.est.firmado.uid = yo.uid; }
+        S.est.firmado = { cuando: Date.now(), motor: L.VERSION, advertencias: errs.length, codigo: cod, huella: h, matricula: c.matricula || '', especialidad: c.especialidad || '', nombre: S.est.paciente.endoscopista || '' }; var yo = perfil(); if (yo) { S.est.firmado.usuario = yo.email; S.est.firmado.uid = yo.uid; }
         escribir(CLAVE, S.est); guardarEnLista(); refrescar();
         LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : ''), quienAud()).then(function () { return nubeSync(); }).then(function () { entregarSiHayQR(firmado0); });
         S.firmando = false;
@@ -1622,6 +1627,7 @@
     var t = e.target, d = t.dataset;
     if (d.k) {
       setP(d.k, t.value);
+      if ($('#pistaHered')) $('#pistaHered').hidden = !faltaHered();
       if (d.k === 'paciente.nac' || (d.k === 'paciente.fecha' && S.est.paciente.nac)) { var ed = edadDe(S.est.paciente.nac, S.est.paciente.fecha); if (ed !== '') { S.est.paciente.edad = ed; var ei = $('[data-k="paciente.edad"]'); if (ei) ei.value = ed; } }
       if ((d.k === 'paciente.hIni' || d.k === 'paciente.hFin') && S.est.paciente.hIni && S.est.paciente.hFin && S.est.tipo === 'eda') { var a = S.est.paciente.hIni.split(':'), b = S.est.paciente.hFin.split(':'), m = (+b[0] * 60 + +b[1]) - (+a[0] * 60 + +a[1]); if (m > 0) S.est.calidad.tiempo = m; }
       if (d.k === 'cierre.institucion') { AJ.institucion = t.value; escribir(CLAVE_AJ, AJ); }
