@@ -22,6 +22,23 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.27 (25-12-2026) · orden de histopatología, parche gástrico y anticoagulados
+- **Orden de histopatología** (`orden.js`): una por estudio (VEDA, VCC, rectosigmoidoscopía) con todas las muestras marcadas, el mismo número de frasco que el informe, lo que se vio en cada sitio y qué se pide informar según el tipo (Sydney con OLGA / OLGIM, pólipos, piezas de resección, Barrett, colitis, celiaquía, etc.). Botón en «4 · Cierre» y en la vista «Médico»; apagado si no hay muestras. Se revisa e imprime a mano: no se manda sola. Mientras el informe no esté firmado dice «Borrador», y avisa si hay hallazgos sin completar.
+- **Biopsia tomada** (Sí / No y cantidad) en los hallazgos que no lo tenían, y «Biopsias de mucosa de aspecto normal» para cualquier región (por ejemplo colitis microscópica).
+- **Parche gástrico** (mucosa gástrica ectópica): benigno, con foto, sin biopsia de rutina ni control (BSG/AUGIS 2017, ESGE 2020). Pide biopsia dirigida solo si hay una zona irregular.
+- **Anticoagulados y antiagregados** (BSG/ESGE 2021; donde difiere, ACG/CAG 2022): en «1 · Paciente» se marca qué toma, si lo suspendió, el riesgo de trombosis y el RIN; la app muestra la conducta para biopsias y para resecciones, y avisa en el hallazgo y en la segunda mirada. Orientativo: suspender o seguir se decide con quien indicó la medicación. El resumen para la IA lo incluye, sin datos personales.
+- **Barra superior**: todos los botones secundarios más chicos en cualquier tamaño de pantalla.
+- Los informes firmados antes no cambian.
+
+## 0.3.26 (25-12-2026) · adjuntar el PDF de E-BA y los tres sectores siempre a la vista
+- **Adjuntar E-BA:** en «4 · Cierre» de la VEDA se elige el PDF del protocolo de Barrett. Lo acepta solo si es de E-BA y el DNI coincide con el del estudio (la orden de histopatología no se adjunta). Si después se cambia el DNI, no deja firmar hasta corregirlo.
+- Las hojas salen al final del PDF completo y del PDF del médico, **no** en la hoja simple del paciente. Se guardan junto a las fotos (hasta 8 hojas) y entran en la huella de la firma: cambiar una hoja rompe la firma.
+- Entrega por QR: un informe con adjunto queda «En espera» hasta que el médico toque «Lo revisé: puede verlo».
+- **Tablet y computadora:** recorrido, carga e informe siempre visibles, también con la tablet parada (desde 700 px de ancho). En el celular va uno por vez, con los botones de abajo.
+- **Barra superior:** «Ejemplos», «Guardados» y «Segunda mirada IA» más chicos. La barra ya no tapa las columnas al deslizar.
+- **Lectura y dedo:** grises, rótulos y botones verdes con más contraste; botones de 44 px en celular y tablet.
+- Lo firmado antes conserva su huella. Sin cambios de reglas de Firebase.
+
 ## 0.3.25 (24-12-2026) · seis plazos corregidos
 Salió de comparar LUMEN con el borrador del «Protocolo HRU de tamizaje y vigilancia endoscópica». Los plazos que tiene que validar el Servicio no se tocaron.
 - **Pólipo sin resecar o solo biopsiado:** colonoscopía para sacarlo dentro de los 3 meses. **Resección incompleta o dudosa:** control del sitio a los 3-6 meses. Antes daba el plazo de la tabla (hasta 10 años). Un hiperplásico de menos de 10 mm no cambia nada. Los 3 meses son criterio de LUMEN (la guía solo dice que su tabla no vale).

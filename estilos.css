@@ -1,6 +1,6 @@
 /* LUMEN · diseño «línea del recorrido» */
 :root {
-  --tinta: #0d1b26; --tinta2: #3b4b59; --gris: #8796a3; --linea: #dfe6ec; --fondo: #f3f6f8; --papel: #fff;
+  --tinta: #0d1b26; --tinta2: #3b4b59; --gris: #5c6b78; --linea: #dfe6ec; --fondo: #f3f6f8; --papel: #fff;
   --noche: #0b1f2a; --noche2: #12303f; --cian: #18b6a8; --cian2: #0e8f84; --coral: #f4705a;
   --n0: #12a679; --n1: #d9a800; --n2: #f07a1a; --n3: #e0244e; --sin: #b9c4cd;
   --r: 14px; --sombra: 0 1px 2px rgba(13, 27, 38, .06), 0 6px 24px rgba(13, 27, 38, .07);
@@ -42,7 +42,7 @@ button { cursor: pointer; }
 .panel > header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 8px; }
 .panel > header h2 { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--tinta2); }
 .panel .cuerpo { padding: 6px 16px 16px; }
-.pegado { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; }
+.pegado { position: sticky; top: calc(var(--barra, 64px) + 12px); max-height: calc(100vh - var(--barra, 64px) - 28px); overflow: auto; }
 
 /* ---- la línea ---- */
 .linea { position: relative; margin: 4px 0 8px; padding-left: 4px; }
@@ -70,11 +70,11 @@ button { cursor: pointer; }
 .campo { display: flex; flex-direction: column; gap: 4px; }
 .campo.ancho { grid-column: 1 / -1; }
 .campo > span { font-size: 12px; font-weight: 600; color: var(--tinta2); }
-.campo > span i { color: var(--coral); font-style: normal; }
+.campo > span i { color: #c23f28; font-style: normal; }
 .campo input, .campo select, .campo textarea { border: 1px solid var(--linea); border-radius: 9px; padding: 8px 10px; background: #fbfcfd; width: 100%; }
 .campo textarea { min-height: 70px; resize: vertical; }
 .campo input:focus, .campo select:focus, .campo textarea:focus { outline: 2px solid rgba(24, 182, 168, .35); border-color: var(--cian); }
-.campo.falta > span { color: var(--coral); }
+.campo.falta > span { color: #c23f28; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { border: 1px solid var(--linea); background: #fbfcfd; border-radius: 999px; padding: 6px 11px; font-size: 13px; font-weight: 500; }
 .chip.on { background: var(--noche); border-color: var(--noche); color: #fff; }
@@ -97,7 +97,7 @@ body.noche .interr button[data-nocan].on { background: #66737e; border-color: #6
 .tarjeta header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .tarjeta header b { flex: 1; }
 .tarjeta .campo { margin-bottom: 10px; }
-.falta-aviso { font-size: 12px; color: var(--coral); margin-top: 4px; }
+.falta-aviso { font-size: 12px; color: #c23f28; margin-top: 4px; }
 .catalogo { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0; }
 .catalogo button { border: 1px dashed #bcd0d6; background: #f8fbfc; border-radius: 10px; padding: 10px; text-align: left; font-size: 13px; font-weight: 600; }
 .catalogo button:hover { border-style: solid; border-color: var(--cian); background: #eefaf8; }
@@ -205,14 +205,34 @@ details.tabla table { margin-bottom: 10px; }
 @media (max-width: 1180px) and (min-width: 981px) {
   .app { grid-template-columns: 220px minmax(330px, 1fr) minmax(340px, 1fr); gap: 12px; padding: 12px; }
 }
-@media (max-width: 980px) {
-  .app { grid-template-columns: 260px 1fr; }
-  .col-informe { grid-column: 1 / -1; }
-  .pegado { position: static; max-height: none; }
+/* pedido de Claudio (25-12): los tres sectores siempre a la vista también en la tablet parada; de a uno, solo en el celular */
+@media screen and (max-width: 980px) and (min-width: 700px) {
+  .app { grid-template-columns: 146px minmax(0, 1fr) minmax(0, 1.08fr); gap: 8px; padding: 8px; }
+  .app > section { min-width: 0; }
+  .app .panel > header { flex-wrap: wrap; padding: 12px 8px 4px; }
+  .app .panel .cuerpo { padding: 6px 10px 14px; }
+  .app .col-linea .cuerpo { padding: 2px 4px 10px; }
+  .linea { padding-left: 0; }
+  .grupo { margin-left: 38px; letter-spacing: .04em; }
+  .est { gap: 7px; padding: 7px 2px; }
+  .est::before { left: 11px; }
+  .est .punto { width: 27px; height: 27px; }
+  .est .nom { font-size: 13px; }
+  .est .nom, .est .sub { overflow-wrap: anywhere; }
+  .app .pestanas { flex-wrap: wrap; }
+  .app .pestanas button { flex: 1 1 40%; min-width: 0; }
+  .grilla, .catalogo, .boston, .seda-niv, .sm-caja, .ctrl { grid-template-columns: minmax(0, 1fr); }
+  .ia-busca { flex-direction: column; }
+  .campo input, .campo select, .campo textarea { min-width: 0; max-width: 100%; }
+  .app .entrega { flex-wrap: wrap; } .app .entrega > div { flex: 1 1 120px; } .app .entrega .btn { flex: 1 1 100%; }
+  .app .seg-inf button { padding-left: 1px; padding-right: 1px; } .app .chip { white-space: normal; overflow-wrap: anywhere; }
 }
-@media (max-width: 760px) {
+/* pantalla muy baja (celular acostado): las columnas se deslizan con la página */
+@media (max-height: 480px) { .barra { position: relative; } .pegado { position: static; max-height: none; } }
+@media (max-width: 699px) {
+  .pegado { position: static; max-height: none; }
   .app { grid-template-columns: 1fr; padding: 10px 10px 84px; gap: 10px; }
-  .barra { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
+  .barra { flex-wrap: wrap; padding: 8px 10px; gap: 14px 8px; }
   .barra .esp { display: none; }
   .firmar .txt { display: none; }
   .app > section { display: none; }
@@ -384,8 +404,8 @@ details.tabla table { margin-bottom: 10px; }
 .seg-inf button span.dos { white-space: normal; line-height: 1.1; text-align: center; }
 
 /* celulares chicos (320-360 px): nada se sale a lo ancho */
+@media (max-width: 699px) { .app { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
-  .app { grid-template-columns: minmax(0, 1fr); }
   .app > section, #editor, .grilla > *, .campo { min-width: 0; }
   .grilla { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .campo input, .campo select, .campo textarea { min-width: 0; max-width: 100%; }
@@ -446,7 +466,7 @@ body.noche .sello.ok { background: #0b3326; color: #a7f3d0; }
 body.noche .futuro { border-color: #4b5d6b; }
 body.noche .futuro-t, body.noche .futuro > p { color: #c7d4dd; }
 body.noche .ayuda { color: var(--tinta2); }
-body.noche .hoja { --tinta: #0d1b26; --tinta2: #3b4b59; --gris: #8796a3; --linea: #dfe6ec; --fondo: #f3f6f8; --papel: #fff; background: #fff; color: var(--tinta); filter: brightness(.86); border-radius: 10px; }
+body.noche .hoja { --tinta: #0d1b26; --tinta2: #3b4b59; --gris: #5c6b78; --linea: #dfe6ec; --fondo: #f3f6f8; --papel: #fff; background: #fff; color: var(--tinta); filter: brightness(.86); border-radius: 10px; }
 body.noche .hoja .tarjeta, body.noche .hoja .pac-card, body.noche .hoja .proximo .cal { background: #fff; }
 body.noche .hoja .proximo { background: #eefaf8; }
 body.noche .hoja .sello { background: #fff4e5; color: #9a5300; }
@@ -722,3 +742,45 @@ body.noche .tx-c textarea { background: rgba(255, 255, 255, .05); }
 .tq-porque { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; } .tq-porque li { font-size: 14px; line-height: 1.45; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--n3) 9%, transparent); overflow-wrap: anywhere; }
 .tq-porque small { display: block; font-size: 12px; color: var(--tinta2); } .tq-porque mark { background: none; color: inherit; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; }
 .tq .btn.tq-hablar.suave { background: transparent; border-color: var(--n3); color: var(--tinta); }
+
+/* PDF de E-BA adjunto */
+.adj{display:flex;gap:14px;align-items:center;border:1px solid var(--linea);border-radius:14px;padding:12px}.adj.mal{border-color:var(--n3)}.adj img{width:92px;border:1px solid var(--linea);border-radius:6px;background:#fff}.adj>div{min-width:0}.adj p{margin:4px 0 8px}.adj b{overflow-wrap:anywhere}
+
+/* Ejemplos, Guardados y Segunda mirada IA más chicos en la barra (Claudio, 25-12-2026).
+   En celular y tablet se ven chicos, pero la zona que responde al dedo sigue midiendo 44 px de alto. */
+/* barra de arriba: todos los botones secundarios a 28 px en cualquier pantalla; la zona que toca el dedo sigue siendo grande (25-12-2026) */
+#bEjemplos, #bGuardados, #bIA, #bNuevo, #bImportar, #bNube, #bNoche { position: relative; min-height: 28px; padding: 3px 8px; font-size: 12px; line-height: 1.2; border-radius: 8px; }
+#bNube { padding: 1px 7px; } #bNube .yo { width: 20px; height: 20px; font-size: 11.5px; } #bImportar svg { width: 13px; height: 13px; }
+.par-nuevo { overflow: visible; border-radius: 9px; } #bNuevo, #bImportar { min-height: 26px; } #bNuevo { border-radius: 8px 0 0 8px; } #bImportar { border-radius: 0 8px 8px 0; }
+@media (max-width: 900px), (pointer: coarse) { .barra { row-gap: 14px; } #bEjemplos::after, #bGuardados::after, #bIA::after, #bNuevo::after, #bImportar::after, #bNube::after, #bNoche::after { content: ""; position: absolute; top: -7px; right: -2px; bottom: -7px; left: -2px; } }
+
+/* al dedo: todos los botones de la app llegan a 44 px en celular, tablet y pantallas táctiles (25-12-2026) */
+body.noche .campo > span i, body.noche .campo.falta > span, body.noche .falta-aviso { color: #ff9a86; }
+@media screen and (max-width: 900px), screen and (pointer: coarse) {
+  .btn, .pie .btn { min-height: 44px; }
+  .tipo button, #tipo button { min-height: 40px; }
+  #tipo button, .q-ayuda { position: relative; }
+  #tipo button::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }
+  .q-ayuda::after { content: ""; position: absolute; top: -9px; bottom: -9px; left: -9px; right: -9px; }
+  .fotos { grid-template-columns: 1fr 1fr; }
+  .barra #bNuevo, .barra #bImportar { min-height: 26px; } .barra #bEjemplos, .barra #bGuardados, .barra #bIA, .barra #bNube, .barra #bNoche { min-height: 28px; }
+}
+@media screen and (max-width: 980px) { .seg-inf { margin-left: 4px; margin-right: 4px; padding: 3px; } .seg-inf button { padding-left: 0; padding-right: 0; } .seg-inf button span { font-size: 12px; letter-spacing: -.02em; } }
+.interr button.on, body.noche .interr button.on { background: #0b7a59; border-color: #0b7a59; }
+.interr button[data-nocan].on, body.noche .interr button[data-nocan].on { background: #5f6c77; border-color: #5f6c77; }
+/* modo noche: textos que no se leían */
+body.noche .lista-guardados .btn.prim { background: var(--cian); border-color: var(--cian); color: #04211e; }
+body.noche .ia-busca textarea { color: #e3ecf1; }
+.sa-est { color: color-mix(in srgb, var(--c) 60%, #000); }
+body.noche .btn.peligro { color: #ff8fa3; }
+.proximo .cal b { background: #c23f28; }
+.alert .ic { text-shadow: 0 0 2px rgba(0, 0, 0, .55); }
+.toast { pointer-events: none; }
+
+/* 0.3.27 · conducta con anticoagulantes y antiagregantes */
+.caja-at { background: #fff6e6; border: 1px solid #f0d9ae; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: #3a2c00; }
+.caja-at p { margin: 0 0 8px; } .caja-at .meta { color: #5c4a1c; margin: 8px 0 0; } .caja-at summary { cursor: pointer; font-weight: 700; padding: 10px 0; min-height: 44px; }
+body.noche .caja-at { background: #2a2413; border-color: #5b4a20; color: #f6e9c8; } body.noche .caja-at .meta { color: #dcc994; }
+/* los botones de abajo del celular, cómodos para el dedo; «Paciente» entero en la tablet parada */
+.navmov button { min-height: 44px; }
+@media screen and (min-width: 700px) and (max-width: 767px) { .seg-inf button span { font-size: 12px; letter-spacing: -.05em; overflow: visible; } }

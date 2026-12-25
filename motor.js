@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.25';
+  var VERSION = '0.3.27';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -220,13 +220,87 @@ var LUMEN = (function () {
     { k: 'ctrl', l: '¿Qué control de la cirugía es este?', t: 'chips', req: 1, ops: [['0', 'Todavía no cumplió el año'], ['1', 'El del año'], ['4', 'El de los 4 años'], ['9', 'El de los 9 años o posterior']] },
     { k: 'mesesq', l: 'Tiempo desde la cirugía', t: 'num', u: 'meses', req: 1 }].concat(TIPOS.anastomosis.campos);
 
+  /* 0.3.27 · parche gástrico: benigno, sin biopsia ni vigilancia de rutina (BSG/AUGIS 2017, ESGE 2020). La biopsia se pide solo si hay algo irregular. */
+  TIPOS.parche_g = { e: 'eda', n: 'Parche gástrico (mucosa gástrica ectópica)', ic: '•', segs: ['esof_sup'],
+    campos: [
+      { k: 'mm', l: 'Tamaño mayor', t: 'num', u: 'mm' },
+      { k: 'irreg', l: '¿Hay algo irregular en el parche?', t: 'chips', req: 1, ops: [['no', 'No, es típico'], ['si', 'Sí: nódulo, úlcera, depresión o patrón irregular']] }] };
+  /* biopsias de una zona que se ve normal: con qué pregunta se mandan */
+  TIPOS.bx_normal = { e: 'ambos', n: 'Biopsias de mucosa de aspecto normal', ic: '•', segs: null,
+    campos: [
+      { k: 'motivo', l: '¿Qué se busca?', t: 'chips', req: 1, ops: [['micro', 'Diarrea crónica: colitis microscópica'], ['celiaca', 'Enfermedad celíaca'], ['eoe', 'Esofagitis eosinofílica'], ['hp', 'H. pylori / gastritis'], ['eii', 'Enfermedad inflamatoria intestinal'], ['displasia', 'Displasia'], ['otro', 'Otro motivo']] },
+      { k: 'motivoTxt', l: 'Motivo', t: 'texto', req: 1 },
+      { k: 'bxgn', l: 'Fragmentos tomados', t: 'num', u: 'cantidad' }] };
+  /* hallazgos que no tenían dónde anotar la muestra: «Biopsia tomada» optativa */
+  var BXG = ['parche_g', 'candida', 'herpes', 'schatzki', 'acalasia', 'cuerpo_ext', 'subepitelial', 'portal', 'deformidad', 'lipoma', 'proctitis_rad', 'anastomosis', 'estenosis_e', 'crohn', 'otro'];
+  BXG.forEach(function (k) { TIPOS[k].campos = TIPOS[k].campos.concat([{ k: 'bxg', l: 'Biopsia tomada', t: 'chips', ops: SN }, { k: 'bxgn', l: 'Fragmentos tomados', t: 'num', u: 'cantidad' }]); });
+  /* ---------- pacientes anticoagulados o antiagregados (pedido de Claudio, 25-12-2026) ----------
+     Fuente: BSG/ESGE 2021 (Gut 2021;70:1611, doi 10.1136/gutjnl-2021-325184), texto completo leído. Donde difiere, ACG/CAG 2022 (doi 10.14309/ajg.0000000000001627).
+     Biopsia = riesgo bajo. Polipectomía, EMR, ESD, dilatación y ligadura = riesgo alto. La app orienta: suspender o seguir lo decide el médico con quien lo indicó. */
+  var ANTIT = [['asp', 'Aspirina'], ['p2y', 'Clopidogrel, prasugrel o ticagrelor'], ['avk', 'Acenocumarol o warfarina'], ['doac', 'Apixabán, rivaroxabán o edoxabán'], ['dabi', 'Dabigatrán'], ['otro', 'Heparina u otro']];
+  var GUIA_AT = 'BSG/ESGE 2021';
+  function toma(p, k) { return (p.antit || []).indexOf(k) >= 0; }
+  function pautaAT(p, alto) {
+    var o = [], tr = p.antitRiesgo === 'si', no = p.antitRiesgo === 'no';
+    if (toma(p, 'asp')) o.push('Aspirina: seguir, no suspender.');
+    if (toma(p, 'p2y')) o.push(!alto ? 'Clopidogrel, prasugrel o ticagrelor: seguir, solos o con aspirina.'
+      : tr ? 'Clopidogrel, prasugrel o ticagrelor: riesgo alto de trombosis, no suspender sin hablar con cardiología.'
+      : 'Clopidogrel, prasugrel o ticagrelor: última toma 7 días antes' + (no ? '' : ' si el riesgo de trombosis es bajo; si es alto, hablar antes con cardiología') + '. Si toma también aspirina, la aspirina sigue. Con clopidogrel solo y pólipo menor de 10 mm, se puede considerar asa fría sin suspender.');
+    if (toma(p, 'avk')) o.push(!alto ? 'Acenocumarol o warfarina: seguir, con RIN dentro del rango buscado en la semana previa. Si el RIN pasa de 5, postergar.'
+      : 'Acenocumarol o warfarina: suspender antes (warfarina, 5 días) y confirmar RIN menor de 1,5.' + (no ? '' : ' Con riesgo alto de trombosis, puente con heparina según BSG/ESGE; ACG/CAG 2022 lo reserva para válvula mecánica: definir con cardiología.'));
+    if (toma(p, 'doac')) o.push('Apixabán, rivaroxabán o edoxabán: ' + (alto ? 'última toma 3 días antes.' : 'no tomar la dosis de la mañana del estudio.'));
+    if (toma(p, 'dabi')) o.push('Dabigatrán: ' + (alto ? 'última toma 3 días antes; 5 días si el clearance de creatinina es de 30 a 50 ml/min.' : 'no tomar la dosis de la mañana del estudio.'));
+    if (toma(p, 'otro')) o.push('Heparina u otro: definir con quien lo indicó.');
+    return o;
+  }
+  /* para el casillero del paciente: qué hacer antes de empezar */
+  function antitromboticos(est) {
+    var p = (est && est.paciente) || {}; if (p.antiag !== 'si') return null;
+    return { elegido: !!(p.antit || []).length, bx: pautaAT(p, false), alto: pautaAT(p, true), urgente: p.urgente === 'si', rin: toma(p, 'avk') ? num(p.rin) : null };
+  }
+  /* qué se hizo en este hallazgo: 'alto', 'bx' o nada */
+  function sangradoDe(h, r) {
+    var d = h.d || {}, t = h.tipo;
+    if (t === 'polipo' && d.res && d.res !== 'no' && d.res !== 'bx') return 'alto';
+    if ((t === 'polipo_g') && ['pol', 'emr', 'esd'].indexOf(d.res) >= 0) return 'alto';
+    if ((t === 'estenosis_e' && d.dil === 'si') || (t === 'varices_e' && d.lig === 'si')) return 'alto';
+    return r.muestra ? 'bx' : '';
+  }
+  function avisarAntitromboticos(r, h, est) {
+    var p = est.paciente || {}; if (p.antiag !== 'si' || !reglas27(est)) return;
+    var k = sangradoDe(h, r); if (!k) return;
+    var alto = k === 'alto', que = alto ? 'Procedimiento de riesgo alto de sangrado' : 'Biopsia', rin = toma(p, 'avk') ? num(p.rin) : null;
+    if (!(p.antit || []).length) { alerta(r, 'warn', que + ' en paciente anticoagulado o antiagregado: marcá en «Paciente» qué toma, porque la conducta cambia según el medicamento.'); return; }
+    if (p.urgente === 'si') alerta(r, 'warn', que + ' en paciente anticoagulado o antiagregado, estudio urgente: no demorar la endoscopía para corregir la coagulación. Manejo y reinicio con cardiología o hematología (' + GUIA_AT + ').');
+    else {
+      var solaAsp = p.antit.length === 1 && toma(p, 'asp');
+      alerta(r, solaAsp ? 'info' : 'warn', que + ' en paciente anticoagulado o antiagregado (' + GUIA_AT + '). ' + pautaAT(p, alto).join(' '));
+      if (alto && p.antitSusp === 'no' && !solaAsp) alerta(r, 'warn', 'Figura que sigue tomando la medicación y se hizo un procedimiento de riesgo alto de sangrado: extremar la hemostasia y el control posterior.');
+      var sobraba = !alto && p.antitSusp === 'si' && !toma(p, 'doac') && !toma(p, 'dabi') && !toma(p, 'otro');
+      if (sobraba) alerta(r, 'info', 'Para una biopsia no hace falta suspender esta medicación (' + GUIA_AT + '): reiniciarla cuanto antes, si no hubo sangrado, y dejarlo escrito en «Indicaciones adicionales».');
+      if (rin !== null && (rin > 5 || (alto && rin >= 1.5))) alerta(r, 'warn', 'RIN ' + String(rin).replace('.', ',') + ': ' + (rin > 5 ? 'mayor de 5, la guía aconseja postergar el estudio programado.' : 'para un procedimiento de riesgo alto se busca menor de 1,5.'));
+    }
+    if (p.antitSusp === 'si' && p.urgente !== 'si' && !sobraba) alerta(r, 'info', 'Medicación suspendida: reiniciarla dentro de los 2 a 3 días, según el riesgo de sangrado y de trombosis. Dejalo escrito en «Indicaciones adicionales», con día y dosis.');
+    if (alto) alerta(r, 'info', 'Avisar al paciente que puede sangrar días después (hasta 1 a 2 semanas) y cuándo consultar.');
+  }
+  function sumarBiopsia(r, h) {
+    var d = h.d || {}; if (BXG.indexOf(h.tipo) < 0 || d.bxg !== 'si') return;
+    var n = num(d.bxgn), sg = segNombre(h.seg).toLowerCase(), que = h.tipo === 'otro' ? 'hallazgo' : TIPOS[h.tipo].n.replace(/ \(.*\)$/, '');
+    r.muestra = 'Biopsias de ' + (h.tipo === 'otro' ? sg : que.charAt(0).toLowerCase() + que.slice(1) + ', ' + sg).replace(/^enfermedad de crohn/, 'enfermedad de Crohn').replace(/anillo de schatzki/, 'anillo de Schatzki') + (n ? ' (' + n + ')' : '');
+    r.tecnico += ' Se toman biopsias' + (n ? ' (' + n + ')' : '') + '.';
+    r.alertas = r.alertas.filter(function (a) { return !/^(Tomar biopsias|Impacto alimentario|Estenosis de aspecto maligno)/.test(a.txt); }); /* el aviso ya se cumplió */
+  }
+
   /* Un informe firmado antes de la 0.3.25 conserva los plazos y textos con los que se firmó (al firmar se guarda la versión del motor). */
+  function reglas27(est) { var f = est && est.firmado; if (!f) return true; var v = String(f.motor || '0.0.0').split('.'); return +v[1] > 3 || (+v[1] === 3 && +v[2] >= 27); }
   function reglas25(est) { var f = est && est.firmado; return !f || !!f.motor; }
 
   /* Campos que dependen de otro: si no corresponden, no se muestran ni se piden */
   function campoCorresponde(h, k) {
-    if (h.tipo !== 'anastomosis') return true;
     var d = h.d || {};
+    if (k === 'bxgn') return h.tipo === 'bx_normal' || d.bxg === 'si';
+    if (k === 'motivoTxt') return d.motivo === 'otro';
+    if (h.tipo !== 'anastomosis') return true;
     return k === 'ctrl' ? d.motivo === 'ca' : k === 'mesesq' ? d.motivo === 'ca' && d.ctrl === '0' : true;
   }
 
@@ -362,7 +436,7 @@ var LUMEN = (function () {
     esofagitis: ['Esofagitis', 'inflamación del esófago, casi siempre por el reflujo'], barrett: ['Esófago de Barrett', 'cambio de la mucosa del final del esófago por el reflujo; se controla con endoscopías'],
     gastropatia: ['Gastritis', 'inflamación de la mucosa del estómago'], varices_e: ['Várices', 'venas dilatadas que aparecen cuando la presión del hígado está alta'], varices_g: ['Várices', 'venas dilatadas que aparecen cuando la presión del hígado está alta'],
     eoe: ['Esofagitis eosinofílica', 'inflamación del esófago de tipo alérgico'], celiaca: ['Celiaquía', 'el gluten daña la mucosa del duodeno'], mallory: ['Desgarro de Mallory-Weiss', 'pequeño desgarro por los vómitos que suele curar solo'],
-    estenosis_e: ['Estenosis', 'estrechez del esófago'], gave: ['Ectasia vascular antral', 'vasos dilatados en el estómago que pueden sangrar']
+    estenosis_e: ['Estenosis', 'estrechez del esófago'], gave: ['Ectasia vascular antral', 'vasos dilatados en el estómago que pueden sangrar'], parche_g: ['Parche gástrico', 'zona del esófago con mucosa como la del estómago, en general de nacimiento']
   };
   function glosario(est, frascos, hs) {
     var out = [], visto = {};
@@ -685,7 +759,7 @@ var LUMEN = (function () {
     return r;
   };
 
-  EV.polipo_g = function (d) {
+  EV.polipo_g = function (d, ctx) {
     var mm = num(d.mm), r = R({ refs: ['París', 'ESGE / BSG pólipos gástricos'] });
     var tipos = { fundico: 'de glándulas fúndicas', hiper: 'hiperplásico', adenoma: 'adenomatoso', otro: 'a filiar' };
     r.titulo = (num(d.n) > 1 ? d.n + ' pólipos gástricos' : 'Pólipo gástrico') + ' ' + tipos[d.imp] + ', ' + mm + ' mm';
@@ -708,7 +782,7 @@ var LUMEN = (function () {
       r.seguimiento = 'Control endoscópico al año de la resección y luego según hallazgos (ESGE).'; r.meses = 12;
       if (d.res === 'bx' || d.res === 'nada') alerta(r, 'warn', 'Adenoma gástrico no resecado: planificar resección completa.');
     } else { r.dx = 'Pólipo gástrico a filiar'; r.significa = 'Se define con la biopsia.'; r.seguimiento = 'Según histología.'; }
-    if (d.res && d.res !== 'nada') r.muestra = 'Pólipo gástrico (' + d.res + ')';
+    if (d.res && d.res !== 'nada') r.muestra = 'Pólipo gástrico (' + (reglas27(ctx && ctx.est) ? { bx: 'biopsia', pol: 'polipectomía', emr: 'mucosectomía (EMR)', esd: 'disección submucosa (ESD)' }[d.res] : d.res) + ')';
     return r;
   };
 
@@ -960,7 +1034,7 @@ var LUMEN = (function () {
     return r;
   };
 
-  EV.gave = function (d) {
+  EV.gave = function (d, ctx) {
     var r = R({ refs: ['GAVE'] }), PAT = { estriado: 'patrón estriado («estómago en sandía»)', difuso: 'patrón difuso (en panal)', nodular: 'patrón nodular' }, TR = { apc: 'argón plasma', lig: 'ligadura con bandas', rfa: 'radiofrecuencia' };
     var sangra = d.sangrado === 'anemia' || d.sangrado === 'activo';
     r.titulo = 'Ectasia vascular antral (GAVE), ' + PAT[d.patron];
@@ -977,6 +1051,7 @@ var LUMEN = (function () {
     if (d.contexto === 'cirrosis') alerta(r, 'info', 'Con cirrosis: diferenciar de la gastropatía hipertensiva portal (predomina en fondo y cuerpo, en mosaico). El GAVE no mejora con betabloqueantes ni con TIPS.');
     if (d.patron === 'nodular' && d.bx !== 'si') alerta(r, 'info', 'Patrón nodular: las biopsias ayudan a confirmarlo y a descartar otras lesiones.');
     r.diferencial = ['Gastropatía hipertensiva portal', 'Gastritis erosiva'];
+    if (d.bx === 'si' && reglas27(ctx && ctx.est)) r.muestra = 'Biopsias de ectasia vascular antral (GAVE)';
     return r;
   };
 
@@ -1010,6 +1085,31 @@ var LUMEN = (function () {
       return r;
     };
   });
+
+  EV.parche_g = function (d, ctx, seg) {
+    var r = R({ refs: ['BSG/AUGIS 2017 calidad en endoscopía alta', 'ESGE 2020 hallazgos sin vigilancia'] }), mm = num(d.mm), ir = d.irreg === 'si';
+    r.titulo = 'Parche gástrico en esófago superior'; r.nombre = 'Parche gástrico (mucosa gástrica ectópica)';
+    r.tecnico = 'Parche de mucosa gástrica ectópica en esófago superior' + (mm ? ', de ' + String(mm).replace('.', ',') + ' mm' : '') + (ir ? ', con una zona irregular (nódulo, úlcera, depresión o patrón irregular).' : ': área rosada salmón, plana, de bordes netos, sin zonas irregulares.');
+    r.dx = 'Parche gástrico (mucosa gástrica ectópica)' + (ir ? ' con zona irregular, a definir por histología' : '');
+    r.nivel = ir ? 2 : 0;
+    r.paciente = 'En la parte alta del esófago hay una pequeña zona con mucosa igual a la del estómago.';
+    r.significa = ir ? 'Suele ser algo de nacimiento y sin importancia, pero una parte se ve distinta y conviene analizarla.' : 'Es algo de nacimiento, frecuente, y casi nunca da problemas.';
+    r.seguimiento = ir ? (d.bxg === 'si' ? 'Según el resultado de la biopsia.' : 'Biopsia dirigida a la zona irregular.') : 'Sin control endoscópico (ESGE 2020).';
+    if (ir && d.bxg !== 'si') alerta(r, 'warn', 'Parche gástrico con zona irregular sin biopsia: tomar biopsias dirigidas a esa zona.');
+    if (!ir && d.bxg === 'si') alerta(r, 'info', 'Parche gástrico típico: no se biopsia de rutina (BSG/AUGIS 2017). Si la tomaste por otro motivo, está bien: la muestra ya figura en la orden.');
+    if (!((ctx && ctx.est && ctx.est.fotos) || []).length) alerta(r, 'info', 'Parche gástrico: conviene dejar una foto (BSG/AUGIS 2017).');
+    return r;
+  };
+
+  EV.bx_normal = function (d, ctx, seg) {
+    var n = num(d.bxgn), sg = segNombre(seg).toLowerCase(), M = { micro: 'colitis microscópica', celiaca: 'enfermedad celíaca', eoe: 'esofagitis eosinofílica', hp: 'H. pylori y gastritis', eii: 'enfermedad inflamatoria intestinal', displasia: 'displasia', otro: 'otro motivo: ' + String(d.motivoTxt || '').trim() }[d.motivo];
+    var r = R({ titulo: 'Mucosa de aspecto normal, con biopsias (' + sg + ')', nombre: 'Mucosa de aspecto normal, con biopsias' });
+    r.tecnico = 'Mucosa de aspecto normal en ' + sg + '. Se toman biopsias' + (n ? ' (' + n + ')' : '') + (d.motivo === 'otro' ? '.' : ' para descartar ' + M + '.');
+    r.dx = 'Mucosa de aspecto normal, con biopsias'; r.muestra = 'Biopsias de mucosa de aspecto normal, ' + sg + (n ? ' (' + n + ')' : '') + ' · ' + (d.motivo === 'otro' ? M : 'descartar ' + M);
+    r.paciente = 'La zona se ve normal. Se tomaron muestras para mirarlas con el microscopio.'; r.significa = 'Hay cosas que solo se ven con el microscopio: el resultado completa el estudio.';
+    r.seguimiento = 'Según el resultado de las biopsias.';
+    return r;
+  };
 
   EV.anastomosis = (function (base) {
     return function (d, ctx, seg) {
@@ -1185,6 +1285,7 @@ var LUMEN = (function () {
       } else {
         try { r = EV[h.tipo](UNA_VEZ[h.tipo] ? datosUnidos(h, est) : h.d, ctx, h.seg); } catch (e) { r = R({ titulo: TIPOS[h.tipo].n, tecnico: 'Error al interpretar.', alertas: [{ tipo: 'err', txt: String(e) }] }); }
       }
+      if (!r.incompleto) { sumarBiopsia(r, h); avisarAntitromboticos(r, h, est); }
       r.id = h.id; r.seg = h.seg; r.tipo = h.tipo; r.segNombre = segNombre(h.seg);
       if (!r.nombre || r.incompleto) r.nombre = TIPOS[h.tipo].n;
       if (UNA_VEZ[h.tipo] && !r.incompleto && todoUnaVez(h.tipo)) {
@@ -1210,7 +1311,7 @@ var LUMEN = (function () {
       if (!r.incompleto) { nivelMax = Math.max(nivelMax, r.nivel); if (r.meses) meses.push({ m: r.meses, por: r.titulo, txt: r.seguimiento }); }
       res.push(r);
     });
-    var nF = {}; frascos.forEach(function (f) { nF[f.hid] = (nF[f.hid] || 0) + 1; f.txt = ed.texto('frasco|' + f.hid + '|' + nF[f.hid], 'Muestras para anatomía patológica', 'Frasco ' + f.n, f.txt); });
+    var nF = {}; frascos.forEach(function (f) { nF[f.hid] = (nF[f.hid] || 0) + 1; f.auto = f.txt; f.txt = ed.texto('frasco|' + f.hid + '|' + nF[f.hid], 'Muestras para anatomía patológica', 'Frasco ' + f.n, f.txt); });
     var q = calidad(est);
     q.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: 'Calidad del estudio' }); });
 
@@ -1308,6 +1409,7 @@ var LUMEN = (function () {
     var l = [];
     l.push('Estudio: ' + (est.tipo === 'vcc' ? 'colonoscopía' : 'endoscopía digestiva alta') + '. Edad: ' + (p.edad || '?') + '. Sexo: ' + (p.sexo || '?') + '.');
     l.push('Indicación: ' + String(p.indicacion || '?').replace(/[.\s]+$/, '') + '.');
+    if (p.antiag === 'si' && reglas27(est)) l.push('Toma antitrombóticos: ' + ((p.antit || []).map(function (k) { return ANTIT.filter(function (x) { return x[0] === k; })[0][1].toLowerCase(); }).join('; ') || 'sin especificar') + (p.antitRiesgo ? '. Riesgo de trombosis: ' + (p.antitRiesgo === 'si' ? 'alto' : 'bajo') : '') + (p.antitSusp ? '. ' + (p.antitSusp === 'si' ? 'Suspendido antes del estudio' : 'Sin suspender') : '') + '.');
     if (ev.calidad.ok.length) l.push('Calidad: ' + ev.calidad.ok.join('; ') + '.');
     ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + (h.orig || h).tecnico); }); /* a la IA va lo que armó la app, nunca lo escrito a mano: podría tener un nombre */
     if (!ev.hallazgos.length) l.push('Sin hallazgos patológicos.');
@@ -1438,6 +1540,6 @@ var LUMEN = (function () {
     return l;
   }
 
-  return { campoCorresponde: campoCorresponde, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { campoCorresponde: campoCorresponde, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, num: num, ANTIT: ANTIT, antitromboticos: antitromboticos, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

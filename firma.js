@@ -12,8 +12,10 @@ var LUMEN_FIRMA = (function () {
   }
   function huella(est) {
     var fotos = est.fotos || [];
-    return Promise.all(fotos.map(function (f) { return String(f).indexOf('foto:') === 0 ? Promise.resolve(String(f).slice(5)) : sha(f); })).then(function (ks) {
-      var c = JSON.parse(contenido(est)); c.fotos = ks.map(function (k) { return 'foto:' + k; });
+    var adj = est.adjunto && est.adjunto.hojas || []; /* el PDF de E-BA adjunto también queda firmado */
+    return Promise.all(fotos.concat(adj).map(function (f) { return String(f).indexOf('foto:') === 0 ? Promise.resolve(String(f).slice(5)) : sha(f); })).then(function (ks) {
+      var c = JSON.parse(contenido(est)); c.fotos = ks.slice(0, fotos.length).map(function (k) { return 'foto:' + k; });
+      if (c.adjunto) c.adjunto.hojas = ks.slice(fotos.length).map(function (k) { return 'foto:' + k; });
       return sha(JSON.stringify(c));
     });
   }

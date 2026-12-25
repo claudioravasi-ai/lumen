@@ -38,11 +38,12 @@ var LUMEN_DB = (function () {
 
   /* guarda el estudio como su versión (id@vN); las fotos aparte y sin repetir */
   function guardar(est, extra) {
-    var fotos = est.fotos || [];
+    var nf = (est.fotos || []).length, fotos = (est.fotos || []).concat(est.adjunto && est.adjunto.hojas || []); /* las hojas del PDF adjunto se guardan igual que las fotos */
     return Promise.all(fotos.map(function (f) { return String(f).indexOf('foto:') === 0 ? Promise.resolve(f.slice(5)) : sha(f); })).then(function (claves) {
-      var copia = JSON.parse(JSON.stringify(est)); copia.fotos = claves.map(function (k) { return 'foto:' + k; });
+      var copia = JSON.parse(JSON.stringify(est)); copia.fotos = claves.slice(0, nf).map(function (k) { return 'foto:' + k; });
+      if (copia.adjunto) copia.adjunto.hojas = claves.slice(nf).map(function (k) { return 'foto:' + k; });
       var p = est.paciente || {}, v = est.version || 1;
-      var fila = { clave: est.id + '@v' + v, id: est.id, version: v, tipo: est.tipo, fecha: p.fecha || '', dni: String(p.dni || '').replace(/\D/g, ''), apellido: apellido(p.nombre), nombre: p.nombre || '', nombreN: norm(p.nombre), endoscopista: norm(p.endoscopista), endoscopistaTxt: p.endoscopista || '', firmado: !!est.firmado, codigo: est.firmado ? est.firmado.codigo || '' : '', cuando: est.firmado ? est.firmado.cuando : Date.now(), modificacion: est.modificacion || null, nube: 0, guardado: Date.now(), nivel: extra && extra.nivel || 0, resumen: extra && extra.resumen || '', fotosN: fotos.length, est: copia };
+      var fila = { clave: est.id + '@v' + v, id: est.id, version: v, tipo: est.tipo, fecha: p.fecha || '', dni: String(p.dni || '').replace(/\D/g, ''), apellido: apellido(p.nombre), nombre: p.nombre || '', nombreN: norm(p.nombre), endoscopista: norm(p.endoscopista), endoscopistaTxt: p.endoscopista || '', firmado: !!est.firmado, codigo: est.firmado ? est.firmado.codigo || '' : '', cuando: est.firmado ? est.firmado.cuando : Date.now(), modificacion: est.modificacion || null, nube: 0, guardado: Date.now(), nivel: extra && extra.nivel || 0, resumen: extra && extra.resumen || '', fotosN: nf, est: copia };
       return tx(['informes', 'fotos'], 'readwrite', function (t) {
         var fs = t.objectStore('fotos');
         fotos.forEach(function (f, i) {
@@ -82,10 +83,10 @@ var LUMEN_DB = (function () {
   function abrir(clave) {
     return tx(['informes'], 'readonly', function (t) { return t.objectStore('informes').get(clave); }).then(function (fila) {
       if (!fila) throw new Error('No está en la base');
-      var est = fila.est, ks = (est.fotos || []).map(function (f) { return String(f).slice(5); });
+      var est = fila.est, nf = (est.fotos || []).length, ks = (est.fotos || []).concat(est.adjunto && est.adjunto.hojas || []).map(function (f) { return String(f).slice(5); });
       return tx(['fotos'], 'readonly', function (t) { var s = t.objectStore('fotos'), out = []; ks.forEach(function (k, i) { var g = s.get(k); g.onsuccess = function () { out[i] = g.result; }; }); return out; })
         .then(function (regs) { return Promise.all(regs.map(function (r) { return r ? aDataURL(r.blob) : null; })); })
-        .then(function (urls) { est.fotos = urls.filter(Boolean); return est; });
+        .then(function (urls) { est.fotos = urls.slice(0, nf).filter(Boolean); if (est.adjunto) est.adjunto.hojas = est.adjunto.hojas.map(function (h, i) { return urls[nf + i] || h; }); return est; });
     });
   }
   function porCodigo(codigo) { return todas().then(function (l) { return l.filter(function (x) { return x.codigo === codigo; })[0] || null; }); }

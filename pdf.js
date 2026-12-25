@@ -189,6 +189,7 @@ var LUMEN_PDF = (function () {
       if (d.tatuaje === 'si') hecho.push('Tatuaje');
       if (h.tipo === 'gastropatia' && d.sydney === 'si') hecho.push('Biopsias Sydney');
       if (h.tipo === 'gastropatia' && (d.bxr || []).length) hecho.push('Biopsias de ' + (d.bxr.length > 1 ? 'mucosa y para H. pylori' : d.bxr[0] === 'hp' ? 'mucosa para H. pylori' : 'mucosa'));
+      if (d.bxg === 'si' || h.tipo === 'bx_normal' || (h.tipo === 'gave' && d.bx === 'si')) hecho.push('Biopsias');
       if (h.frascos && h.frascos.length) hecho.push('→ frasco' + (h.frascos.length > 1 ? 's ' : ' ') + h.frascos.join(' y ')); else if (h.frasco) hecho.push('→ frasco ' + h.frasco);
       s += '<tr data-fila="' + (i + 1) + '"><td style="width:28px"><span class="num" style="--c:' + COL[h.nivel] + '">' + (i + 1) + '</span></td><td style="width:24%"><b>' + esc(h.segNombre) + '</b></td><td><b class="tl">' + esc(h.nombre || (L.TIPOS[h.tipo] || {}).n || h.titulo) + (h.continua ? ' <small style="font-weight:400;color:var(--t2)">(continuación)</small>' : '') + '</b>' + badges(h, d) + '</td><td style="width:30%;color:var(--t2)">' + esc(hecho.join(' · ') || '—') + '</td></tr>';
     });
@@ -333,7 +334,7 @@ var LUMEN_PDF = (function () {
      (texto largo, tabla o fotos), entre renglones, repitiendo el título con «(continúa)». */
   function lumenHojas() {
     Array.prototype.slice.call(document.querySelectorAll('.hoja')).forEach(function (h) {
-      if (!h.offsetWidth) return;
+      if (!h.offsetWidth || h.matches('.hoja-adj')) return;
       var pag = h.querySelector('.pagina'), cab = h.querySelector('.cab'), base = pag.textContent.replace(/^Hoja \d+ · /, ''), hojas = [h], cur = h;
       var dp = h.querySelectorAll('.pac b'), quien = dp.length > 2 ? dp[0].textContent + (dp[2].textContent !== '—' ? ' · DNI ' + dp[2].textContent : '') : '';
       function hijos(x) { return Array.prototype.slice.call(x.children).filter(function (c) { return !c.matches('.cab,.pagina'); }); }
@@ -404,10 +405,12 @@ var LUMEN_PDF = (function () {
     var h = '';
     if (modo !== 'paciente') h += hojaMedico(e, ev, cfg) + hojaSegunda(e, ev, cfg) + hojaFotos(e, cfg);
     if (modo !== 'medico') h += hojaPaciente(e, ev, cfg);
+    /* protocolo E-BA adjunto: es un informe médico, no va en la hoja simple del paciente */
+    if (modo !== 'paciente' && e.adjunto) h += e.adjunto.hojas.map(function (x, i) { return '<section class="hoja hoja-adj"><img src="' + x + '" alt="Protocolo de Barrett, hoja ' + (i + 1) + '"></section>'; }).join('');
     return h;
   }
   function documento(e, ev, modo, cfg) {
-    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc((e.tipo === 'vcc' ? 'VCC' : 'VEDA') + ' ' + (e.paciente.nombre || '') + ' ' + fl(e.paciente.fecha)) + '</title><style>' + CSS + '</style></head><body>' + hojas(e, ev, modo, cfg) + '<script>' + VIVO + '(' + lumenHojas.toString() + ')();' + LINEAS + '<\/script></body></html>';
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc((e.tipo === 'vcc' ? 'VCC' : 'VEDA') + ' ' + (e.paciente.nombre || '') + ' ' + fl(e.paciente.fecha)) + '</title><style>' + CSS + (e.adjunto ? '.hoja.hoja-adj{padding:0;display:block;min-height:0;height:296.8mm;overflow:hidden}.hoja-adj img{display:block;width:100%;height:100%;object-fit:contain}' : '') + '</style></head><body>' + hojas(e, ev, modo, cfg) + '<script>' + VIVO + '(' + lumenHojas.toString() + ')();' + LINEAS + '<\/script></body></html>';
   }
   return { documento: documento, hojas: hojas, CSS: CSS, marcasSVG: marcasSVG, fotoConMarcas: fotoConMarcas };
 })();

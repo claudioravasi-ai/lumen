@@ -334,6 +334,7 @@
         else if (/lipoma/.test(s)) nuevo('lipoma', { nota: '' }, 'asc');
       } else {
         if (/esofagitis/.test(s) && !/eosinof/.test(s)) { var la = (m = f.match(/(?:Los\s*[AÁ]ngeles|\bLA)\s*:?\s*([A-D])\b/i)) ? m[1].toUpperCase() : (m = f.match(/grado\s*([A-D])\b/)) ? m[1] : ''; nuevo('esofagitis', { la: la }, 'esof_inf'); if (!la) est.dudas.push({ txt: 'Esofagitis sin grado de Los Ángeles: completalo.', seg: 'esof_inf' }); }
+        else if (/parche gastrico|mucosa gastrica (ectopica|heterotopica)|inlet patch|heterotopia gastrica/.test(s)) nuevo('parche_g', { mm: mm != null ? String(mm) : '', irreg: /irregular|nodul|ulcer|deprimid/.test(s) && !/sin (zonas? |areas? )?(irregular|nodul|ulcer)/.test(s) ? 'si' : '' }, 'esof_sup');
         else if (/barrett/.test(s)) { var bd = {}; if ((m = f.match(/C\s*(\d+)\s*M\s*(\d+)/i))) { bd.C = m[1]; bd.M = m[2]; } nuevo('barrett', bd, 'uge'); }
         else if (/hernia hiatal|hernia de hiato/.test(s)) { var hh = {}; if ((m = s.match(/(\d+(?:[.,]\d)?)\s*cm/))) hh.cm = m[1].replace(',', '.'); if ((m = f.match(/Hill\s*(IV|III|II|I|[1-4])\b/i))) hh.hill = ['', 'I', 'II', 'III', 'IV'][romano(m[1])]; nuevo('hernia', hh, 'uge'); }
         else if (/varices/.test(s) && !/gastric|fund/.test(s)) { var vd = { rojos: /signos rojos|red wale|puntos rojos/.test(s) && !/sin signos rojos/.test(s) ? 'si' : /sin signos rojos/.test(s) ? 'no' : '', sangrado: /sangrado activo/.test(s) ? 'activo' : 'no', lig: /ligad/.test(s) ? 'si' : '' }; if ((m = f.match(/(?:grado|Paquet)\s*(IV|III|II|I)\b/i))) vd.paquet = m[1].toUpperCase(); nuevo('varices_e', vd, 'esof_inf'); }
@@ -415,5 +416,30 @@
     }), 45000).catch(function () { return null; });
   }
 
-  window.LUMEN_IMPORTAR = { leerArchivo: leerArchivo, interpretar: interpretar, corregirOCR: corregirOCR, iaLocalDisponible: iaLocalDisponible, pulirConIA: pulirConIA, _cabecera: cabecera, _frases: frases };
+  /* PDF de E-BA para adjuntar: cada hoja como imagen A4. Entre todas pesan poco más de 1 MB como mucho, porque el borrador
+     se guarda en el navegador (lugar limitado) y en la nube cada hoja ocupa el lugar de una foto (menos de 1 MB). */
+  var ADJ_HOJAS = 8, ADJ_TOTAL = 1200000, ADJ_UNA = 900000;
+  function hojasPdf(file) {
+    return Promise.all([file.arrayBuffer(), pdfjs()]).then(function (r) { return r[1].getDocument({ data: r[0] }).promise; }).then(function (d) {
+      if (d.numPages > ADJ_HOJAS) { d.destroy(); throw new Error('largo'); }
+      var telas = [], texto = '', i = 0;
+      function sig() {
+        if (++i > d.numPages) return null;
+        return d.getPage(i).then(function (p) {
+          var v = p.getViewport({ scale: 1240 / p.getViewport({ scale: 1 }).width }), c = document.createElement('canvas'), g = c.getContext('2d');
+          c.width = Math.round(v.width); c.height = Math.round(v.height); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); telas.push(c);
+          return p.render({ canvasContext: g, viewport: v }).promise.then(function () { return p.getTextContent(); }).then(function (t) { texto += ' ' + t.items.map(function (x) { return x.str; }).join(' '); return sig(); });
+        });
+      }
+      return Promise.resolve(sig()).then(function () {
+        d.destroy();
+        for (var q = [.82, .7, .58, .45], k = 0; k < q.length; k++) {
+          var h = telas.map(function (c) { return c.toDataURL('image/jpeg', q[k]); });
+          if (h.every(function (x) { return x.length < ADJ_UNA; }) && h.reduce(function (n, x) { return n + x.length; }, 0) < ADJ_TOTAL) return { hojas: h, texto: texto };
+        }
+        throw new Error('pesado');
+      });
+    });
+  }
+  window.LUMEN_IMPORTAR = { hojasPdf: hojasPdf, leerArchivo: leerArchivo, interpretar: interpretar, corregirOCR: corregirOCR, iaLocalDisponible: iaLocalDisponible, pulirConIA: pulirConIA, _cabecera: cabecera, _frases: frases };
 })();
