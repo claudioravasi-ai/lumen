@@ -33,6 +33,7 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
 #visor { overflow: auto; -webkit-overflow-scrolling: touch; } #papel { position: relative; margin: 0 auto; overflow: hidden; } #papel iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #d9e1e6; }
 @media (max-width: 480px) { #barra { gap: 6px; padding: 8px; } #barra button { font-size: 15px; padding: 6px 4px; } }
 #hoja { display: none; }
+#dib { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #0a0f13; } #dibV { flex: none; width: auto; margin: 8px; min-height: 46px; border-color: #fff; background: #fff; color: #0b1f2a; font-size: 16px; } #dibE { color: #fff; font-size: 18px; margin: 16px; } #dibE:not([hidden]) + iframe { display: none; } #dib iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
 @media print { #barra, #visor, #inicio { display: none !important; } #hoja { display: block; } }
 </style>
 </head>
@@ -45,7 +46,9 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
 <div id="barra" hidden><button id="volver">← Volver</button><button id="lupa" aria-pressed="false">Agrandar</button><button class="prim" id="bajar">Guardar PDF</button></div>
 <div id="visor" hidden><div id="papel"></div></div>
 <div id="hoja" aria-hidden="true"></div>
+<div id="dib" hidden><button id="dibV" type="button">← Volver a mis informes</button><p id="dibE" role="alert" hidden>No se pudo abrir el dibujo. Revisá internet, tocá «Volver a mis informes» y probá de nuevo.</p></div>
 <script src="entrega.js"></script>
+<script src="dibujo.js"></script>
 <script src="nube-config.js"></script>
 <script>
 (function () {
@@ -78,17 +81,34 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
   }).catch(sinRed);
   /* la llave va después del #: el navegador no la manda a ningún servidor */
   var METRIA = 'https://claudioravasi-ai.github.io/metria/';
+  /* con dos VEDA del mismo día va un botón por informe, en el orden en que están arriba */
+  function botonesDibujo(l) {
+    var c = l.filter(function (x) { return x.dibujo; }).length, n = 0;
+    return l.map(function (x, i) { return x.dibujo ? '<button class="prim" data-dib="' + i + '">Ver en MY-ED' + (c > 1 ? ' · informe ' + (++n) + ' de ' + c : '') + '</button>' : ''; }).join('');
+  }
   function lista(l, cab) {
     l.sort(function (a, b) { return a.tipo < b.tipo ? -1 : 1; }); abiertos = l;
     var faltan = (cab.espera || []).filter(function (t) { return !l.some(function (x) { return x.tipo === t; }); });
     r.innerHTML = '<h1>' + (l.length > 1 ? 'Tus informes están listos' : 'Tu informe está listo') + '</h1><p><b>' + esc(l[0].nombre) + '</b></p><p>' + (l.length > 1 ? 'Son los mismos informes que firmó y guardó' : 'Es el mismo informe que firmó y guardó') + ' el médico que te hizo el estudio. Podés guardarlo y enviárselo a tu médico de cabecera.</p>' + l.map(function (x, i) {
       return '<section class="est"><h2>' + N[x.tipo] + '</h2><p>' + esc(x.fecha.split('-').reverse().join('/')) + (x.version > 1 ? ' · versión corregida' : '') + '</p><button class="prim" data-v="' + i + '" data-c="simple">Explicado en palabras simples</button><button data-v="' + i + '" data-c="medico">Informe médico completo, para tu médico</button></section>';
     }).join('') + faltan.map(function (t) { return '<section class="est"><h2>' + N[t] + '</h2><p>Todavía no está listo. Volvé a escanear el código más tarde.</p></section>'; }).join('')
-      + (q.m ? '' : '<section class="est"><h2>¿Usás METRIA?</h2><p>Es la app donde sacás los turnos. Sumalo ahí y lo tenés siempre a mano, sin buscar el papel.</p><a class="bot" target="_blank" rel="noopener noreferrer" href="' + METRIA + '#lumen/i=' + q.i + '&amp;k=' + q.k + '">Sumar a METRIA</a></section>');
+      + (q.m ? '' : '<section class="est"><h2>¿Usás METRIA?</h2><p>Es la app donde sacás los turnos. Sumalo ahí y lo tenés siempre a mano, sin buscar el papel.</p><a class="bot" target="_blank" rel="noopener noreferrer" href="' + METRIA + '#lumen/i=' + q.i + '&amp;k=' + q.k + '">Sumar a METRIA</a></section>')
+      + (l.some(function (x) { return x.dibujo; }) ? '<section class="est"><h2>Ver mi estudio en dibujos</h2><p>Un recorrido animado por el esófago, el estómago y el duodeno, con lo que informó tu médico. Son dibujos, no las imágenes de tu estudio.</p>' + botonesDibujo(l) + '</section>' : '');
     window.scrollTo(0, 0);
   }
   r.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) abrir(abiertos[+b.dataset.v], b.dataset.c); });
   var E = function (x) { return document.getElementById(x); }, actual = null;
+  /* MY-ED se abre acá adentro. Se le pasa solo la lista de hallazgos: ni el nombre, ni el DNI, ni la llave del QR */
+  var dibuja = null;
+  r.addEventListener('click', function (e) {
+    var bd = e.target.closest('[data-dib]'); if (dibuja || !bd) return;
+    var x = abiertos[+bd.dataset.dib], f = document.createElement('iframe'); dibuja = { f: f, b: bd, d: LUMEN_DIBUJO.para(x.dibujo) };
+    f.title = 'Tu estudio en dibujos'; f.referrerPolicy = 'no-referrer'; f.src = LUMEN_DIBUJO.URL; E('dib').appendChild(f); E('dib').hidden = false; document.body.style.overflow = 'hidden'; E('dibV').focus(); E('dibE').hidden = true; setTimeout(function () { if (dibuja && dibuja.f === f && !dibuja.ok) E('dibE').hidden = false; }, 12000); history.pushState({ dib: 1 }, ''); /* así «Atrás» del celular vuelve a los informes y no saca de la página */
+  });
+  window.addEventListener('message', function (e) { if (dibuja && e.source === dibuja.f.contentWindow && e.origin === location.origin && e.data === 'myed-listo') { dibuja.ok = 1; E('dibE').hidden = true; dibuja.f.contentWindow.postMessage(dibuja.d, location.origin); } });
+  E('dibV').onclick = function () { if (history.state && history.state.dib) history.back(); else cierraDib(); };
+  window.addEventListener('popstate', function () { if (dibuja) cierraDib(); });
+  function cierraDib() { var b = dibuja && dibuja.b; if (dibuja) dibuja.f.remove(); dibuja = null; E('dib').hidden = true; document.body.style.overflow = ''; if (b) b.focus(); }
   /* avisa a la Unidad que se abrió o se guardó; si no hay red no molesta al paciente */
   function avisar(x, que) {
     if (q.m) return Promise.resolve(); /* el médico mirando «como paciente» no cuenta como apertura */

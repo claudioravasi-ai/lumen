@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.29';
+  var VERSION = '0.3.30';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -691,6 +691,8 @@ var LUMEN = (function () {
       if (['antro', 'piloro'].indexOf(seg) < 0 || (mm !== null && mm >= 12.5) || (ctx.edad >= 68)) alerta(r, 'info', 'La BSG 2026 cita un puntaje de riesgo de cáncer en la úlcera gástrica (tamaño, ubicación fuera del antro y edad: más puntos, más riesgo). Esta úlcera suma por: ' + [['antro', 'piloro'].indexOf(seg) < 0 ? 'estar fuera del antro' : '', mm !== null && mm >= 30 ? 'medir más de 3 cm' : mm !== null && mm >= 12.5 ? 'medir 1,25 cm o más' : '', ctx.edad > 80 ? 'edad mayor de 80' : ctx.edad >= 68 ? 'edad de 68 a 79' : ''].filter(Boolean).join(', ') + '.');
     } else r.seguimiento = 'Úlcera duodenal sin complicaciones: no requiere endoscopía de control si hay erradicación y buena evolución.';
     r.pronostico = alto ? 'Con tratamiento endoscópico adecuado el resangrado baja de forma marcada.' : 'Cicatriza en semanas con IBP y erradicando H. pylori.';
+    /* la sospecha va primero y el sangrado aparte: «sin estigmas de alto riesgo» habla solo de sangrado y se podía leer como benigna */
+    if (signos && signos.length && firmadoDesde(ctx, '0.3.30')) r.dx = 'Úlcera gástrica con signos de sospecha, a definir por histología. Sangrado: ' + (f === 'III' || f === 'IIc' ? 'sin' : 'con') + ' estigmas de alto riesgo (Forrest ' + f + ')';
     if (signos && signos.length && conTextos2612(ctx)) r.pronostico = (alto ? r.pronostico + ' ' : '') + 'Depende de la histología: hay signos de sospecha y no se puede dar por benigna hasta tener el resultado de las biopsias y confirmar la cicatrización en el control.';
     if (d.bx === 'si') r.muestra = 'Biopsias de borde y fondo de úlcera' + (gastrica && num(d.bxn) ? ' (' + num(d.bxn) + ')' : '');
     if (gastrica) r.tecnico += (d.bx === 'si' ? ' Biopsias de borde y fondo' + (num(d.bxn) ? ': ' + num(d.bxn) : '') + '.' : ' Sin biopsias.') + ((d.sosp || []).length ? ' Signos de sospecha: ' + d.sosp.map(function (x) { return ({ fondo: 'fondo de color irregular o con necrosis', pliegues: 'pliegues interrumpidos', contacto: 'bordes que sangran al roce' })[x]; }).join(', ') + '.' : '');
@@ -701,7 +703,9 @@ var LUMEN = (function () {
   /* gastritis con H. pylori negativo y hernia sin Cameron (textos aprobados por Claudio el 24-12-2026).
      Un informe firmado antes conserva lo que decía: el tratamiento nuevo no se le agrega. */
   var DESDE_24_12 = Date.UTC(2026, 11, 24, 3);
-  function conTextos2612(ctx) { var f = ctx.est && ctx.est.firmado; return !f || new Date(f.cuando).getTime() >= Date.UTC(2026, 11, 26, 3); }
+  /* textos nuevos según la versión con la que se firmó: lo firmado con una anterior conserva lo que decía */
+  function firmadoDesde(ctx, v) { var f = ctx.est && ctx.est.firmado; if (!f) return true; var p = String(f.motor || '').split('.'), q = v.split('.'); for (var i = 0; i < 3; i++) if ((+p[i] || 0) !== +q[i]) return (+p[i] || 0) > +q[i]; return true; }
+  function conTextos2612(ctx) { return firmadoDesde(ctx, '0.3.29'); }
   function conTextos2412(ctx) { var f = ctx.est && ctx.est.firmado; return !f || new Date(f.cuando).getTime() >= DESDE_24_12; }
   /* otro hallazgo del mismo estudio ya indica IBP: no se repite ni se contradice */
   function otroIBP(ctx) { return ['ulcera', 'esofagitis', 'barrett', 'mallory', 'eoe', 'estenosis_e', 'schatzki'].some(function (t) { return (ctx.tipos || {})[t]; }); }

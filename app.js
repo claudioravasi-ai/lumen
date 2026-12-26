@@ -1320,7 +1320,7 @@
               /* algo importante sin plazo cargado: no se dice «sin control» */
               x.tto = L.tratamientoMedico(e, ev); /* para «Tratamiento sugerido» de METRIA: sale cifrado con la misma llave que el informe (QR + DNI) */
               var cfg = cfgPDF(e); cfg.sello = sd; /* el paciente recibe el mismo documento que imprime y guarda LUMEN, sin quitarle nada */
-              return { tipo: e.tipo, fecha: e.paciente.fecha, nombre: e.paciente.nombre, version: e.version || 1, simple: LUMEN_PDF.documento(e, ev, 'paciente', cfg), medico: LUMEN_PDF.documento(e, ev, 'medico', cfg) };
+              return { tipo: e.tipo, fecha: e.paciente.fecha, nombre: e.paciente.nombre, version: e.version || 1, dibujo: typeof LUMEN_DIBUJO === 'undefined' ? null : LUMEN_DIBUJO.armar(e, ev) /* para «Ver mi estudio en dibujos»: cifrado con el informe */, simple: LUMEN_PDF.documento(e, ev, 'paciente', cfg), medico: LUMEN_PDF.documento(e, ev, 'medico', cfg) };
             });
           }).then(function (carga) {
             if (!carga) return;
