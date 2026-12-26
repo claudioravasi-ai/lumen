@@ -784,3 +784,6 @@ body.noche .caja-at { background: #2a2413; border-color: #5b4a20; color: #f6e9c8
 /* los botones de abajo del celular, cómodos para el dedo; «Paciente» entero en la tablet parada */
 .navmov button { min-height: 44px; }
 @media screen and (min-width: 700px) and (max-width: 767px) { .seg-inf button span { font-size: 12px; letter-spacing: -.05em; overflow: visible; } }
+/* 0.3.28: se lee mejor el número sobre amarillo y naranja, y el «?» de día */
+body:not(.noche) .est.hall.claro .punto { color: #0b1f2a; }
+body:not(.noche) .q-ayuda:not(.on) { color: #0a746b; }

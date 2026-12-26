@@ -132,6 +132,16 @@ var LUMEN_NUBE = (function () {
       return fs.collection('cuerpos').doc(clave).get().then(function (d) { return d.exists ? JSON.parse(d.data().est) : null; });
     });
   }
+  /* casos de E-BA (esófago de Barrett) de ese paciente: misma base y misma cuenta. Trae solo la ficha liviana, última versión de cada uno */
+  function casosEba(dni) {
+    return iniciar().then(function (ok) {
+      if (!ok || !usuario || !medico) throw new Error('sin sesión');
+      return fs.collection('eba_casos').where('dni', '==', String(dni)).get();
+    }).then(function (s) {
+      var u = {}; s.docs.map(function (d) { return d.data(); }).forEach(function (x) { if (!u[x.id] || x.version > u[x.id].version) u[x.id] = x; });
+      return Object.keys(u).map(function (i) { return u[i]; }).sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; });
+    });
+  }
   /* trae a este equipo un informe de la nube (con sus fotos) para abrirlo */
   function traer(clave) {
     return iniciar().then(function () {
@@ -226,5 +236,5 @@ var LUMEN_NUBE = (function () {
     }).then(function () { return fs.collection('accesos').doc(k).update({ anulado: true, uid: usuario.uid }); });
   }
   function alCambiar(f) { avisos.push(f); }
-  return { acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, mudarAcceso: mudarAcceso, datosAnteriores: datosAnteriores, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
+  return { acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, mudarAcceso: mudarAcceso, datosAnteriores: datosAnteriores, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, casosEba: casosEba, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
 })();

@@ -145,7 +145,7 @@
       if (s.g !== grupo) { grupo = s.g; h += '<div class="grupo">' + esc(grupo) + '</div>'; }
       var e = estadoSeg(s.id), c = e.n >= 0 ? COLORES[e.n] : 'var(--sin)';
       var rail = e.cls ? (e.cls === 'normal' ? 'var(--n0)' : c) : 'var(--linea)';
-      h += '<button class="est ' + e.cls + (S.seg === s.id ? ' sel' : '') + (i === segs.length - 1 ? ' ultima' : '') + '" data-seg="' + s.id + '" style="--c:' + c + ';--rail:' + rail + '"><span class="punto">' + (e.cls === 'hall' ? e.cant : '') + '</span><span><span class="nom">' + esc(s.c) + '</span>' + prevTag(s.id) + '<br><span class="sub">' + esc(e.sub.length > 60 ? e.sub.slice(0, 58) + '…' : e.sub) + '</span></span></button>';
+      h += '<button class="est ' + e.cls + (e.cls === 'hall' && (e.n === 1 || e.n === 2) ? ' claro' : '') + (S.seg === s.id ? ' sel' : '') + (i === segs.length - 1 ? ' ultima' : '') + '" data-seg="' + s.id + '" style="--c:' + c + ';--rail:' + rail + '"><span class="punto">' + (e.cls === 'hall' ? e.cant : '') + '</span><span><span class="nom">' + esc(s.c) + '</span>' + prevTag(s.id) + '<br><span class="sub">' + esc(e.sub.length > 60 ? e.sub.slice(0, 58) + '…' : e.sub) + '</span></span></button>';
     });
     $('#linea').innerHTML = h;
   }
@@ -366,14 +366,47 @@
     (rp.alertas || []).forEach(function (a) { if (!/Cargá «Esófago de Barrett»/.test(a.txt)) res += alertaHTML(a); });
     return '<div class="reparos"><div class="sec sec-sub">Distancias desde la arcada dentaria</div><div class="rep-grid">' + num1('z', 'Línea Z', 'rz') + num1('uge', 'Unión gastroesofágica', 'ruge') + num1('hiato', 'Pinzamiento diafragmático', 'rhiato') + '</div>' + res + '</div>';
   }
+  /* la válvula de Hill se puede marcar en el Cardias o en la misma tarjeta de la hernia: es un solo dato (26-12: la tarjeta la pedía y no la ofrecía) */
+  function hillActual() { var t = S.est.retro || {}, v = (S.est.hallazgos.filter(function (x) { return x.tipo === 'hernia' && x.d.hill; })[0] || { d: {} }).d; return t.hill || v.hill || ''; }
+  function campoHill(req) {
+    var v = hillActual();
+    return campo('Válvula de Hill (en retrovisión)' + qAyuda('hill', 'Válvula de Hill'), txtAyuda('hill') + '<div class="chips">' + [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV'], ['ne', 'No se pudo evaluar']].map(function (o) { return '<button type="button" class="chip' + (v === o[0] ? ' on' : '') + '" data-ck="retro.hill" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>', { req: req, falta: req && !v });
+  }
+  /* datos del Barrett medidos en E-BA */
+  function cajaEba() {
+    var b = S.est.eba;
+    return '<div class="rep-res">' + (b ? 'Datos traídos de <b>E-BA</b> · N.º ' + esc(b.num) + (b.codigo ? ' · firmado' : ' · sin firmar') : '¿Lo cargaste en <b>E-BA</b>? Traé las medidas y no las escribas de nuevo.') + (S.est.firmado ? '' : '<br><button type="button" class="btn" data-eba="1">' + (b ? 'Volver a traer de E-BA' : 'Traer de E-BA') + '</button>') + '</div>';
+  }
+  var buscandoEba = false;
+  function traerEba() {
+    var e = S.est, dni = soloNum(e.paciente.dni); if (e.firmado || buscandoEba) return;
+    if (!perfil()) { toast('Ingresá con tu cuenta para traer datos de E-BA.'); verNube(); return; }
+    if (!dni) { toast('Completá primero el DNI en «1 · Paciente».'); return; }
+    buscandoEba = true;
+    LUMEN_NUBE.casosEba(dni).then(function (l) {
+      if (S.est.id !== e.id) return;
+      if (!l.length) { toast('No hay casos de E-BA guardados con ese DNI. En E-BA tocá «Guardar» y probá de nuevo.'); return; }
+      dialogo('<h3>Casos de E-BA de este paciente</h3><p class="meta">Se trae el del mismo día que este informe (' + fechaLarga(e.paciente.fecha) + ').</p><div class="faltan-lista">' + l.map(function (x, i) { var hoy = x.fecha === e.paciente.fecha && x.lumen; return '<button type="button" class="btn falta-ir" data-ebai="' + i + '"' + (hoy ? '' : ' disabled') + '>' + fechaLarga(x.fecha) + ' · ' + esc(x.resumen) + (x.firmado ? ' · firmado' : ' · borrador') + (hoy ? ' →' : ' · es de otro día') + '</button>'; }).join('') + '</div><div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
+        v.addEventListener('click', function (ev) {
+          var b = ev.target.closest('[data-ebai]'); if (!b) return; var x = l[+b.dataset.ebai], m = x.lumen, h = S.est.hallazgos.filter(function (y) { return y.tipo === 'barrett'; })[0]; v.remove(); if (!h) return;
+          var dueno = function (k) { var id = L.duenoCampo(S.est, k, 'barrett'); return S.est.hallazgos.filter(function (y) { return y.id === id; })[0] || h; };
+          ['C', 'M', 'disp', 'visible', 'seattle'].forEach(function (k) { if (m[k] !== '' && m[k] != null) dueno(k).d[k] = String(m[k]); });
+          S.est.uge = S.est.uge || {}; ['z', 'uge', 'hiato'].forEach(function (k) { if (m[k] !== '' && m[k] != null) S.est.uge[k] = String(m[k]); });
+          S.est.eba = { num: x.num || '', codigo: x.codigo || '', clave: x.clave, fecha: x.fecha };
+          sincronizarReparos(); cambio(); LUMEN_FIRMA.registrar(S.est.id, 'Datos traídos de E-BA', x.clave, quienAud()); toast('Medidas del Barrett traídas de E-BA. Revisalas.');
+        });
+      });
+    }, function () { toast('No se pudo leer E-BA. Revisá internet y probá de nuevo.'); }).then(function () { buscandoEba = false; });
+  }
+  document.addEventListener('click', function (x) { if (x.target.closest('[data-eba]')) traerEba(); });
   /* Cardias: lo que se mira en retrovisión */
   function bloqueRetro() {
     var t = S.est.retro || {}, vieja = (S.est.hallazgos.filter(function (x) { return x.tipo === 'hernia' && x.d.hill; })[0] || { d: {} }).d;
-    var hill = t.hill || vieja.hill || '', cam = t.cameron || vieja.cameron || '';
+    var cam = t.cameron || vieja.cameron || '';
     var chips = function (k, val, ops) { return '<div class="chips">' + ops.map(function (o) { return '<button type="button" class="chip' + (val === o[0] ? ' on' : '') + '" data-ck="retro.' + k + '" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; };
     var hayH = S.est.hallazgos.some(function (x) { return x.tipo === 'hernia'; });
     return '<div class="reparos"><div class="sec sec-sub">En retrovisión</div>' +
-      campo('Válvula de Hill' + qAyuda('hill', 'Válvula de Hill'), txtAyuda('hill') + chips('hill', hill, [['I', 'I'], ['II', 'II'], ['III', 'III'], ['IV', 'IV']]), { req: hayH, falta: hayH && !hill }) +
+      campoHill(hayH) +
       campo('Erosiones de Cameron' + qAyuda('cameron', 'Erosiones de Cameron'), txtAyuda('cameron') + chips('cameron', cam, [['no', 'No'], ['si', 'Sí']])) + '</div>';
   }
 
@@ -428,7 +461,7 @@
       var r = S.ev.hallazgos.filter(function (y) { return y.id === x.id; })[0] || {}, t = L.TIPOS[x.tipo];
       h += '<div class="tarjeta n' + (r.incompleto ? '' : r.nivel) + '" data-hid="' + x.id + '"><header><b>' + esc(t.n) + '</b>' + (r.espera ? '<span class="sello">Se completa allá</span>' : r.incompleto ? '<span class="sello">Faltan ' + r.incompleto.length + '</span>' : '<span class="sello ok">' + esc(NIVEL_TXT[r.nivel]) + '</span>') + '<button class="btn chico peligro" data-borrar="' + x.id + '">Quitar</button></header>' +
         (x.imp && !S.est.firmado ? '<div class="imp-frase"><span>Importado</span>«' + esc(x.frase || '') + '»</div>' : '') +
-        (r.continua ? '<p class="meta" style="margin:4px 0 2px">Es el mismo cuadro que ya cargaste en <b>' + esc(L.segNombre((S.est.hallazgos.filter(function (y) { return y.id === r.continua; })[0] || {}).seg).toLowerCase()) + '</b>: esta región queda marcada como parte de él y los datos se completan allá.</p>' : notaUnaVez(x) + t.campos.map(function (c) { return campoHallazgo(x, c); }).join('')) +
+        (r.continua ? '<p class="meta" style="margin:4px 0 2px">Es el mismo cuadro que ya cargaste en <b>' + esc(L.segNombre((S.est.hallazgos.filter(function (y) { return y.id === r.continua; })[0] || {}).seg).toLowerCase()) + '</b>: esta región queda marcada como parte de él y los datos se completan allá.</p>' : (x.tipo === 'barrett' ? cajaEba() : '') + notaUnaVez(x) + t.campos.map(function (c) { return campoHallazgo(x, c); }).join('') + (x.tipo === 'hernia' && s.id !== 'cardias' ? campoHill(true) : '')) +
         (!r.incompleto && r.titulo ? '<div class="meta" style="font-size:13px;color:var(--tinta2);border-top:1px solid var(--linea);padding-top:8px">→ ' + esc(r.dx || r.titulo) + (r.seguimiento ? '<br>→ ' + esc(r.seguimiento) : '') + '</div>' : '') +
         (!r.incompleto ? (r.alertas || []).map(alertaHTML).join('') : '');
       h += '</div>';
@@ -1639,7 +1672,7 @@
       else h.d[d.c] = h.d[d.c] === d.v ? '' : d.v;
       cambio(); return;
     }
-    if (d.ck && /^retro\./.test(d.ck) && !S.est.hallazgos.some(function (x) { return x.seg === 'cardias'; })) S.est.vistos.cardias = 1;
+    if (d.ck && /^retro\./.test(d.ck) && !(d.ck === 'retro.hill' && d.v === 'ne') && !S.est.hallazgos.some(function (x) { return x.seg === 'cardias'; })) S.est.vistos.cardias = 1;
     if (d.ck) { var val = getP(d.ck), nv = (String(val) === d.v) ? '' : (d.ck === 'rastreoMeses' ? +d.v : d.v); setP(d.ck, nv); if (d.ck === 'guia') AJ.guia = nv || 'esge'; if (d.ck === 'rastreoMeses') AJ.rastreoMeses = nv || 120; escribir(CLAVE_AJ, AJ); cambio(); return; }
     if (d.mk) { var arr = (getP(d.mk) || []).slice(), j = arr.indexOf(d.v); if (j >= 0) arr.splice(j, 1); else arr.push(d.v); setP(d.mk, arr); cambio(); return; }
     if (d.foto !== undefined) { S.est.fotos.splice(+d.foto, 1); if (S.est.marcas) S.est.marcas.splice(+d.foto, 1); cambio(); return; }
@@ -1800,7 +1833,8 @@
     dialogo('<h3>Para firmar falta completar</h3><p class="meta">El informe está al ' + S.ev.completitud + ' %. Tocá cada renglón para ir a completarlo.</p><div class="faltan-lista">' + f.slice(0, 40).map(function (x, i) { return '<button class="btn falta-ir" data-fi="' + i + '">' + esc(x.txt) + ' →</button>'; }).join('') + '</div>' + (f.length > 40 ? '<p class="meta">… y ' + (f.length - 40) + ' más.</p>' : '') + '<div class="pie"><button class="btn" data-cerrar="1">Cerrar</button></div>', function (v) {
       v.addEventListener('click', function (e) {
         var bt = e.target.closest('[data-fi]'); if (!bt) return; var x = f[+bt.dataset.fi]; v.remove();
-        S.pes = x.pes; if (x.seg) S.seg = x.seg; escribir(CLAVE, S.est); refrescar(); irMovil('colEditor'); window.scrollTo({ top: 0, behavior: 'smooth' });
+        S.pes = x.pes; if (x.seg) S.seg = x.seg; escribir(CLAVE, S.est); refrescar(); irMovil('colEditor'); window.scrollTo({ top: 0 });
+        var tj = x.hid && document.querySelector('#editor [data-hid="' + x.hid + '"]'); if (tj) (tj.querySelector('.campo.falta, .falta') || tj).scrollIntoView({ block: 'center' }); /* derecho a lo que falta */
       });
     });
   }

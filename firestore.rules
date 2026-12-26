@@ -97,5 +97,47 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reemplazadaPor']);
       allow delete: if false;
     }
+
+    // ===== E-BA (esófago de Barrett) =====
+    // Mismas cuentas, misma firma guardada y mismas fotos que LUMEN.
+    function versionEba(clave) {
+      let partes = clave.split('@v');
+      let n = int(partes[1]);
+      let previa = /databases/$(base)/documents/eba_casos/$(partes[0] + '@v' + string(n - 1));
+      return partes.size() == 2 && (n == 1 || (exists(previa) && get(previa).data.uid == request.auth.uid && get(previa).data.firmado == true));
+    }
+    // Ficha para buscar. Lo firmado no cambia: solo se marca «superada» cuando quien firmó hace una versión nueva.
+    match /eba_casos/{clave} {
+      allow read: if habilitado();
+      allow create: if habilitado() && propio() && versionEba(clave);
+      allow update: if habilitado() && resource.data.uid == request.auth.uid && propio()
+        && (resource.data.firmado == false
+          || (request.resource.data.superada == true && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['superada'])));
+      allow delete: if habilitado() && resource.data.firmado == false && resource.data.uid == request.auth.uid;
+    }
+    // Caso completo (las fotos van en «fotos»)
+    match /eba_cuerpos/{clave} {
+      allow read: if habilitado();
+      allow create: if habilitado() && propio() && versionEba(clave);
+      allow update: if habilitado() && propio() && resource.data.uid == request.auth.uid && resource.data.firmado == false;
+      allow delete: if habilitado() && resource.data.firmado == false && resource.data.uid == request.auth.uid;
+    }
+    // Lo que lee el QR del informe y de la orden: sin datos del paciente. Se consulta UN código, nadie puede listar.
+    match /eba_seguimiento/{codigo} {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create: if habilitado() && propio() && request.resource.data.codigo == codigo
+        && request.resource.data.keys().hasOnly(['codigo', 'tipo', 'h', 'version', 'estado', 'uid', 'cuando', 'matricula', 'reemplazadaPor', 'resultado', 'unidad']);
+      allow update: if habilitado() && resource.data.uid == request.auth.uid && resource.data.reemplazadaPor == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reemplazadaPor', 'resultado']);
+    }
+    // Anatomía Patológica registra que llegaron las muestras: una sola vez, sin cuenta, solo la hora del servidor.
+    match /eba_recepcion/{codigo} {
+      allow get: if true;
+      allow list, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['cuando']) && request.resource.data.cuando == request.time
+        && get(/databases/$(base)/documents/eba_seguimiento/$(codigo)).data.tipo == 'orden'
+        && get(/databases/$(base)/documents/eba_seguimiento/$(codigo)).data.reemplazadaPor == '';
+    }
   }
 }

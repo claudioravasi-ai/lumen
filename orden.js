@@ -84,7 +84,7 @@ var LUMEN_ORDEN = (function () {
       var dx = r.dx || r.titulo || L.TIPOS[h.tipo].n; if (dxs.indexOf(dx) < 0) dxs.push(dx);
       var det = detalle(h, f);
       if (syd) SYDNEY.forEach(function (s, i) { filas.push({ n: f.n + 'ABCDE'.charAt(i), f: f.n, t: 'Biopsia gástrica: ' + s.toLowerCase(), d: i ? '' : det }); });
-      else filas.push({ n: String(f.n), f: f.n, t: f.txt, d: (f.txt.toLowerCase().indexOf(r.segNombre.toLowerCase()) < 0 ? r.segNombre + (det ? ' · ' : '') : '') + det, nota: h.tipo === 'barrett' ? (e.adjunto ? 'El detalle por nivel va en la orden de E-BA.' : 'Un recipiente por nivel, rotulado con los cm desde los dientes: ........ · ........ · ........ · ........') : '' });
+      else filas.push({ n: String(f.n), f: f.n, t: f.txt, d: (f.txt.toLowerCase().indexOf(r.segNombre.toLowerCase()) < 0 ? r.segNombre + (det ? ' · ' : '') : '') + det, nota: h.tipo === 'barrett' ? (e.adjunto || e.eba ? 'El detalle por nivel va en la orden de E-BA.' : 'Un recipiente por nivel, rotulado con los cm desde los dientes: ........ · ........ · ........ · ........') : '' });
     });
     if (grupos.olga && grupos.gastritis) orden.splice(orden.indexOf('gastritis'), 1); /* el pedido de Sydney ya lo incluye */
     if (grupos.pieza) { orden.splice(orden.indexOf('pieza'), 1); orden.push('pieza'); }

@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.27';
+  var VERSION = '0.3.28';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -392,14 +392,14 @@ var LUMEN = (function () {
   function retroTxt(est) {
     var t = est.retro || {}, hill = t.hill || ((est.hallazgos || []).filter(function (h) { return h.tipo === 'hernia' && h.d.hill; })[0] || { d: {} }).d.hill, cam = t.cameron || ((est.hallazgos || []).filter(function (h) { return h.tipo === 'hernia' && h.d.cameron; })[0] || { d: {} }).d.cameron;
     if (!hill && !cam) return '';
-    return 'En retrovisión: ' + (hill ? 'válvula de Hill grado ' + hill : '') + (hill && cam ? ', ' : '') + (cam === 'si' ? 'con erosiones de Cameron' : cam === 'no' ? 'sin erosiones de Cameron' : '') + '.';
+    return 'En retrovisión: ' + (hill === 'ne' ? 'válvula de Hill no evaluada' : hill ? 'válvula de Hill grado ' + hill : '') + (hill && cam ? ', ' : '') + (cam === 'si' ? 'con erosiones de Cameron' : cam === 'no' ? 'sin erosiones de Cameron' : '') + '.';
   }
 
   function faltantes(h, est) {
     var t = TIPOS[h.tipo], f = [];
     if (!t) return f;
     /* la válvula de Hill se mira en retrovisión: se marca en el Cardias (informes viejos la traen dentro de la hernia) */
-    if (h.tipo === 'hernia' && (!est || duenoCampo(est, 'cm', 'hernia') === h.id) && !h.d.hill && !((est || {}).retro || {}).hill && !(est && (est.hallazgos || []).some(function (x) { return x.tipo === 'hernia' && x.d.hill; }))) f.push('Válvula de Hill (en Cardias · retrovisión)');
+    if (h.tipo === 'hernia' && (!est || duenoCampo(est, 'cm', 'hernia') === h.id) && !h.d.hill && !((est || {}).retro || {}).hill && !(est && (est.hallazgos || []).some(function (x) { return x.tipo === 'hernia' && x.d.hill; }))) f.push('Válvula de Hill');
     t.campos.forEach(function (c) {
       if (!c.req || !campoCorresponde(h, c.k)) return;
       if (h.tipo === 'anastomosis' && !reglas25(est)) return; /* informe firmado antes de que se preguntara */
@@ -513,7 +513,7 @@ var LUMEN = (function () {
   EV.barrett = function (d, ctx) {
     var C = num(d.C), M = num(d.M), r = R({ refs: ['Praga C-M', 'ESGE 2023 Barrett'] });
     r.titulo = 'Esófago de Barrett C' + (C === null ? '?' : C) + 'M' + (M === null ? '?' : M);
-    r.tecnico = 'Mucosa de tipo columnar por encima de la unión gastroesofágica, Praga C' + C + ' M' + M + '.';
+    r.tecnico = 'Mucosa de tipo columnar por encima de la unión gastroesofágica, Praga C' + C + ' M' + M + '.' + (ctx.eba && ctx.eba.num ? ' Protocolo E-BA N.º ' + ctx.eba.num + (ctx.eba.codigo ? ', firma ' + ctx.eba.codigo : '') + '.' : '');
     r.paciente = 'Una parte del final del esófago cambió su revestimiento por uno parecido al del estómago, como defensa contra el reflujo.';
     r.significa = 'Se llama esófago de Barrett. Según lo que se sabe hoy, en la gran mayoría de los casos no llegaría a transformarse en algo grave, pero conviene vigilarlo.';
     r.tratamiento = ['IBP de mantenimiento para controlar el reflujo'];
@@ -560,15 +560,16 @@ var LUMEN = (function () {
   EV.hernia = function (d, ctx) {
     var rp = (ctx && ctx.rep) || {}, rt = (ctx && ctx.retro) || {};
     d = { cm: rp.hernia !== null && rp.hernia !== undefined ? rp.hernia : d.cm, hill: rt.hill || d.hill, cameron: rt.cameron || d.cameron };
+    var hNe = d.hill === 'ne'; if (hNe) d.hill = ''; /* no se pudo mirar en retrovisión */
     var cm = num(d.cm), r = R({ refs: hay0(d) ? ['Hill', 'SAGES 2024 hernia hiatal'] : ['Hill'] });
     var hay = cm !== null && cm >= 2;
     var cmc = cm === null ? '?' : String(cm).replace('.', ',');
-    r.titulo = hay ? 'Hernia hiatal por deslizamiento de ' + cmc + ' cm' : 'Válvula gastroesofágica Hill ' + d.hill;
+    r.titulo = hay ? 'Hernia hiatal por deslizamiento de ' + cmc + ' cm' : hNe ? 'Unión gastroesofágica sin hernia significativa' : 'Válvula gastroesofágica Hill ' + d.hill;
     r.tecnico = (hay ? 'Hernia hiatal por deslizamiento de ' + cmc + ' cm' + (rp.hernia !== null && rp.hernia !== undefined ? ', medida entre la UGE y el pinzamiento diafragmático' : '') + '.' : 'Sin hernia hiatal significativa (' + cmc + ' cm).');
     /* la válvula de Hill y Cameron se informan en el Cardias (retrovisión), no se repiten acá */
     r.nivel = hay || d.hill === 'III' || d.hill === 'IV' ? 1 : 0;
-    r.dx = hay ? 'Hernia hiatal' : (d.hill === 'III' || d.hill === 'IV' ? 'Válvula antirreflujo incompetente' : 'Unión gastroesofágica competente');
-    r.paciente = hay ? 'Una pequeña parte del estómago sube por encima del diafragma (hernia de hiato).' : 'La válvula entre el esófago y el estómago ' + (d.hill === 'III' || d.hill === 'IV' ? 'cierra menos de lo ideal.' : 'cierra bien.');
+    r.dx = hay ? 'Hernia hiatal' : (d.hill === 'III' || d.hill === 'IV' ? 'Válvula antirreflujo incompetente' : hNe ? 'Sin hernia hiatal significativa' : 'Unión gastroesofágica competente');
+    r.paciente = hay ? 'Una pequeña parte del estómago sube por encima del diafragma (hernia de hiato).' : hNe ? 'No se vio una hernia de hiato de importancia.' : 'La válvula entre el esófago y el estómago ' + (d.hill === 'III' || d.hill === 'IV' ? 'cierra menos de lo ideal.' : 'cierra bien.');
     r.significa = hay ? 'Es muy frecuente y favorece el reflujo. Se opera solo en casos seleccionados, sobre todo si da síntomas que no ceden con el tratamiento (SAGES 2024).' : 'Ayuda a entender si hay reflujo.';
     if (d.cameron === 'si') { r.nivel = 2; alerta(r, 'info', 'Erosiones de Cameron: pueden explicar anemia ferropénica. Pedir hemograma y ferritina.'); r.tratamiento.push('IBP y hierro si hay anemia'); }
     var tp = (ctx && ctx.tipos) || {};
@@ -1266,7 +1267,7 @@ var LUMEN = (function () {
     var gas = (est.hallazgos || []).filter(function (h) { return h.tipo === 'gastropatia'; });
     ctx.gastro = { mi: gas.filter(function (h) { return (h.d.zona || []).indexOf('mi') >= 0; }).map(function (h) { return h.seg; }), bxHp: gas.some(function (h) { return (h.d.bxr || []).indexOf('hp') >= 0; }), zonas: gas.some(function (h) { return (h.d.zona || []).length > 0; }) };
     var rep = est.tipo === 'eda' ? reparos(est) : { hernia: null, barrett: null, txt: '', alertas: [] };
-    ctx.rep = rep; ctx.retro = est.retro || {};
+    ctx.rep = rep; ctx.retro = est.retro || {}; ctx.eba = est.eba || null;
     var res = [], alertas = [], frascos = [], nivelMax = 0, meses = [], ed = editor(est);
     rep.alertas.forEach(function (a) { alertas.push({ tipo: a.tipo, txt: a.txt, donde: 'Unión GE · distancias' }); });
     (est.hallazgos || []).forEach(function (h) {
@@ -1389,7 +1390,7 @@ var LUMEN = (function () {
     if (pista && !p.hered) { total++; faltan.push({ txt: 'Síndrome hereditario de colon: los antecedentes o la indicación lo nombran, marcá cuál es (o «No»)', pes: 'paciente' }); }
     else if (pista) { total++; hecho++; }
     sinVer.forEach(function (s) { faltan.push({ txt: s.n + ': sin evaluar (marcar Normal o cargar el hallazgo)', pes: 'segmento', seg: s.id }); });
-    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req && campoCorresponde(h, c.k) && !(h.tipo === 'anastomosis' && !reglas25(est)); }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg }); }); });
+    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req && campoCorresponde(h, c.k) && !(h.tipo === 'anastomosis' && !reglas25(est)); }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg, hid: h.id }); }); });
     if (est.tipo === 'vcc') {
       total += 4; var b = (est.calidad || {}).boston || {}, bd = b.d != null && b.d !== '', bt = b.t != null && b.t !== '', bi = b.i != null && b.i !== '', ci = !!(est.calidad || {}).ciego;
       hecho += (bd ? 1 : 0) + (bt ? 1 : 0) + (bi ? 1 : 0) + (ci ? 1 : 0);

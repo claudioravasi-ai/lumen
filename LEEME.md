@@ -22,6 +22,13 @@ Todo queda en el equipo, sin servidor y sin la API paga de Claude:
 - **Auditoría imborrable**: cada evento lleva la huella del anterior (cadena), con copia espejo en la base; si se borra o cambia una entrada, la app lo muestra. Se puede descargar.
 - Con la base en línea activada, todo lo firmado queda además en Firebase (no se puede cambiar ni borrar desde la app). Sin ella, si alguien borra los datos del navegador, se pierde lo de ese equipo.
 
+## 0.3.28 (25-12-2026) · la hernia se completa en su tarjeta y se conecta con E-BA
+- **Válvula de Hill** en la misma tarjeta de la hernia hiatal (antes había que ir a «Cardias · retrovisión» y no dejaba firmar). Suma «No se pudo evaluar». Es el mismo dato en los dos lugares.
+- En «Para firmar falta completar», cada renglón lleva directo al casillero que falta.
+- **Traer de E-BA** (Unión GE, con Barrett cargado): busca el protocolo del mismo DNI y del mismo día y completa Praga, distancias, displasia, lesión visible y Seattle. El informe cita el número de protocolo.
+- El número sobre amarillo y el «?» se leen mejor de día.
+- **Cambian las reglas de Firebase** (`firestore.rules`: `eba_casos`, `eba_cuerpos`, `eba_seguimiento`, `eba_recepcion`). Lo firmado antes no cambia.
+
 ## 0.3.27 (25-12-2026) · orden de histopatología, parche gástrico y anticoagulados
 - **Orden de histopatología** (`orden.js`): una por estudio (VEDA, VCC, rectosigmoidoscopía) con todas las muestras marcadas, el mismo número de frasco que el informe, lo que se vio en cada sitio y qué se pide informar según el tipo (Sydney con OLGA / OLGIM, pólipos, piezas de resección, Barrett, colitis, celiaquía, etc.). Botón en «4 · Cierre» y en la vista «Médico»; apagado si no hay muestras. Se revisa e imprime a mano: no se manda sola. Mientras el informe no esté firmado dice «Borrador», y avisa si hay hallazgos sin completar.
 - **Biopsia tomada** (Sí / No y cantidad) en los hallazgos que no lo tenían, y «Biopsias de mucosa de aspecto normal» para cualquier región (por ejemplo colitis microscópica).
