@@ -150,7 +150,7 @@ var LUMEN_PDF = (function () {
     if (d.mm) b.unshift(d.mm + ' mm');
     return b.map(function (x) { return '<span class="badge">' + esc(x) + '</span>'; }).join('');
   }
-  var RES = { fria: 'Asa fría', caliente: 'Asa caliente', pinza: 'Pinza', emrb: 'EMR en bloque', emrf: 'EMR fragmentada', esd: 'ESD', bx: 'Biopsia', no: 'No resecado' };
+  var RES = { fria: 'Asa fría', caliente: 'Asa caliente', pinza: 'Pinza', emrb: 'EMR en bloque', emrf: 'EMR fragmentada', esd: 'ESD', bx: 'Biopsia', no: 'No resecado', pol: 'Polipectomía', emr: 'EMR', nada: 'Sin resección' };
 
   function hojaMedico(e, ev, cfg) {
     var p = e.paciente, vcc = e.tipo === 'vcc', q = e.calidad;
@@ -185,7 +185,7 @@ var LUMEN_PDF = (function () {
     hs.forEach(function (h, i) {
       var o = e.hallazgos.filter(function (x) { return x.id === h.id; })[0], d = (o && o.d) || {}, hecho = [];
       if (h.tipo === 'hernia') { var rpH = (ev.reparos || {}).hernia; d = Object.assign({}, d, { hill: (function (x) { return x === 'ne' ? '' : x; })((e.retro || {}).hill || d.hill), cm: rpH !== null && rpH !== undefined ? rpH : d.cm }); }
-      if (d.res) hecho.push(RES[d.res] + (d.completa === 'si' ? ', completa' : d.completa === 'dudosa' ? ', completitud dudosa' : d.completa === 'no' ? ', incompleta' : ''));
+      if (d.res) hecho.push((RES[d.res] || d.res) + (L.enPieza(h.tipo, d) ? ', ' + L.enPieza(h.tipo, d) : '') + (d.completa === 'si' ? ', completa' : d.completa === 'dudosa' ? ', completitud dudosa' : d.completa === 'no' ? ', incompleta' : ''));
       if (d.hemo && d.hemo !== 'no') hecho.push('Hemostasia ' + ({ dual: 'combinada', clip: 'con clips', term: 'térmica', polvo: 'con polvo' })[d.hemo]);
       if (d.tatuaje === 'si') hecho.push('Tatuaje');
       if (h.tipo === 'gastropatia' && d.sydney === 'si') hecho.push('Biopsias Sydney');

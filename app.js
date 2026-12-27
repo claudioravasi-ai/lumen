@@ -282,6 +282,8 @@
     polipo_n: 'Cuántas lesiones iguales (mismo tamaño, tipo y conducta) hay en este segmento: se cargan juntas en una sola tarjeta. El total de adenomas cambia el control (5 o más = alto riesgo, ESGE 2020).',
     polipo_imp: 'Lo que sugiere el aspecto antes de la anatomía patológica (NICE, JNET, WASP): hiperplásico, serrada sésil, adenoma o sospecha de cáncer. Orienta si resecar y cómo.',
     polipo_res: 'Cómo se sacó: asa fría (lo habitual hasta 9 mm), asa caliente, pinza, mucosectomía (EMR) en bloque o fragmentada, disección submucosa (ESD), solo biopsia o no resecado.',
+    polipo_pieza: 'Si la lesión se sacó entera (en bloque) o en partes (en fragmentos, piecemeal). Desde 20 mm hay que marcarlo: en fragmentos se controla la cicatriz a los 3-6 meses (ESGE).',
+    polipo_g_pieza: 'Si la lesión se sacó entera (en bloque) o en partes (en fragmentos, piecemeal). En fragmentos la patología no puede asegurar los márgenes.',
     polipo_completa: 'Si quedó todo resecado. Lo fragmentado de 20 mm o más se controla en la cicatriz a los 3-6 meses (ESGE).',
     polipo_recup: 'Si la pieza se recuperó para anatomía patológica. Sin pieza no hay histología y el control se calcula con la impresión óptica.',
     polipo_histo: 'Resultado de anatomía patológica, para cargar cuando llegue. No forma parte de este informe: hoy se informa la impresión óptica.',
@@ -417,7 +419,7 @@
     if (h.tipo === 'ulcera' && (c.k === 'bxn' || c.k === 'sosp') && L.ESTOMAGO.indexOf(h.seg) < 0) return ''; /* la BSG 2026 habla de la úlcera gástrica */
     if (h.tipo === 'ulcera' && c.k === 'bxn' && h.d.bx !== 'si') return '';
     if (!L.campoCorresponde(h, c.k)) return '';
-    var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), fa = c.req && vacio;
+    var v = h.d[c.k], vacio = v === undefined || v === '' || (Array.isArray(v) && !v.length), rq = L.esReq(h, c, S.est), fa = rq && vacio;
     var inner;
     if (c.t === 'chips') inner = '<div class="chips">' + c.ops.map(function (o) { return '<button type="button" class="chip' + (String(v) === String(o[0]) ? ' on' : '') + (c.k === 'paris' && PARIS_SVG[o[0]] ? ' chip-paris' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-v="' + esc(o[0]) + '">' + (c.k === 'paris' && PARIS_SVG[o[0]] ? PARIS_SVG[o[0]] : '') + esc(o[1]) + '</button>'; }).join('') + '</div>';
     else if (c.t === 'multi') inner = '<div class="chips">' + c.ops.map(function (o) { var on = (v || []).indexOf(o[0]) >= 0; return '<button type="button" class="chip multi' + (on ? ' on' : '') + '" data-h="' + h.id + '" data-c="' + c.k + '" data-m="1" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
@@ -426,7 +428,7 @@
     var et = esc(c.l) + (c.u && c.t === 'num' ? ' (' + esc(c.u) + ')' : '');
     var ak = AYUDA[h.tipo + '_' + c.k] ? h.tipo + '_' + c.k : c.k;
     if (AYUDA[ak]) { et += qAyuda(ak, c.l); inner = txtAyuda(ak) + inner; }
-    var bloque = campo(et, inner, { req: c.req, falta: fa });
+    var bloque = campo(et, inner, { req: rq, falta: fa });
     if (c.k === 'histo') bloque = '<div class="futuro"><div class="futuro-t">Para completar más adelante · no forma parte de este informe</div><p>Se carga cuando llega la biopsia. Hoy se informa la impresión óptica.' + (S.est.firmado ? '' : ' Si el informe ya está firmado, se carga con «Modificar informe».') + '</p>' + bloque + '</div>';
     return (c.sec ? '<div class="sec sec-sub">' + esc(c.sec) + '</div>' : '') + bloque;
   }

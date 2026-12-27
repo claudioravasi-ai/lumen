@@ -6,6 +6,8 @@
    El texto no se manda a ningún servidor. La IA gratuita de Chrome (si el equipo la tiene) corre local. */
 (function () {
   'use strict';
+  /* en bloque o en fragmentos, sobre el texto ya sin tildes y en minúscula */
+  function piezaDe(s) { return /fragmentad|en (\w+ )?fragmentos|piecemeal|en (\w+ )?(partes|piezas)\b/.test(s) ? 'frag' : /\ben bloque/.test(s) ? 'bloque' : ''; }
   var PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
   var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/';
   var TESS_CORE = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1';
@@ -311,9 +313,11 @@
           else if (/asa caliente|asa de diatermia|polipectomia (con asa )?(caliente|con diatermia)/.test(s)) d.res = 'caliente';
           else if (/\besd\b|diseccion submucosa/.test(s)) d.res = 'esd';
           else if (/\brme\b|\bemr\b|mucosectomia|reseccion mucosa endoscopica/.test(s)) { if (/fragment|piecemeal|en partes|en piezas/.test(s)) d.res = 'emrf'; else if (/en bloque/.test(s)) d.res = 'emrb'; else est.dudas.push({ txt: 'Mucosectomía de la lesión de ' + (mm || '?') + ' mm: el informe no dice si fue en bloque o fragmentada. Elegilo en el hallazgo.', seg: seg || estacionPorCm(cm) }); }
+          else if (/piecemeal|reseccion fragmentada/.test(s)) est.dudas.push({ txt: 'Pólipo de ' + (mm || '?') + ' mm resecado en fragmentos: el informe no dice con qué. Elegilo en el hallazgo.', seg: seg || estacionPorCm(cm) });
           else if (/pinza/.test(s)) d.res = 'pinza';
           else if (/biopsi/.test(s)) d.res = 'bx';
           else if (/no se rese|no resec|se deja/.test(s)) d.res = 'no';
+          var pzI = piezaDe(s); if (pzI && /^(fria|caliente|esd)$/.test(d.res || '')) d.pieza = pzI;
           if (/reseccion completa|completamente resec|bordes libres/.test(s)) d.completa = 'si'; else if (/incomplet/.test(s)) d.completa = 'no';
           if (/recupera/.test(s)) d.recup = 'si';
           if (/tinta china|tatuaje|tatu/.test(s)) d.tatuaje = 'si';
@@ -345,7 +349,7 @@
         else if (/varices/.test(s) && !/gastric|fund/.test(s)) { var vd = { rojos: /signos rojos|red wale|puntos rojos/.test(s) && !/sin signos rojos/.test(s) ? 'si' : /sin signos rojos/.test(s) ? 'no' : '', sangrado: /sangrado activo/.test(s) ? 'activo' : 'no', lig: /ligad/.test(s) ? 'si' : '' }; if ((m = f.match(/(?:grado|Paquet)\s*(IV|III|II|I)\b/i))) vd.paquet = m[1].toUpperCase(); nuevo('varices_e', vd, 'esof_inf'); }
         else if (/ulcera/.test(s)) { var ud = {}; if (mm != null) ud.mm = String(mm); if ((m = f.match(/Forrest\s*(I{1,3}[abc]?|Ia|Ib|IIa|IIb|IIc|III)/i))) ud.forrest = m[1].replace(/^i/i, 'I').replace(/([IV]+)([ABC])$/, function (a, b, c) { return b + c.toLowerCase(); }); if (/adrenalina|clip|termic|hemostasi/.test(s)) ud.hemo = /adrenalina/.test(s) && /clip|termic|argon/.test(s) ? 'dual' : /clip/.test(s) ? 'clip' : 'term'; nuevo('ulcera', ud, 'bulbo'); }
         else if (/gastritis|gastropatia|atrofia|metaplasia/.test(s) && !/hipertension portal|portal/.test(s)) { var gd = {}; if ((m = f.match(/\b([CO][123])\b/))) gd.kimura = m[1]; if (/(h\.?\s*pylori|\bhp\b)[^.]{0,20}(positiv|\+)/.test(s) || /ureasa positiv/.test(s)) gd.hp = 'pos'; else if (/(h\.?\s*pylori|\bhp\b)[^.]{0,20}negativ/.test(s)) gd.hp = 'neg'; if (/sydney/.test(s)) gd.sydney = 'si'; var zn = []; if (/atrofi/.test(s)) zn.push('atrofia'); if (/metaplasia/.test(s)) zn.push('mi'); if (zn.length) gd.zona = zn; var bxr = []; if (!gd.sydney && /biopsia|muestra/.test(s)) bxr.push('histo'); if (/ureasa|test rapido|giemsa|para (h\.?\s*pylori|hp)\b/.test(s)) bxr.push('hp'); if (bxr.length) gd.bxr = bxr; nuevo('gastropatia', gd, /fondo|techo|fundus/.test(s) ? 'fundus' : /cuerpo/.test(s) && !/antro/.test(s) ? 'cuerpo' : 'antro'); }
-        else if (/polipo/.test(s)) { var pg = { n: '1' }; if (mm != null) pg.mm = String(mm); if ((m = f.match(/\b0\s*-\s*(Ip|Isp|Is|IIa|IIb|IIc|III)\b/))) pg.paris = '0-' + m[1]; if (/fundic/.test(s)) pg.imp = 'fundico'; else if (/hiperplasic/.test(s)) pg.imp = 'hiper'; else if (/adenoma/.test(s)) pg.imp = 'adenoma'; if (/polipectom|asa/.test(s)) pg.res = 'pol'; else if (/biopsi/.test(s)) pg.res = 'bx'; nuevo('polipo_g', pg, 'cuerpo'); }
+        else if (/polipo/.test(s)) { var pg = { n: '1' }; if (mm != null) pg.mm = String(mm); if ((m = f.match(/\b0\s*-\s*(Ip|Isp|Is|IIa|IIb|IIc|III)\b/))) pg.paris = '0-' + m[1]; if (/fundic/.test(s)) pg.imp = 'fundico'; else if (/hiperplasic/.test(s)) pg.imp = 'hiper'; else if (/adenoma/.test(s)) pg.imp = 'adenoma'; if (/\besd\b|diseccion submucosa/.test(s)) pg.res = 'esd'; else if (/\brme\b|\bemr\b|mucosectomia/.test(s)) pg.res = 'emr'; else if (/polipectom|\basa\b/.test(s)) pg.res = 'pol'; else if (/biopsi/.test(s)) pg.res = 'bx'; if (piezaDe(s) && /^(pol|emr|esd)$/.test(pg.res || '')) pg.pieza = piezaDe(s); nuevo('polipo_g', pg, 'cuerpo'); }
         else if (/hipertension portal|mosaico/.test(s)) nuevo('portal', { nota: '' }, 'cuerpo');
         else if (/candid|muguet/.test(s)) nuevo('candida', { nota: '' }, 'esof_med');
         else if (/mallory/.test(s)) nuevo('mallory', { sangrado: /activo/.test(s) ? 'activo' : 'no' }, 'uge');

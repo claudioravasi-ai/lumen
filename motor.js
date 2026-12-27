@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.31';
+  var VERSION = '0.3.32';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -109,7 +109,8 @@ var LUMEN = (function () {
         { k: 'n', l: 'Cantidad', t: 'num', u: 'pólipos', req: 1 },
         { k: 'paris', l: 'París', t: 'chips', req: 1, ops: PARIS },
         { k: 'imp', l: 'Impresión óptica', t: 'chips', req: 1, ops: [['fundico', 'Glándulas fúndicas'], ['hiper', 'Hiperplásico'], ['adenoma', 'Adenoma'], ['otro', 'Otro / dudoso']] },
-        { k: 'res', l: 'Conducta', t: 'chips', req: 1, ops: [['bx', 'Biopsia'], ['pol', 'Polipectomía'], ['emr', 'EMR'], ['esd', 'ESD'], ['nada', 'Sin resección']] }] },
+        { k: 'res', l: 'Conducta', t: 'chips', req: 1, ops: [['bx', 'Biopsia'], ['pol', 'Polipectomía'], ['emr', 'EMR'], ['esd', 'ESD'], ['nada', 'Sin resección']] },
+        { k: 'pieza', l: '¿Cómo salió?', t: 'chips', ops: [['bloque', 'En bloque'], ['frag', 'En fragmentos (piecemeal)']] }] },
     lesion_g: { e: 'eda', n: 'Lesión superficial sospechosa (MESDA-G / VS)', ic: '◆', segs: ESOFAGO.concat(ESTOMAGO),
       campos: [
         { k: 'mm', l: 'Tamaño', t: 'num', u: 'mm', req: 1 },
@@ -146,6 +147,7 @@ var LUMEN = (function () {
         { k: 'moco', l: 'Capa de moco (mucus cap)', t: 'chips', ops: SN },
         { k: 'imp', l: 'Impresión óptica', sec: 'Impresión y conducta', t: 'chips', req: 1, ops: [['hp', 'Hiperplásico'], ['ssl', 'Lesión serrada sésil'], ['adenoma', 'Adenoma'], ['tsa', 'Adenoma serrado tradicional'], ['ca', 'Sospecha de cáncer']] },
         { k: 'res', l: 'Resección', t: 'chips', req: 1, ops: [['fria', 'Asa fría'], ['caliente', 'Asa caliente'], ['pinza', 'Pinza'], ['emrb', 'EMR en bloque'], ['emrf', 'EMR fragmentada'], ['esd', 'ESD'], ['bx', 'Solo biopsia'], ['no', 'No resecado']] },
+        { k: 'pieza', l: '¿Cómo salió?', t: 'chips', ops: [['bloque', 'En bloque'], ['frag', 'En fragmentos (piecemeal)']] },
         { k: 'completa', l: 'Resección', t: 'chips', ops: [['si', 'Completa'], ['dudosa', 'Dudosa'], ['no', 'Incompleta']] },
         { k: 'recup', l: 'Pieza recuperada', t: 'chips', ops: SN },
         { k: 'tatuaje', l: 'Marcación con tinta china (tatuaje)', t: 'chips', ops: SN },
@@ -406,8 +408,16 @@ var LUMEN = (function () {
   function reglas25(est) { var f = est && est.firmado; return !f || !!f.motor; }
 
   /* Campos que dependen de otro: si no corresponden, no se muestran ni se piden */
+  /* 0.3.32 · en bloque o en fragmentos (pedido de Claudio, 27-12-2026). En colon la EMR ya lo dice en su propia opción.
+     Desde 20 mm es obligatorio: de eso depende el control del sitio. Lo firmado antes no cambia. */
+  function reglas32(est) { var f = est && est.firmado; if (!f) return true; var v = String(f.motor || '0.0.0').split('.'); return +v[0] > 0 || +v[1] > 3 || (+v[1] === 3 && +v[2] >= 32); }
+  function pideP(tipo, d) { return (tipo === 'polipo' ? ['fria', 'caliente', 'esd'] : tipo === 'polipo_g' ? ['pol', 'emr', 'esd'] : []).indexOf((d || {}).res) >= 0; }
+  function enPieza(tipo, d) { return !pideP(tipo, d) ? '' : d.pieza === 'frag' ? 'en fragmentos' : d.pieza === 'bloque' ? 'en bloque' : ''; }
+  function fragmentada(tipo, d) { return (tipo === 'polipo' && d.res === 'emrf') || enPieza(tipo, d) === 'en fragmentos'; }
+  function esReq(h, c, est) { return c.k === 'pieza' ? num((h.d || {}).mm) >= 20 && reglas32(est) : !!c.req; }
   function campoCorresponde(h, k) {
     var d = h.d || {};
+    if (k === 'pieza') return pideP(h.tipo, d);
     if (k === 'bxgn') return h.tipo === 'bx_normal' || d.bxg === 'si';
     if (k === 'motivoTxt') return d.motivo === 'otro';
     if (h.tipo !== 'anastomosis') return true;
@@ -513,7 +523,7 @@ var LUMEN = (function () {
     /* la válvula de Hill se mira en retrovisión: se marca en el Cardias (informes viejos la traen dentro de la hernia) */
     if (h.tipo === 'hernia' && (!est || duenoCampo(est, 'cm', 'hernia') === h.id) && !h.d.hill && !((est || {}).retro || {}).hill && !(est && (est.hallazgos || []).some(function (x) { return x.tipo === 'hernia' && x.d.hill; }))) f.push('Válvula de Hill');
     t.campos.forEach(function (c) {
-      if (!c.req || !campoCorresponde(h, c.k)) return;
+      if (!esReq(h, c, est) || !campoCorresponde(h, c.k)) return;
       if (h.tipo === 'anastomosis' && !reglas25(est)) return; /* informe firmado antes de que se preguntara */
       if (est && esUnaVez(h.tipo, c.k) && duenoCampo(est, c.k, h.tipo) !== h.id) return; /* ya se pregunta en otra región */
       if (c.k === 'paquet' && h.d.tam) return; /* informe viejo con tamaño en mm */
@@ -883,10 +893,10 @@ var LUMEN = (function () {
   };
 
   EV.polipo_g = function (d, ctx) {
-    var mm = num(d.mm), r = R({ refs: ['París', 'ESGE / BSG pólipos gástricos'] });
+    var mm = num(d.mm), pz = enPieza('polipo_g', d), r = R({ refs: ['París', 'ESGE / BSG pólipos gástricos'] });
     var tipos = { fundico: 'de glándulas fúndicas', hiper: 'hiperplásico', adenoma: 'adenomatoso', otro: 'a filiar' };
     r.titulo = (num(d.n) > 1 ? d.n + ' pólipos gástricos' : 'Pólipo gástrico') + ' ' + tipos[d.imp] + ', ' + mm + ' mm';
-    r.tecnico = r.titulo + ', París ' + d.paris + '. Conducta: ' + d.res + '.';
+    r.tecnico = r.titulo + ', París ' + d.paris + '. Conducta: ' + (reglas32(ctx && ctx.est) ? ({ bx: 'biopsia', pol: 'polipectomía', emr: 'mucosectomía (EMR)', esd: 'disección submucosa (ESD)', nada: 'sin resección' })[d.res] + (pz ? ', ' + pz : '') : d.res) + '.';
     r.paciente = 'Hay ' + (num(d.n) > 1 ? 'pequeñas elevaciones' : 'una pequeña elevación') + ' (pólipo) en el estómago.';
     r.nivel = d.imp === 'adenoma' ? 2 : d.imp === 'fundico' ? 0 : 1;
     if (d.imp === 'fundico') {
@@ -903,9 +913,10 @@ var LUMEN = (function () {
       r.dx = 'Adenoma gástrico'; r.significa = 'Es una lesión que podría transformarse con los años; por eso se busca sacarla completa.';
       r.tratamiento.push('Resección completa (EMR/ESD según tamaño)', 'Biopsias de mucosa de fondo y H. pylori');
       r.seguimiento = 'Control endoscópico al año de la resección y luego según hallazgos (ESGE).'; r.meses = 12;
+      if (pz === 'en fragmentos') alerta(r, 'warn', 'Adenoma gástrico resecado en fragmentos: la patología no puede asegurar los márgenes. Revisar bien la cicatriz en el control.');
       if (d.res === 'bx' || d.res === 'nada') alerta(r, 'warn', 'Adenoma gástrico no resecado: planificar resección completa.');
     } else { r.dx = 'Pólipo gástrico a filiar'; r.significa = 'Se define con la biopsia.'; r.seguimiento = 'Según histología.'; }
-    if (d.res && d.res !== 'nada') r.muestra = 'Pólipo gástrico (' + (reglas27(ctx && ctx.est) ? { bx: 'biopsia', pol: 'polipectomía', emr: 'mucosectomía (EMR)', esd: 'disección submucosa (ESD)' }[d.res] : d.res) + ')';
+    if (d.res && d.res !== 'nada') r.muestra = 'Pólipo gástrico (' + (reglas27(ctx && ctx.est) ? { bx: 'biopsia', pol: 'polipectomía', emr: 'mucosectomía (EMR)', esd: 'disección submucosa (ESD)' }[d.res] : d.res) + (pz ? ', ' + pz : '') + ')';
     return r;
   };
 
@@ -991,7 +1002,7 @@ var LUMEN = (function () {
     if (d.jnet) { opt.push('JNET ' + d.jnet + ' (' + JNET_S[d.jnet] + ')'); r.refs.push('JNET'); }
     if (d.kudo) { opt.push('Kudo ' + d.kudo.replace('IIIS', 'III-S').replace('IIIL', 'III-L').replace('VI', 'V-I').replace('VN', 'V-N') + ' (' + KUDO_S(d.kudo) + ')'); r.refs.push('Kudo'); }
     if (wasp) { opt.push('WASP ' + wasp + '/4' + (wasp >= 2 ? ' (sugiere lesión serrada)' : '')); r.refs.push('WASP'); }
-    r.tecnico = r.titulo + '. ' + (opt.length ? 'Caracterización óptica: ' + opt.join(', ') + '. ' : '') + 'Impresión: ' + IMP_TXT[d.imp] + '. ' + 'Tratamiento: ' + RES_TXT[d.res] + (d.completa ? ' (' + ({ si: 'completa', dudosa: 'completitud dudosa', no: 'incompleta' })[d.completa] + ')' : '') + (d.recup === 'si' ? ', pieza recuperada' : d.recup === 'no' ? ', pieza no recuperada' : '') + (d.tatuaje === 'si' ? ', marcada con tinta china' : '') + '.' + (d.histo && d.histo !== 'pend' ? ' Histología: ' + HISTO_TXT[d.histo] + '.' : '');
+    r.tecnico = r.titulo + '. ' + (opt.length ? 'Caracterización óptica: ' + opt.join(', ') + '. ' : '') + 'Impresión: ' + IMP_TXT[d.imp] + '. ' + 'Tratamiento: ' + RES_TXT[d.res] + (enPieza('polipo', d) ? ', ' + enPieza('polipo', d) : '') + (d.completa ? ' (' + ({ si: 'completa', dudosa: 'completitud dudosa', no: 'incompleta' })[d.completa] + ')' : '') + (d.recup === 'si' ? ', pieza recuperada' : d.recup === 'no' ? ', pieza no recuperada' : '') + (d.tatuaje === 'si' ? ', marcada con tinta china' : '') + '.' + (d.histo && d.histo !== 'pend' ? ' Histología: ' + HISTO_TXT[d.histo] + '.' : '');
     var h = d.histo && d.histo !== 'pend' ? d.histo : null;
     r.dx = h ? HISTO_TXT[h].charAt(0).toUpperCase() + HISTO_TXT[h].slice(1) : 'Impresión óptica: ' + IMP_TXT[d.imp] + ' (histología pendiente)';
     r.paciente = n > 1 ? 'Encontramos ' + n + ' pólipos de hasta ' + mm + ' mm.' : 'Encontramos un pólipo de ' + mm + ' mm (' + (mm < 10 ? 'pequeño' : mm < 20 ? 'mediano' : 'grande') + ').';
@@ -1005,7 +1016,7 @@ var LUMEN = (function () {
       r.seguimiento = 'Turno preferencial con el equipo tratante.'; r.meses = 1;
       r.pronostico = 'Depende del estadio: los tumores tempranos tienen muy alta tasa de curación.';
       r.diferencial = ['Adenocarcinoma con invasión submucosa profunda', 'Adenoma con displasia de alto grado'];
-      if (d.res === 'emrf') alerta(r, 'err', 'Sospecha de invasión profunda con EMR fragmentada: la pieza en fragmentos impide evaluar márgenes y profundidad. Tatuar y llevar a ateneo quirúrgico.');
+      if (fragmentada('polipo', d)) alerta(r, 'err', 'Sospecha de invasión profunda con ' + (d.res === 'emrf' ? 'EMR' : 'resección') + ' fragmentada: la pieza en fragmentos impide evaluar márgenes y profundidad. Tatuar y llevar a ateneo quirúrgico.');
       if (d.tatuaje !== 'si' && d.res !== 'fria') alerta(r, 'warn', 'Lesión sospechosa sin tatuaje: dificulta ubicarla en cirugía o en el control.');
     } else if (benigno) {
       r.nivel = 0;
@@ -1023,7 +1034,7 @@ var LUMEN = (function () {
     if (wasp >= 2 && d.imp !== 'ssl' && d.imp !== 'ca') alerta(r, 'warn', 'WASP con ' + wasp + ' signos (≥2) sugiere lesión serrada sésil; la impresión registrada es ' + IMP_TXT[d.imp] + '.');
     if (d.imp === 'hp' && PROXIMAL[seg] && mm >= 10) alerta(r, 'warn', 'Hiperplásico ≥10 mm en colon proximal: alta probabilidad de que sea lesión serrada sésil. Resecar completo y tratarlo como tal.');
     if (d.imp === 'ssl' && d.moco !== 'si' && PROXIMAL[seg]) alerta(r, 'info', 'Las lesiones serradas proximales suelen tener capa de moco y bordes imprecisos: registrar el moco y marcar bordes antes de resecar ayuda a una resección completa.');
-    if (d.jnet === '2B' || d.kudo === 'VI') { alerta(r, 'warn', (d.jnet === '2B' ? 'JNET 2B' : 'Kudo V-I') + ': posible displasia de alto grado o invasión superficial. Indicada resección en bloque (EMR en bloque si ≤20 mm o ESD); considerar cristal violeta.'); if (d.res === 'emrf') alerta(r, 'err', 'JNET 2B / Kudo V-I resecado en fragmentos: la evaluación histológica del margen queda comprometida.'); }
+    if (d.jnet === '2B' || d.kudo === 'VI') { alerta(r, 'warn', (d.jnet === '2B' ? 'JNET 2B' : 'Kudo V-I') + ': posible displasia de alto grado o invasión superficial. Indicada resección en bloque (EMR en bloque si ≤20 mm o ESD); considerar cristal violeta.'); if (fragmentada('polipo', d)) alerta(r, 'err', 'JNET 2B / Kudo V-I resecado en fragmentos: la evaluación histológica del margen queda comprometida.'); }
     if (d.lst && d.lst !== 'no') {
       var rk = LST_RIESGO[d.lst];
       r.tecnico += ' Riesgo publicado de invasión submucosa para ' + LST_TXT[d.lst] + ': ~' + String(rk).replace('.', ',') + ' %.';
@@ -1039,7 +1050,9 @@ var LUMEN = (function () {
     if (d.paris === '0-Ip' && mm >= 20 && d.res === 'caliente') r.tratamiento.push('Pediculado grande: considerar profilaxis mecánica del sangrado (endoloop o clips) si cabeza ≥20 mm o pedículo ≥10 mm');
     if (d.res === 'no' && !cancer) alerta(r, 'warn', 'Lesión no resecada: dejar explicado el motivo y planificar la resección.');
     if (d.recup === 'no' && d.res !== 'no' && d.res !== 'bx') alerta(r, 'info', 'Pieza no recuperada: el intervalo se calcula con la impresión óptica.');
-    if (d.res === 'emrf' && mm >= 20) r.tratamiento.push('Control del sitio de resección a los 3-6 meses (fragmentada ≥20 mm), luego a los 12 meses');
+    if (fragmentada('polipo', d) && mm >= 20) r.tratamiento.push('Control del sitio de resección a los 3-6 meses (fragmentada ≥20 mm), luego a los 12 meses');
+    /* 10-19 mm: la ESGE 2020 subió el corte de 10 a 20 mm; BSG/ACPGBI/PHE 2020: control a los 2-6 meses si no se sabe si salió completa; JGES 2015 no pone tamaño. Decide el médico. */
+    if (reglas32(ctx && ctx.est) && fragmentada('polipo', d) && mm >= 10 && mm < 20 && !cancer && d.completa !== 'no' && d.completa !== 'dudosa') alerta(r, 'info', 'Resección en fragmentos de 10 a 19 mm: las guías no coinciden en el control temprano. ESGE y USMSTF 2020 lo piden desde 20 mm; la británica (BSG 2020) sugiere considerarlo a los 2-6 meses si no se sabe si salió completa; la japonesa (JGES 2015), a los 6 meses. Si hay dudas, marcá «Resección: Dudosa» y el control pasa a los 3-6 meses.');
     if ((d.completa === 'no' || d.completa === 'dudosa') && !(reglas25(ctx && ctx.est) && benigno && mm < 10)) alerta(r, 'warn', 'Resección ' + (d.completa === 'no' ? 'incompleta' : 'de completitud dudosa') + ': control del sitio a los 3-6 meses.');
     if (d.imp === 'hp' && RECTOSIGMA[seg] && mm <= 5 && d.nice === '1') r.tratamiento.push('Hiperplásico diminuto de rectosigma con NICE 1: puede dejarse sin resecar con alta confianza óptica (estrategia "diagnosticar y no resecar").');
     /* diferenciales a considerar mientras no hay histología (segunda mirada) */
@@ -1048,7 +1061,7 @@ var LUMEN = (function () {
       else if (d.imp === 'hp' && PROXIMAL[seg] && mm >= 10) r.diferencial = ['Lesión serrada sésil'];
       else if (d.imp === 'adenoma' && (d.jnet === '2B' || d.kudo === 'VI' || d.paris === '0-IIc' || d.lst === 'NGPD')) r.diferencial = ['Adenoma con displasia de alto grado', 'Adenocarcinoma con invasión submucosa superficial (T1)'];
     }
-    if (d.res && d.res !== 'no' && d.recup !== 'no') r.muestra = 'Pólipo ' + d.mm + ' mm, ' + segNombre(seg).toLowerCase() + ' (' + RES_TXT[d.res] + ')';
+    if (d.res && d.res !== 'no' && d.recup !== 'no') r.muestra = 'Pólipo ' + d.mm + ' mm, ' + segNombre(seg).toLowerCase() + ' (' + RES_TXT[d.res] + (enPieza('polipo', d) ? ', ' + enPieza('polipo', d) : '') + ')';
     if (h && d.imp && !cancer) {
       var concord = { hp: ['hp'], ssl: ['ssl', 'ssld'], adenoma: ['at', 'atv', 'dag'], tsa: ['tsa'] };
       if (concord[d.imp] && concord[d.imp].indexOf(h) < 0) alerta(r, 'info', 'La histología (' + HISTO_TXT[h] + ') no coincide con la impresión óptica (' + IMP_TXT[d.imp] + '). Prevalece la anatomía patológica; útil para auditar el diagnóstico óptico.');
@@ -1288,7 +1301,7 @@ var LUMEN = (function () {
       if (!h) provisorio = true;
       var cls = h || (invasionProfunda(d) ? 'ca' : ({ hp: 'hp', ssl: 'ssl', adenoma: 'at', tsa: 'tsa', ca: 'ca' })[d.imp]);
       n += cant;
-      if (d.res === 'emrf' && mm >= 20) fragm20 = true;
+      if (fragmentada('polipo', d) && mm >= 20) fragm20 = true;
       if (cls === 'ca') carcinoma = true;
       else if (cls === 'at' || cls === 'atv' || cls === 'dag') { adenomas += cant; if (mm >= 10) adGrande = true; if (cls !== 'at') adAvanz = true; }
       else if (cls === 'ssl' || cls === 'ssld') { ssl += cant; if (mm >= 10) sslGrande = true; if (cls === 'ssld') sslDisp = true; }
@@ -1514,7 +1527,7 @@ var LUMEN = (function () {
     if (pista && !p.hered) { total++; faltan.push({ txt: 'Síndrome hereditario de colon: los antecedentes o la indicación lo nombran, marcá cuál es (o «No»)', pes: 'paciente' }); }
     else if (pista) { total++; hecho++; }
     sinVer.forEach(function (s) { faltan.push({ txt: s.n + ': sin evaluar (marcar Normal o cargar el hallazgo)', pes: 'segmento', seg: s.id }); });
-    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return c.req && campoCorresponde(h, c.k) && !(h.tipo === 'anastomosis' && !reglas25(est)); }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg, hid: h.id }); }); });
+    (est.hallazgos || []).forEach(function (h) { var t = TIPOS[h.tipo]; var rq = t.campos.filter(function (c) { return esReq(h, c, est) && campoCorresponde(h, c.k) && !(h.tipo === 'anastomosis' && !reglas25(est)); }).length, fl = faltantes(h, est); total += rq; hecho += rq - fl.length; fl.forEach(function (l) { faltan.push({ txt: t.n + ' en ' + segNombre(h.seg).toLowerCase() + ': falta «' + l + '»', pes: 'segmento', seg: h.seg, hid: h.id }); }); });
     if (est.tipo === 'vcc') {
       total += 4; var b = (est.calidad || {}).boston || {}, bd = b.d != null && b.d !== '', bt = b.t != null && b.t !== '', bi = b.i != null && b.i !== '', ci = !!(est.calidad || {}).ciego;
       hecho += (bd ? 1 : 0) + (bt ? 1 : 0) + (bi ? 1 : 0) + (ci ? 1 : 0);
@@ -1665,6 +1678,6 @@ var LUMEN = (function () {
     return l;
   }
 
-  return { campoCorresponde: campoCorresponde, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, num: num, ANTIT: ANTIT, antitromboticos: antitromboticos, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { campoCorresponde: campoCorresponde, esReq: esReq, enPieza: enPieza, fragmentada: fragmentada, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, num: num, ANTIT: ANTIT, antitromboticos: antitromboticos, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;
