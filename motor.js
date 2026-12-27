@@ -4,7 +4,7 @@
 var LUMEN = (function () {
   'use strict';
 
-  var VERSION = '0.3.35';
+  var VERSION = '0.3.36';
 
   /* ---------- Recorrido (estaciones de la línea) ---------- */
   var SEG = {
@@ -412,6 +412,7 @@ var LUMEN = (function () {
      Desde 20 mm es obligatorio: de eso depende el control del sitio. Lo firmado antes no cambia. */
   function reglas33(est) { var f = est && est.firmado; if (!f) return true; var v = String(f.motor || '0.0.0').split('.'); return +v[0] > 0 || +v[1] > 3 || (+v[1] === 3 && +v[2] >= 33); }
   function reglas35(est) { var f = est && est.firmado; if (!f) return true; var v = String(f.motor || '0.0.0').split('.'); return +v[0] > 0 || +v[1] > 3 || (+v[1] === 3 && +v[2] >= 35); }
+  function reglas36(est) { var f = est && est.firmado; if (!f) return true; var v = String(f.motor || '0.0.0').split('.'); return +v[0] > 0 || +v[1] > 3 || (+v[1] === 3 && +v[2] >= 36); }
   function reglas32(est) { var f = est && est.firmado; if (!f) return true; var v = String(f.motor || '0.0.0').split('.'); return +v[0] > 0 || +v[1] > 3 || (+v[1] === 3 && +v[2] >= 32); }
   function pideP(tipo, d) { return (tipo === 'polipo' ? ['fria', 'caliente', 'esd'] : tipo === 'polipo_g' ? ['pol', 'emr', 'esd'] : []).indexOf((d || {}).res) >= 0; }
   function enPieza(tipo, d) { return !pideP(tipo, d) ? '' : d.pieza === 'frag' ? 'en fragmentos' : d.pieza === 'bloque' ? 'en bloque' : ''; }
@@ -624,6 +625,13 @@ var LUMEN = (function () {
     r.paciente = 'El final del esófago está irritado por el ácido que sube del estómago (reflujo).';
     r.significa = la === 'A' || la === 'B' ? 'Es una inflamación leve a moderada que suele curarse bien con medicación.' : 'Es una inflamación extensa. En general mejora con medicación, pero hay que controlarla.';
     r.tratamiento = ['Inhibidor de la bomba de protones (IBP) 8 semanas' + (la === 'C' || la === 'D' ? ' a dosis plena' : ''), 'Medidas: bajar de peso si corresponde, cenar 3 h antes de acostarse, elevar la cabecera'];
+    if (reglas36(ctx.est)) {
+      if (la === 'C' || la === 'D') r.tratamiento.push('Alternativa al IBP en grado C o D: vonoprazan 20 mg una vez al día, hasta 8 semanas; mantenimiento, 10 mg una vez al día (AGA 2024)');
+      else r.tratamiento.push('Si el IBP bien tomado no alcanza: vonoprazan 20 mg una vez al día, de 4 a 8 semanas (AGA 2024)');
+      if (!ctx.tipos.ulcera) r.tratamiento.push('Sucralfato, solo como agregado o en el embarazo: 1 g cuatro veces al día, una hora antes de las comidas y al acostarse (el ACG 2022 no lo aconseja de rutina en el reflujo)');
+      r.tratamiento.push('Proquinético, solo si hay vaciamiento lento del estómago comprobado (ACG 2022), antes de las comidas: domperidona 10 mg tres veces al día, hasta 7 días; o itoprida 50 mg, mosaprida 5 mg o cinitaprida 1 mg, tres veces al día');
+      r.refs.push('AGA 2024 vonoprazan', 'ACG 2022 reflujo');
+    }
     if (la === 'C' || la === 'D') {
       r.seguimiento = 'Nueva endoscopía tras 8-12 semanas de IBP, para confirmar curación y descartar Barrett por debajo de la inflamación (ACG 2022).';
       r.meses = 3;
@@ -790,6 +798,11 @@ var LUMEN = (function () {
       r.tratamiento.push('Considerar remover el coágulo y tratar el vaso subyacente', 'IBP a dosis alta');
     } else {
       r.tratamiento.push('IBP por 4-8 semanas (8 si es gástrica)');
+      if (reglas36(ctx.est) && (gastrica || seg === 'bulbo' || seg === 'd2')) {
+        if (!ctx.tipos.esofagitis) r.tratamiento.push(gastrica ? 'Si el IBP no alcanza o no se puede usar: vonoprazan 20 mg una vez al día, hasta 8 semanas' : 'Si el IBP no alcanza o no se puede usar: vonoprazan 20 mg una vez al día, hasta 6 semanas');
+        r.tratamiento.push('Sucralfato, como alternativa o agregado: 1 g cuatro veces al día, una hora antes de las comidas y al acostarse, de 4 a 8 semanas');
+        r.refs.push('AGA 2024 vonoprazan');
+      }
     }
     r.tratamiento.push('Buscar y erradicar Helicobacter pylori', 'Suspender antiinflamatorios (AINE) si es posible');
     if (gastrica) {
@@ -863,10 +876,13 @@ var LUMEN = (function () {
     r.significa = extenso ? 'Es un terreno en el que conviene hacer controles periódicos para detectar cambios a tiempo.' : 'No parecería grave; se trata la causa si la hay.';
     r.nivel = extenso ? 2 : (k === '0' && !hayMi) ? 0 : 1;
     if (d.hp === 'pos' && hpDueno) r.tratamiento.push('Erradicar H. pylori (esquema cuádruple 14 días)', 'Confirmar curación con test de aire o antígeno en materia fecal, ≥4 semanas tras el tratamiento y 2 semanas sin IBP');
+    if (d.hp === 'pos' && hpDueno && reglas36(ctx.est)) { r.tratamiento.push('En la erradicación, vonoprazan 20 mg dos veces al día puede reemplazar al IBP (AGA 2024). Otra opción, si no hay alergia a la penicilina: vonoprazan 20 mg dos veces al día y amoxicilina 1 g tres veces al día, 14 días (ACG 2024)');
+      r.refs.push('AGA 2024 vonoprazan', 'ACG 2024 H. pylori'); }
     if (d.hp === 'pos') r.nivel = Math.max(r.nivel, 1);
     if (d.hp === 'neg' && hpDueno && !(ctx.tipos || {}).ulcera && conTextos2412(ctx)) {
       if (!otroIBP(ctx)) {
         r.tratamiento.push('Gastritis sin síntomas: no requiere medicación por este hallazgo', 'Gastritis con dolor o ardor de estómago: IBP una vez al día, antes de comer, hasta 8 semanas; después, suspender o seguir con la dosis más baja que controle los síntomas');
+        if (reglas36(ctx.est)) r.tratamiento.push('Gastritis con síntomas, si el IBP no alcanza o no se puede usar: sucralfato 1 g cuatro veces al día, una hora antes de las comidas y al acostarse, hasta 8 semanas');
         r.refs.push('BSG 2022 dispepsia funcional', 'ACG/CAG 2017 dispepsia');
       }
       r.tratamiento.push('Evitar antiinflamatorios (AINE) si es posible, el alcohol y el tabaco');
@@ -1552,7 +1568,7 @@ var LUMEN = (function () {
     var obs = [], porO = {}; alertas.forEach(function (a) { if (a.tipo === 'info') return; if (porO[a.txt]) { porO[a.txt].n += a.n || 1; return; } obs.push(porO[a.txt] = { tipo: a.tipo, txt: a.txt, n: a.n || 1 }); });
     var obsT = obs.map(function (o) { return o.txt + (o.n > 1 ? ' (en ' + o.n + ' hallazgos)' : ''); });
     if (obsT.length || ed.hay('ia|revision')) { var obsM = ed.texto('ia|revision', 'Segunda mirada por IA', 'Revisión automática', obsT, 1, 1); hoja.revision = ed.lista[ed.lista.length - 1].cambio ? obsM : null; }
-    hoja.ia = est.ia && est.ia.texto ? ed.texto('ia|opinion', 'Segunda mirada por IA', 'Opinión de la IA', est.ia.texto) : '';
+    hoja.ia = iaVigente(est) && est.ia.texto ? ed.texto('ia|opinion', 'Segunda mirada por IA', 'Opinión de la IA', est.ia.texto) : '';
     var editables = ed.juntos(), viejos = editables.filter(function (x) { return x.viejo; });
     if (viejos.length) alertas.push({ tipo: 'err', txt: 'Cambiaron los datos después de que editaste ' + (viejos.length > 1 ? viejos.length + ' textos' : 'un texto') + ' (' + viejos.map(function (x) { return x.l.toLowerCase(); }).filter(function (x, i, l) { return l.indexOf(x) === i; }).join(', ') + '). Abrí «Editar los textos» y revisá que sigan siendo correctos.', donde: 'Textos editados', editar: true });
 
@@ -1561,8 +1577,30 @@ var LUMEN = (function () {
     var sinTipo = ap ? (est.hallazgos || []).filter(function (h) { return h.tipo === 'polipo' && (!h.d.histo || h.d.histo === 'pend') && frascos.some(function (f) { return f.hid === h.id; }); }) : [];
     if (sinTipo.length && !criterio) alertas.push({ tipo: 'err', txt: 'Llegó la anatomía patológica: falta cargar el resultado en ' + (sinTipo.length > 1 ? sinTipo.length + ' pólipos' : 'el pólipo de ' + segNombre(sinTipo[0].seg).toLowerCase()) + '. El próximo control se calcula con ese dato.', donde: 'Vigilancia' });
 
+    /* cuidados de los remedios sugeridos: una sola vez, para el médico (prospectos argentinos, EMA 2013-2014) */
+    if (reglas36(est)) {
+      var ttoT = res.map(function (h) { return ((h.orig || h).tratamiento || []).join(' '); }).join(' ');
+      if (/vonoprazan/.test(ttoT)) alertas.push({ tipo: 'info', txt: 'Vonoprazan: 10 mg por día si el filtrado es menor de 30 o hay daño moderado o grave del hígado. No usar en embarazo o lactancia, ni con atazanavir, nelfinavir o rilpivirina. Las guías no lo ponen como primera opción en úlcera ni en esofagitis A o B.', donde: 'Tratamiento' });
+      if (/ucralfato(, | 1 g)/.test(ttoT)) alertas.push({ tipo: 'info', txt: 'Sucralfato: no usar en insuficiencia renal grave ni diálisis (tiene aluminio). Tomar los otros remedios 2 horas antes, sobre todo levotiroxina, digoxina, quinolonas y tetraciclinas (también las de la erradicación de H. pylori). Con acenocumarol o warfarina, controlar el RIN.', donde: 'Tratamiento' });
+      if (/domperidona/.test(ttoT)) alertas.push({ tipo: 'info', txt: 'Proquinéticos: domperidona, máximo 30 mg por día; no usar con QT largo, enfermedad cardíaca, potasio o magnesio alterados, daño del hígado moderado o grave, ni con remedios que alargan el QT o inhiben el CYP3A4. Metoclopramida: 10 mg hasta tres veces al día, máximo 5 días (EMA), por el riesgo de movimientos involuntarios.', donde: 'Tratamiento' });
+    }
+
+    /* segunda lectura con el resultado (27-12-2026): ratifica o rectifica lo óptico */
+    var rev = ap && reglas36(est) ? revisionAP(est, res, proximo) : null;
+    if (rev) {
+      if (rev.v === 'ratifica' && rev.motivos.length) alertas.push({ tipo: 'warn', txt: 'Marcaste que la anatomía patológica ratifica lo observado, pero hay diferencias: ' + rev.motivos.join(' ') + ' Revisalo antes de firmar.', donde: 'Anatomía patológica' });
+      if (rev.v === 'rectifica' && criterio && rev.cambia === false) alertas.push({ tipo: 'info', txt: 'La anatomía patológica rectifica lo observado, pero el control sigue siendo el que fijaste a mano (' + enLetras(criterio.meses) + '). Fijate si corresponde cambiarlo.', donde: 'Anatomía patológica' });
+      (est.hallazgos || []).forEach(function (h) {
+        var d = h.d || {}, sg = segNombre(h.seg).toLowerCase();
+        if (h.tipo === 'barrett' && d.disp === 'desc') alertas.push({ tipo: 'warn', txt: 'Llegó la anatomía patológica: en el Barrett sigue «Sin histología previa». Cargá la displasia: de eso depende el control.', donde: segNombre(h.seg) });
+        if (h.tipo === 'gastropatia' && d.hp === 'pend') alertas.push({ tipo: 'warn', txt: 'Llegó la anatomía patológica: H. pylori sigue «pendiente» en ' + sg + '.', donde: segNombre(h.seg) });
+      });
+      if (est.adjunto && est.antesAP && est.adjunto.v && est.adjunto.v <= est.antesAP.v) alertas.push({ tipo: 'warn', txt: 'El PDF de E-BA adjunto es anterior al resultado de la biopsia: reemplazalo por la versión nueva firmada en E-BA.', donde: 'Cierre' });
+    }
+
     /* completitud */
     var total = 0, hecho = 0, faltan = [];
+    if (rev) { total++; if (rev.v) hecho++; else faltan.push({ txt: 'Si la anatomía patológica ratifica o rectifica lo observado', pes: 'cierre' }); }
     if (ap) { total++; if (ap.txt) hecho++; else faltan.push({ txt: 'Qué dice el informe de anatomía patológica', pes: 'cierre' }); }
     var reqP = ['nombre', 'edad', 'fecha', 'indicacion', 'endoscopista', 'consentimiento'], NOMP = { nombre: 'Apellido y nombre del paciente', edad: 'Edad', fecha: 'Fecha del estudio', indicacion: 'Indicación', endoscopista: 'Endoscopista', consentimiento: 'Consentimiento informado' };
     reqP.forEach(function (k) { total++; if (p[k]) hecho++; else faltan.push({ txt: NOMP[k], pes: 'paciente' }); });
@@ -1582,7 +1620,62 @@ var LUMEN = (function () {
     var completitud = total ? Math.round(100 * hecho / total) : 0;
 
     var errores = alertas.filter(function (a) { return a.tipo === 'err'; }).length;
-    return { ap: ap, esperaAP: frascos.length > 0 && !ap, sinTipoAP: sinTipo, editables: editables, hoja: hoja, hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, sinPlazoEii: !!eii && !sugeridoApp, controlMedico: controlMedico, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, reparos: rep, retroTxt: rtx, textoNormal: textoNormal, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
+    return { ap: ap, revAP: rev, iaVigente: iaVigente(est), esperaAP: frascos.length > 0 && !ap, sinTipoAP: sinTipo, editables: editables, hoja: hoja, hallazgos: res, alertas: alertas, frascos: frascos, nivelMax: nivelMax, proximo: proximo, sinPlazoEii: !!eii && !sugeridoApp, controlMedico: controlMedico, vigilancia: vig, calidad: q, completitud: completitud, faltan: faltan, sinVer: sinVer, errores: errores, ileonNoCanulado: ileonNoCanulado, reparos: rep, retroTxt: rtx, textoNormal: textoNormal, criterio: criterio, sugeridoApp: sugeridoApp, version: VERSION };
+  }
+
+  /* ---------- segunda lectura con la anatomía patológica (pedido de Claudio, 27-12-2026) ----------
+     est.antesAP = lo último firmado sin el resultado: { v, m: meses del control, dx: { id: diagnóstico } }. Lo guarda «Cargar el resultado».
+     cierre.ap.veredicto = 'ratifica' | 'rectifica' | 'noconc': lo elige el médico; la app sugiere. */
+  var AP_CONCORD = { hp: ['hp'], ssl: ['ssl', 'ssld'], adenoma: ['at', 'atv', 'dag'], tsa: ['tsa'], ca: ['ca'] };
+  function dxLimpio(t) { return String(t || '').replace(/\s*\([^)]*histolog[^)]*\)/gi, '').trim().toLowerCase(); }
+  function fotoAP(est, ev) {
+    var dx = {}; ev.hallazgos.forEach(function (h) { if (!h.incompleto) dx[h.id] = (h.orig || h).dx || ''; });
+    return { v: est.version || 1, m: ev.proximo ? ev.proximo.m : null, dx: dx };
+  }
+  function tipoCargado(d) { return d && d.histo && d.histo !== 'pend' ? d.histo : null; }
+  function revisionAP(est, res, proximo) {
+    var c = est.cierre.ap, a = est.antesAP || null, ahora = proximo ? proximo.m : null, filas = [], motivos = [], datos = 0;
+    (est.hallazgos || []).forEach(function (h) {
+      var d = h.d || {}, t = tipoCargado(d), sg = segNombre(h.seg), r = res.filter(function (x) { return x.id === h.id; })[0];
+      if (h.tipo === 'polipo') {
+        if (!t || !d.imp) return;
+        datos++; var igual = (AP_CONCORD[d.imp] || []).indexOf(t) >= 0 && t !== 'ssld' && t !== 'dag';
+        filas.push({ seg: sg, antes: IMP_TXT[d.imp], ahora: HISTO_TXT[t], igual: igual });
+        if (!igual) motivos.push(sg + ': la impresión óptica fue ' + IMP_TXT[d.imp] + ' y el laboratorio informó ' + HISTO_TXT[t] + '.');
+        return;
+      }
+      if (!a || !a.dx || a.dx[h.id] == null || !r || r.incompleto) return;
+      var n = (r.orig || r).dx || ''; if (n === a.dx[h.id]) return;
+      datos++; var ig = dxLimpio(n) === dxLimpio(a.dx[h.id]);
+      filas.push({ seg: sg, antes: a.dx[h.id], ahora: n, igual: ig });
+      if (!ig) motivos.push(sg + ': el diagnóstico pasó de «' + a.dx[h.id] + '» a «' + n + '».');
+    });
+    var cambia = a ? a.m !== ahora : null;
+    if (cambia) motivos.push('El próximo control pasó de «' + plazoAP(a.m) + '» a «' + plazoAP(ahora) + '».');
+    var v = ['ratifica', 'rectifica', 'noconc'].indexOf(c.veredicto) >= 0 ? c.veredicto : '';
+    var ctl = ahora == null ? 'sin control programado por estos hallazgos' : 'próximo control ' + enLetras(ahora);
+    var txt = !v ? '' : ({ ratifica: 'La anatomía patológica ratifica lo observado', rectifica: 'La anatomía patológica rectifica lo observado', noconc: 'La anatomía patológica no alcanza para definir el diagnóstico' })[v] +
+      (cambia ? ': el control pasa de «' + plazoAP(a.m) + '» a «' + plazoAP(ahora) + '».' : cambia === false ? ': se mantiene el protocolo de seguimiento (' + ctl + ').' : ': ' + ctl + '.');
+    return { v: v, sugerido: motivos.length ? 'rectifica' : datos ? 'ratifica' : '', motivos: motivos, filas: filas, antes: a ? a.m : null, ahora: ahora, cambia: cambia, txt: txt };
+  }
+  function plazoAP(m) { return m == null ? 'sin fecha programada' : enLetras(m); }
+  /* en palabras para el paciente: sin diagnóstico; lo delicado igual queda retenido hasta hablarlo */
+  function pacienteAP(ev) {
+    var r = ev.revAP; if (!r || !r.v) return '';
+    return ({ ratifica: 'Confirma lo que se vio en el estudio.', rectifica: 'Aportó datos nuevos y tu informe se actualizó.', noconc: 'Todavía no alcanza para definirlo: tu médico te va a decir cómo seguir.' })[r.v] +
+      (r.cambia ? ' Cambió lo indicado para tu próximo control: vale lo que dice este informe.' : r.cambia === false && r.v !== 'noconc' ? ' Lo indicado para tu próximo control no cambia.' : '');
+  }
+  /* datos en que se basó la opinión de la IA: si después cambió la biopsia, esa opinión ya no vale para esta versión */
+  function baseAP(est) {
+    var c = (est.cierre || {}).ap; if (!c || c.llego !== 'si') return '';
+    return 'ap|' + (est.hallazgos || []).map(function (h) { var d = h.d || {}; return [h.id, d.histo || '', d.disp || '', d.hp || ''].join(':'); }).join('|') + '|' + (c.veredicto || '');
+  }
+  function iaVigente(est) { return !!est.ia && (!reglas36(est) || (est.ia.base || '') === baseAP(est)); }
+  /* la indicación la escribe el médico: antes de ir a la IA se le sacan nombre, documento, correo y teléfonos */
+  function sinDatos(t, p) {
+    var s = String(t || '').replace(/\S+@\S+/g, '').replace(/\d[\d.\s-]{5,}\d/g, '').replace(/\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}/g, '');
+    String(p.nombre || '').split(/[\s,.]+/).forEach(function (n) { if (n.length > 2) s = s.replace(new RegExp('(^|[^a-záéíóúüñ])' + n.replace(/[^a-záéíóúüñ]/gi, '.') + '(?![a-záéíóúüñ])', 'gi'), '$1'); });
+    return s.replace(/\s{2,}/g, ' ').trim();
   }
 
   /* ---------- Resumen anónimo para la IA (sin nombre, DNI ni fechas) ---------- */
@@ -1590,7 +1683,9 @@ var LUMEN = (function () {
     var p = est.paciente || {};
     var l = [];
     l.push('Estudio: ' + (est.tipo === 'vcc' ? 'colonoscopía' : 'endoscopía digestiva alta') + '. Edad: ' + (p.edad || '?') + '. Sexo: ' + (p.sexo || '?') + '.');
-    l.push('Indicación: ' + String(p.indicacion || '?').replace(/[.\s]+$/, '') + '.');
+    l.push('Indicación: ' + String(sinDatos(p.indicacion, p) || '?').replace(/[.\s]+$/, '') + '.');
+    /* el texto del laboratorio no va nunca: puede traer el nombre. Va lo que se eligió en la app */
+    if (ev.revAP) l.push('SEGUNDA LECTURA, YA CON LA ANATOMÍA PATOLÓGICA. ' + (ev.revAP.filas.length ? ev.revAP.filas.map(function (f) { return f.seg + ': antes ' + f.antes + '; con el resultado, ' + f.ahora; }).join('. ').replace(/\.\./g, '.') + '. ' : '') + (ev.revAP.v ? 'El médico considera que ' + ({ ratifica: 'ratifica lo óptico', rectifica: 'rectifica lo óptico', noconc: 'no alcanza para definir' })[ev.revAP.v] + '. ' : '') + (ev.revAP.cambia === null ? '' : 'Control antes: ' + plazoAP(ev.revAP.antes) + '. ') + 'Control ahora: ' + plazoAP(ev.revAP.ahora) + '.');
     if (p.antiag === 'si' && reglas27(est)) l.push('Toma antitrombóticos: ' + ((p.antit || []).map(function (k) { return ANTIT.filter(function (x) { return x[0] === k; })[0][1].toLowerCase(); }).join('; ') || 'sin especificar') + (p.antitRiesgo ? '. Riesgo de trombosis: ' + (p.antitRiesgo === 'si' ? 'alto' : 'bajo') : '') + (p.antitSusp ? '. ' + (p.antitSusp === 'si' ? 'Suspendido antes del estudio' : 'Sin suspender') : '') + '.');
     if (ev.calidad.ok.length) l.push('Calidad: ' + ev.calidad.ok.join('; ') + '.');
     ev.hallazgos.forEach(function (h, i) { l.push((i + 1) + '. ' + (h.orig || h).tecnico); }); /* a la IA va lo que armó la app, nunca lo escrito a mano: podría tener un nombre */
@@ -1697,7 +1792,7 @@ var LUMEN = (function () {
     });
     function else_(h, o) { var antes = l.length; [h.dx, h.titulo, o.dx, o.titulo].concat(h.diferencial || [], o.diferencial || []).some(function (t) { ver('Diagnóstico', t, true); return l.length > antes; }); }
     if (ev.nivelMax >= 3 && !l.length) l.push({ donde: 'Semáforo', palabra: '', frase: 'Importante: actuar pronto', firme: true });
-    ver('Conclusión', c.conclusion); ver('Desarrollo', c.desarrollo); ver('Indicaciones', c.indicaciones); if (ev.ap) { ver('Anatomía patológica', ev.ap.txt, true); ver('Mensaje para el paciente', ev.ap.msg); } ver('Opinión de la IA', e.ia && e.ia.texto);
+    ver('Conclusión', c.conclusion); ver('Desarrollo', c.desarrollo); ver('Indicaciones', c.indicaciones); if (ev.ap) { ver('Anatomía patológica', ev.ap.txt, true); ver('Mensaje para el paciente', ev.ap.msg); } ver('Opinión de la IA', iaVigente(e) && e.ia.texto);
     ev.alertas.forEach(function (a) { if (a.tipo !== 'info') ver('Aviso de la app', a.txt, true); });
     return l;
   }
@@ -1733,6 +1828,6 @@ var LUMEN = (function () {
     return l;
   }
 
-  return { campoCorresponde: campoCorresponde, esReq: esReq, enPieza: enPieza, fragmentada: fragmentada, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, nivelP: nivelP, renglonP: renglonP, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, num: num, ANTIT: ANTIT, antitromboticos: antitromboticos, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
+  return { reglas36: reglas36, fotoAP: fotoAP, baseAP: baseAP, iaVigente: iaVigente, pacienteAP: pacienteAP, sinDatos: sinDatos, campoCorresponde: campoCorresponde, esReq: esReq, enPieza: enPieza, fragmentada: fragmentada, pistaHereditaria: pistaHereditaria, NORMAL: NORMAL, difPartes: difPartes, tratamientoMedico: tratamientoMedico, parteMedica: parteMedica, ESTOMAGO: ESTOMAGO, NIVEL_P: NIVEL_P, nivelP: nivelP, renglonP: renglonP, NIVEL_CORTO: NIVEL_CORTO, NIVEL_FRASE: NIVEL_FRASE, delicados: delicados, frasesDelicadas: frasesDelicadas, VERSION: VERSION, reparos: reparos, agruparIguales: agruparIguales, esUnaVez: esUnaVez, todoUnaVez: todoUnaVez, UNA_VEZ: UNA_VEZ, SEG: SEG, ordenRecorrido: ordenRecorrido, TIPOS: TIPOS, tiposPara: tiposPara, faltantes: faltantes, sydneyDueno: sydneyDueno, duenoCampo: duenoCampo, evaluar: evaluar, num: num, ANTIT: ANTIT, antitromboticos: antitromboticos, segNombre: segNombre, resumenAnonimo: resumenAnonimo, enLetras: enLetras, vigilanciaColon: vigilanciaColon, infoDiferencial: infoDiferencial };
 })();
 if (typeof module !== 'undefined') module.exports = LUMEN;

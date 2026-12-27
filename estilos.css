@@ -350,7 +350,9 @@ details.tabla table { margin-bottom: 10px; }
 /* ---- informe firmado: candado y versiones ---- */
 .candado { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px; padding: 10px 12px; border-radius: 14px; background: #f3fbf8; border: 1px solid #bfe8d8; }
 .candado > span { font-size: 20px; } .candado div { flex: 1; } .candado b { display: block; } .candado small { color: var(--tinta2); }
-.bloq { pointer-events: none; opacity: .55; filter: saturate(.6); user-select: none; }
+.bloq { pointer-events: none; user-select: none; }
+.bloq > :not(.suelto) { opacity: .55; filter: saturate(.6); }
+.suelto { pointer-events: auto; user-select: auto; } /* con el informe firmado sigue andando: cargar el resultado, ver las hojas y avisarle al paciente */
 #bFirmar.modif { background: #fff !important; color: var(--noche) !important; border-color: #fff !important; }
 .modif-app { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: #fff4e5; border: 1px solid #f5c58a; color: #7a3d00; font-size: 13px; }
 

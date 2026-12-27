@@ -494,7 +494,7 @@
       campo('Desarrollo del informe · descripción del endoscopista (opcional, sale en el PDF del médico)', '<textarea data-k="cierre.desarrollo" rows="6">' + esc(c.desarrollo || '') + '</textarea>' + (S.est.importado && S.est.importado.ia ? '<small class="meta">Corregido por la ' + esc(S.est.importado.ia) + '. Podés editarlo.</small>' : ''), { ancho: 1 }) +
       campo('Complicaciones', chipsK('cierre.compl', c.compl, [['no', 'Ninguna'], ['sang', 'Sangrado'], ['perf', 'Perforación'], ['sed', 'Relacionada con sedación'], ['otra', 'Otra']])) +
       (c.compl && c.compl !== 'no' ? campo('Detalle de la complicación', inp('cierre.complTxt', c.complTxt), { ancho: 1 }) : '') +
-      '</div>' + bloqueControl() + cajaAP() + '<div class="sec">Imágenes (' + (S.est.fotos || []).length + '/' + MAX_FOTOS + ')</div>' +
+      '</div>' + bloqueControl() + (S.est.firmado ? '<div class="suelto">' + cajaAP() + '</div>' : cajaAP()) + '<div class="sec">Imágenes (' + (S.est.fotos || []).length + '/' + MAX_FOTOS + ')</div>' +
       '<div class="fotos">' + (S.est.fotos || []).map(function (f, i) { var m = (S.est.marcas || [])[i], n = m && m.f ? m.f.length : 0; return '<div style="position:relative">' + LUMEN_PDF.fotoConMarcas(f, m, 'slice', 'Imagen ' + (i + 1)) + (S.est.firmado ? '' : '<button class="btn chico peligro" style="position:absolute;top:4px;right:4px" data-foto="' + i + '" aria-label="Quitar la imagen ' + (i + 1) + '">✕</button><button type="button" class="btn chico foto-marcar" data-fmarcar="' + i + '" aria-label="Marcar sobre la imagen ' + (i + 1) + '">✎ ' + (n ? 'Marcas (' + n + ')' : 'Marcar') + '</button>') + '</div>'; }).join('') + '</div>' +
       ((S.est.fotos || []).length && S.est.firmado ? '<p class="meta" style="margin:6px 0 0">El informe está firmado: para marcar las fotos tocá «Modificar» (arriba), escribí el motivo y aparece «✎ Marcar» en cada foto.</p>' : '') +
       ((S.est.fotos || []).length && !S.est.firmado ? '<p class="meta" style="margin:6px 0 0">Con «✎ Marcar» señalás la lesión con una flecha o un círculo, o la medís con una regla; las marcas salen en el PDF y la foto original no se toca.</p>' : '') +
@@ -708,7 +708,7 @@
     h += '</table>';
     var pvx = previasTexto(e);
     if (pvx.length) h += '<h4>Control de lesiones de estudios anteriores</h4><ul>' + pvx.map(function (x) { return '<li><b>' + esc(x.segNombre) + ':</b> ' + esc(x.txt) + '</li>'; }).join('') + '</ul>';
-    if (ev.frascos.length) h += '<h4>Muestras para anatomía patológica</h4><ul>' + ev.frascos.map(function (f) { return '<li>Frasco ' + f.n + ': ' + esc(f.txt) + '</li>'; }).join('') + '</ul>' + (ev.ap ? '<p><b>Resultado' + (ev.ap.nro ? ' · protocolo ' + esc(ev.ap.nro) : '') + ':</b> <span style="white-space:pre-line">' + esc(ev.ap.txt) + '</span></p>' : '');
+    if (ev.frascos.length) h += '<h4>Muestras para anatomía patológica</h4><ul>' + ev.frascos.map(function (f) { return '<li>Frasco ' + f.n + ': ' + esc(f.txt) + '</li>'; }).join('') + '</ul>' + (ev.ap ? '<p><b>Resultado' + (ev.ap.nro ? ' · protocolo ' + esc(ev.ap.nro) : '') + ':</b> <span style="white-space:pre-line">' + esc(ev.ap.txt) + '</span></p>' + (ev.revAP && ev.revAP.txt ? '<p><b>' + esc(ev.revAP.txt) + '</b></p>' : '') : '');
     var dxs = L.ordenRecorrido(ev.hallazgos.filter(function (x) { return !x.incompleto && x.dx; }), e.tipo);
     var dxU = [], vistoDx = {};
     dxs.forEach(function (x) { var k = x.dx.toLowerCase(); if (vistoDx[k]) { vistoDx[k].nivel = Math.max(vistoDx[k].nivel, x.nivel); return; } vistoDx[k] = { dx: x.dx, nivel: x.nivel }; dxU.push(vistoDx[k]); }); /* la misma frase en varias regiones va una sola vez */
@@ -730,7 +730,7 @@
     if ((e.fotos || []).length) h += '<h4>Imágenes</h4>' + (e === S.est && !e.firmado && !S.historico ? '<p class="meta" style="margin:0 0 6px">Para señalar la lesión con flecha, círculo o regla: <button type="button" class="btn chico" data-irmarcar="1">✎ Marcar las fotos</button></p>' : '') + '<div class="fotos">' + e.fotos.map(function (f, i) { return LUMEN_PDF.fotoConMarcas(f, (e.marcas || [])[i], 'slice', 'Imagen ' + (i + 1)); }).join('') + '</div>';
     var alSM = ev.hoja.revision ? ev.hoja.revision.map(function (t) { return { txt: t }; }) : ev.alertas.filter(function (a) { return a.tipo !== 'info' && !a.editar; });
     h += '<h4>Segunda mirada por IA</h4><div class="sm-caja"><div><b>Revisión automática</b>' + (alSM.length ? '<ul>' + alSM.slice(0, 5).map(function (a) { return '<li>' + esc(a.txt) + '</li>'; }).join('') + '</ul>' + (alSM.length > 5 ? '<small>+ ' + (alSM.length - 5) + ' más en la app</small>' : '') : '<p>' + (ev.hoja.revision ? 'Observaciones automáticas revisadas por el médico.' : 'Sin incoherencias: clasificaciones, conducta e intervalo según guías.') + '</p>') + '</div>' +
-      (e.ia ? '<div class="sm-ia"><b>Opinión de la IA (orientativa)</b><p style="white-space:pre-line">' + esc(limpiarIA(ev.hoja.ia)) + '</p><small>' + esc(e.ia.fuente) + ' · resumen sin datos personales · no reemplaza el criterio médico</small></div>' : '') + '</div>';
+      (ev.ap && ev.revAP && !ev.iaVigente ? '<div class="sm-ia"><b>Opinión de la IA</b><p>Todavía no se pidió con el resultado de la biopsia.</p></div>' : ev.iaVigente ? '<div class="sm-ia"><b>Opinión de la IA (orientativa)</b><p style="white-space:pre-line">' + esc(limpiarIA(ev.hoja.ia)) + '</p><small>' + esc(e.ia.fuente) + ' · resumen sin datos personales · no reemplaza el criterio médico</small></div>' : '') + '</div>';
     var refs = []; dxs.forEach(function (x) { (x.refs || []).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); }); });
     h += '<div class="aviso-optico">Los diagnósticos ópticos realizados con el endoscopio y la cromoendoscopía digital (BLI, LCI, FICE) son orientativos y no definitivos: deben ser corroborados o rectificados por histopatología o por el estudio que el médico tratante considere conveniente.</div>';
     h += '<p class="meta" style="font-size:12px">Informe médico hospitalario emitido en el marco de la Ley 17.132 (ejercicio de la medicina), la Ley 26.529 y su modificatoria 26.742 (derechos del paciente, historia clínica y consentimiento informado) y la Ley 25.326 (protección de datos personales; los datos de salud son datos sensibles). Documento confidencial que integra la historia clínica.</p>';
@@ -763,7 +763,7 @@
         '<div class="q">Qué significa</div><p>' + esc(x.significa) + '</p>' +
         (x.seguimiento ? '<div class="q">Qué sigue</div><p>' + esc(x.seguimiento) + '</p>' : '') + '</div>';
     });
-    if (ev.ap) h += '<div class="pac-card" style="--c:#3a87c8"><h3>Muestras</h3><p>Tu médico ya vio el resultado de tus muestras.</p>' + (ev.ap.msg ? '<p style="white-space:pre-line">' + esc(ev.ap.msg) + '</p>' : '') + '</div>';
+    if (ev.ap) h += '<div class="pac-card" style="--c:#3a87c8"><h3>Muestras</h3><p>Tu médico ya vio el resultado de tus muestras.' + (L.pacienteAP(ev) ? ' ' + esc(L.pacienteAP(ev)) : '') + '</p>' + (ev.ap.msg ? '<p style="white-space:pre-line">' + esc(ev.ap.msg) + '</p>' : '') + '</div>';
     else if (ev.frascos.length) h += '<div class="pac-card" style="--c:#3a87c8"><h3>Muestras</h3><p>Se ' + (ev.frascos.length === 1 ? 'envió 1 frasco' : 'enviaron ' + ev.frascos.length + ' frascos') + ' a anatomía patológica. Traé el resultado a la consulta: puede cambiar o confirmar lo que dice este resumen.</p></div>';
     if (ev.proximo) {
       var d = sumarMeses(e.paciente.fecha || hoy(), ev.proximo.m);
@@ -784,17 +784,19 @@
     var cuenta = { err: 0, warn: 0, info: 0 }; al.forEach(function (a) { cuenta[a.tipo]++; });
     var h = '<div class="hoja"><h1>Segunda mirada por IA</h1><p class="meta">Revisión automática de coherencia, clasificaciones, calidad y guías, más la opinión opcional de una IA. Ayuda a precisar; la decisión es del médico.</p><div class="deslinde"><b>Deslinde de responsabilidad.</b> La segunda mirada por IA es una herramienta de <b>apoyo</b> a la decisión clínica: combina una revisión automática según guías y clasificaciones y, si se la pide, la opinión de una IA generativa sobre un resumen <u>sin datos personales</u>. No es un dispositivo médico certificado, no ve las imágenes y puede omitir o sugerir de más. <b>No reemplaza el criterio, el diagnóstico ni la responsabilidad del médico</b>, que revisa cada sugerencia y decide; el diagnóstico definitivo lo dan la anatomía patológica u otros estudios que indique el médico tratante. Sirve solo para precisar hallazgos, diferenciales o datos que puedan aportar al estudio actual.</div>' +
       '<p><span class="sello" style="background:#fff1f3;color:#9f1239">' + cuenta.err + ' importantes</span> <span class="sello">' + cuenta.warn + ' a revisar</span> <span class="sello" style="background:#eef6fb;color:#1d5d8f">' + cuenta.info + ' sugerencias</span></p>';
+    if (ev.revAP) h += '<h4>Con la anatomía patológica</h4>' + (ev.revAP.txt ? '<p><b>' + esc(ev.revAP.txt) + '</b></p>' : '<p>Falta marcar en «4 · Cierre» si ratifica o rectifica lo observado. <button type="button" class="btn chico" data-irap="1">Ir a marcarlo</button></p>') + (ev.revAP.filas.length ? '<ul>' + ev.revAP.filas.map(function (f) { return '<li><b>' + esc(f.seg) + ':</b> ' + esc(f.antes) + ' → ' + esc(f.ahora) + '</li>'; }).join('') + '</ul>' : '');
     h += al.length ? al.map(alertaHTML).join('') : '<div class="alert info"><span class="ic">✓</span><div>Sin incoherencias detectadas.</div></div>';
     var vistoDif = {}, dif = ev.hallazgos.filter(function (x) { if (!(x.diferencial || []).length) return false; var k = x.titulo + '|' + x.diferencial.join('|'); if (vistoDif[k]) return false; vistoDif[k] = 1; return true; });
     if (dif.length) h += '<h4>Diagnósticos diferenciales a considerar</h4><ul>' + dif.map(function (x) { return '<li><b>' + esc(x.titulo) + ':</b> ' + esc(x.diferencial.map(function (t) { return L.difPartes(t).n; }).join(', ')) + '</li>'; }).join('') + '</ul>';
     var resumen = L.resumenAnonimo(S.est, ev);
     var hayLocal = !!(window.LanguageModel || (window.ai && window.ai.languageModel));
-    h += '<div class="ia-caja"><b>Segunda opinión con IA</b><div style="font-size:13px;opacity:.85;margin-top:4px">Como en Google: la pregunta ya está escrita con el caso <u>sin nombre, DNI ni fechas</u>. Podés cambiarla y tocar <b>Preguntar</b>.</div>' +
+    h += '<div class="ia-caja"><b>Segunda opinión con IA</b><div style="font-size:13px;opacity:.85;margin-top:4px">Como en Google: la pregunta ya está escrita con el caso <u>sin nombre, DNI ni fechas</u>. Podés cambiarla y tocar <b>Preguntar</b>.' + (ev.revAP ? ' El texto del laboratorio no se copia solo, porque puede traer el nombre: si hace falta, agregalo vos sin datos personales.' : '') + '</div>' +
       '<div class="ia-busca"><textarea id="iaPreg" rows="4" aria-label="Pregunta para la IA">' + esc(S.ia.preg || preguntaIA()) + '</textarea><button class="btn prim ia-ir" data-ia="google">✦ Preguntar</button></div>' +
       '<div class="ia-otros">Se abre la IA de Google en otra pestaña con la respuesta. También: <button class="lnk" data-ia="chatgpt">ChatGPT</button> · <button class="lnk" data-ia="copiar">Gemini (copia y abre)</button>' + (hayLocal ? ' · <button class="lnk" data-ia="local"' + (S.ia.estado === 'pensando' ? ' disabled' : '') + '>' + (S.ia.estado === 'pensando' ? 'pensando…' : 'IA de este Chrome') + '</button>' : '') + ' · <button class="lnk" data-ia="reset">volver a la pregunta original</button></div>' +
       (S.ia.texto ? '<div class="res">' + esc(S.ia.texto) + '</div>' : '') +
-      (S.est.ia ? '<div class="res"><b>Opinión guardada en el informe</b> · ' + esc(S.est.ia.fuente) + '\n\n' + esc(S.est.ia.texto) + '</div><button class="btn osc chico" data-ia="quitar">Quitar del informe</button>' : '') +
-      '<details style="margin-top:10px"' + (S.est.ia ? '' : ' open') + '><summary style="cursor:pointer;font-size:13px"><b>Para que quede en el informe:</b> copiá la respuesta de la IA y pegala acá</summary><textarea id="iaPegar" style="width:100%;min-height:120px;margin-top:8px;border-radius:10px;border:0;padding:10px;font-size:16px;color:#0d1b26;background:#fff" placeholder="Pegar la respuesta de la IA"></textarea><button class="btn prim chico" data-ia="pegar">Guardar en el informe</button></details>' +
+      (S.est.ia && !ev.iaVigente ? '<div class="res">La opinión guardada antes se basó en otros datos. No sale en esta versión: queda en la versión firmada anterior.</div>' : '') +
+      (ev.iaVigente ? '<div class="res"><b>Opinión guardada en el informe</b> · ' + esc(S.est.ia.fuente) + '\n\n' + esc(S.est.ia.texto) + '</div><button class="btn osc chico" data-ia="quitar">Quitar del informe</button>' : '') +
+      '<details style="margin-top:10px"' + (ev.iaVigente ? '' : ' open') + '><summary style="cursor:pointer;font-size:13px"><b>Para que quede en el informe:</b> copiá la respuesta de la IA y pegala acá</summary><textarea id="iaPegar" style="width:100%;min-height:120px;margin-top:8px;border-radius:10px;border:0;padding:10px;font-size:16px;color:#0d1b26;background:#fff" placeholder="Pegar la respuesta de la IA"></textarea><button class="btn prim chico" data-ia="pegar">Guardar en el informe</button></details>' +
       '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px">Ver el resumen anónimo que se usa</summary><div class="res">' + esc(resumen) + '</div></details></div>' +
       '<div class="aviso-ia">La IA no reemplaza al médico: puede equivocarse y no ve las imágenes. Usala como una segunda lectura para pensar diferenciales, no como diagnóstico. Lo que pegues queda en el informe como «orientativo», bajo tu responsabilidad.</div></div>';
     return h;
@@ -823,7 +825,7 @@
   }
   function preguntaIA() {
     var r = L.resumenAnonimo(S.est, S.ev).replace(/\n+/g, ' ');
-    var q = 'Segunda opinión de endoscopista experto sobre este caso anónimo. Respondé breve y en castellano: 1) ¿los hallazgos, clasificaciones y conclusiones son coherentes? 2) diagnósticos diferenciales; 3) ¿conducta y seguimiento según guías ESGE/ACG? 4) qué dato falta. Caso: ' + r;
+    var q = (S.ev.revAP ? 'Segunda lectura de endoscopista experto sobre este caso anónimo, ahora con la anatomía patológica. Respondé breve y en castellano: 1) ¿la anatomía patológica RATIFICA o RECTIFICA lo observado ópticamente? 2) ¿el protocolo de seguimiento se mantiene o cambia, según ESGE/ACG/MAPS III? 3) ¿hay discordancia que obligue a revisar los preparados o repetir biopsias? 4) qué dato falta. Caso: ' : 'Segunda opinión de endoscopista experto sobre este caso anónimo. Respondé breve y en castellano: 1) ¿los hallazgos, clasificaciones y conclusiones son coherentes? 2) diagnósticos diferenciales; 3) ¿conducta y seguimiento según guías ESGE/ACG? 4) qué dato falta. Caso: ') + r;
     return q.length > 1800 ? q.slice(0, 1797) + '…' : q;
   }
   async function iaLocal() {
@@ -833,8 +835,8 @@
     try {
       if (api.availability) { var disp = await api.availability(); if (disp === 'unavailable') throw new Error('La IA del navegador no está disponible en este equipo.'); }
       var ses = await api.create({ initialPrompts: [{ role: 'system', content: INSTR }], expectedInputs: [{ type: 'text', languages: ['es'] }], expectedOutputs: [{ type: 'text', languages: ['es'] }] });
-      var resp = await ses.prompt(L.resumenAnonimo(S.est, S.ev));
-      S.est.ia = { texto: resp, fuente: 'IA del navegador', cuando: Date.now() };
+      var base = L.baseAP(S.est), resp = await ses.prompt(S.ev.revAP ? preguntaIA() : L.resumenAnonimo(S.est, S.ev));
+      S.est.ia = { texto: resp, fuente: 'IA del navegador', cuando: Date.now(), base: base };
       ses.destroy && ses.destroy();
     } catch (err) { S.ia.texto = 'No se pudo usar la IA del navegador: ' + (err && err.message ? err.message : err) + '. Probá «Copiar para Gemini».'; }
     S.ia.estado = ''; if (S.est.ia && S.est.ia.cuando > Date.now() - 5000) guardarIA(); else pintarInforme();
@@ -1160,7 +1162,7 @@
       var t = r.texto.replace(/[.\s]/g, '');
       if (!/E-BA/.test(t) || !/Protocolodeesófago/i.test(t.normalize('NFC'))) { toast('Ese PDF no es un informe médico de E-BA.'); return; }
       if (!new RegExp('(^|\\D)' + d + '(\\D|$)').test(t) || soloNum(S.est.paciente.dni) !== d) { toast('No se adjuntó: el DNI del PDF no coincide con el de este informe.'); return; }
-      S.est.adjunto = { nombre: f.name, dni: d, hojas: r.hojas }; cambio();
+      S.est.adjunto = { nombre: f.name, dni: d, hojas: r.hojas, v: S.est.version || 1 }; cambio();
       if (!S.est.adjunto) return;
       LUMEN_FIRMA.registrar(e.id, 'PDF de E-BA adjuntado', r.hojas.length + ' hoja(s)', quienAud());
       toast('PDF adjuntado: ' + r.hojas.length + ' hoja' + (r.hojas.length > 1 ? 's' : '') + '.');
@@ -1460,11 +1462,13 @@
     else {
       if (!f) h += '<div class="grilla">' + campo('¿Ya llegó?', chipsK('cierre.ap.llego', a.llego, [['no', 'Todavía no'], ['si', 'Ya llegó']])) + '</div>' + hojas;
       if (a.llego === 'si') {
-        h += '<div class="grilla" style="margin-top:12px">' + campo('N.º de protocolo del laboratorio', inp('cierre.ap.nro', a.nro)) +
+        h += '<div class="' + (f ? 'bloq' : '') + '"><div class="grilla" style="margin-top:12px">' + campo('N.º de protocolo del laboratorio', inp('cierre.ap.nro', a.nro)) +
           campo('Qué dice el informe', '<textarea data-k="cierre.ap.txt" rows="3">' + esc(a.txt || '') + '</textarea>', { ancho: 1, req: 1, falta: !String(a.txt || '').trim() }) +
-          campo('Mensaje para el paciente (opcional)', '<textarea data-k="cierre.ap.msg" rows="3" placeholder="Ej.: el resultado salió bien. Seguí con el tratamiento y hacete el control en la fecha indicada.">' + esc(a.msg || '') + '</textarea><small class="meta">Lo lee en la hoja «explicada» de su informe. El correo solo le avisa que tiene una indicación nueva.</small>', { ancho: 1 }) + '</div>';
+          campo('Mensaje para el paciente (opcional)', '<textarea data-k="cierre.ap.msg" rows="3" placeholder="Ej.: el resultado salió bien. Seguí con el tratamiento y hacete el control en la fecha indicada.">' + esc(a.msg || '') + '</textarea><small class="meta">Lo lee en la hoja «explicada» de su informe. El correo solo le avisa que tiene una indicación nueva.</small>', { ancho: 1 }) + '</div></div>';
         if (S.ev.sinTipoAP.length && !f) h += '<div class="caja-at"><p><b>El próximo control se calcula con el tipo de cada pólipo.</b> Falta cargarlo en:</p><p>' + S.ev.sinTipoAP.map(function (x) { return '<button type="button" class="btn chico" data-seg="' + x.seg + '">' + esc(L.segNombre(x.seg)) + ' →</button>'; }).join(' ') + '</p></div>';
-        else if (!f) h += '<p class="meta">Revisá arriba «Próxima endoscopía»: si el resultado cambia el control, cambialo ahí.</p>';
+        if (!f || a.veredicto) h += '<div class="grilla">' + campo('¿Qué hace con lo que viste?', f ? '<b>' + esc(S.ev.revAP ? S.ev.revAP.txt : '') + '</b>' : chipsK('cierre.ap.veredicto', a.veredicto, [['ratifica', 'Ratifica'], ['rectifica', 'Rectifica'], ['noconc', 'No alcanza para definir']]) + (S.ev.revAP ? (S.ev.revAP.motivos.length ? '<small class="meta">' + S.ev.revAP.motivos.map(esc).join('<br>') + '</small>' : '') + '<small class="meta">' + (a.veredicto ? esc(S.ev.revAP.txt) : S.ev.revAP.sugerido ? 'La app sugiere: <b>' + (S.ev.revAP.sugerido === 'ratifica' ? 'ratifica' : 'rectifica') + '</b>. Lo decidís vos.' : 'Marcalo según lo que dice el informe.') + '</small>' : ''), { ancho: 1, req: 1, falta: !a.veredicto }) + '</div>';
+        if (!f && S.ev.revAP) h += '<p>' + (S.ev.iaVigente ? '✓ Ya está la opinión de la IA con este resultado.' : '<button type="button" class="btn prim" data-segundaap="1">✦ Pedir la segunda lectura</button>') + '</p>';
+        if (!f && !S.ev.sinTipoAP.length) h += '<p class="meta">Revisá arriba «Próxima endoscopía»: si el resultado cambia el control, cambialo ahí.</p>';
       }
     }
     if (f) h += hojas;
@@ -1472,6 +1476,7 @@
     if (f && !S.historico && !esEjemplo(S.est)) { h += '<p class="meta" id="apEstado">Consultando los avisos al paciente…</p>'; setTimeout(estadoAP, 0); }
     return h;
   }
+  function pedirSegunda() { S.vista = 'segunda'; S.ia = { estado: '', texto: '' }; pintarInforme(); irMovil('colInforme'); setTimeout(function () { var c = $('.ia-caja'); if (c) c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); }, 60); }
   function irAP() { S.pes = 'cierre'; refrescar(); irMovil('colEditor'); setTimeout(function () { var c = $('#cajaAP'); if (c) c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); }, 60); }
   function verHojaAP(i) { dialogo('<h3>Anatomía patológica · hoja ' + (i + 1) + '</h3><img src="' + S.est.adjuntoAP.hojas[i] + '" alt="Hoja ' + (i + 1) + '" style="width:100%;height:auto;background:#fff;border-radius:8px"><div class="pie"><button class="btn prim" data-cerrar="1">Cerrar</button></div>'); }
   document.addEventListener('click', function (x) { var a = x.target.closest('[data-aphoja]'); if (a) { x.preventDefault(); verHojaAP(+a.dataset.aphoja); } });
@@ -1602,6 +1607,10 @@
           return guardarEnLista().then(function () {
             var vAnt = S.est.version || 1;
             S.est.modificacion = { motivo: mot, por: quien(), cuando: Date.now(), versionAnterior: vAnt, codigoAnterior: f.codigo || '', historial: (S.est.modificacion && S.est.modificacion.historial || []).concat(S.est.modificacion ? [{ v: vAnt, motivo: S.est.modificacion.motivo, por: S.est.modificacion.por, cuando: S.est.modificacion.cuando }] : []) };
+            var evA = L.evaluar(S.est); if (!evA.ap && evA.frascos.length) S.est.antesAP = L.fotoAP(S.est, evA); /* con esto se compara el resultado de la biopsia */
+            if (evA.ap && S.est.ia && S.est.ia.base == null) S.est.ia.base = L.baseAP(S.est);
+            if (S.est.adjunto && !S.est.adjunto.v) S.est.adjunto.v = vAnt;
+            S.ia = { estado: '', texto: '' };
             S.est.version = vAnt + 1; S.est.firmado = null; if (S.est.importado) S.est.importado.cerrado = true; /* ya se revisó al firmar: la tarjeta queda plegada */
             LUMEN_FIRMA.registrar(S.est.id, 'Modificación iniciada (versión ' + S.est.version + ')', 'Motivo: ' + mot + ' · reemplaza ' + (f.codigo || ''), quienAud());
             escribir(CLAVE, S.est);
@@ -1717,21 +1726,26 @@
     var errs = S.ev.alertas.filter(function (a) { return a.tipo === 'err'; });
     function hacer() {
       if (S.firmando || S.est.firmado) return; S.firmando = true;
+      var sinIA = !!S.ev.revAP && !S.ev.iaVigente; if (S.est.ia && !S.ev.iaVigente) delete S.est.ia; /* la opinión vieja queda en la versión anterior */
       var yo0 = perfil(); if (yo0) { if (yo0.nombre) S.est.paciente.endoscopista = yo0.nombre; if (yo0.matricula) S.est.cierre.matricula = yo0.matricula; }
       if (S.est.modificacion) { S.est.modificacion.cuando = Date.now(); S.est.modificacion.por = quien(); }
       LUMEN_FIRMA.huella(S.est).then(function (h) {
         var c = S.est.cierre, cod = LUMEN_FIRMA.codigo(h), firmado0 = S.est;
         S.est.firmado = { cuando: Date.now(), motor: L.VERSION, advertencias: errs.length, codigo: cod, huella: h, matricula: c.matricula || '', especialidad: c.especialidad || '', nombre: S.est.paciente.endoscopista || '' }; var yo = perfil(); if (yo) { S.est.firmado.usuario = yo.email; S.est.firmado.uid = yo.uid; }
         escribir(CLAVE, S.est); guardarEnLista(); refrescar();
-        LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : ''), quienAud()).then(function () { return nubeSync(); }).then(function () { return entregarSiHayQR(firmado0); }).then(function () { avisarAP(firmado0); });
+        LUMEN_FIRMA.registrar(S.est.id, S.est.modificacion ? 'Versión ' + S.est.version + ' firmada electrónicamente' : 'Firmado electrónicamente', cod + (S.est.modificacion ? ' · motivo: ' + S.est.modificacion.motivo : '') + (errs.length ? ' · con ' + errs.length + ' advertencia(s)' : '') + (sinIA ? ' · sin opinión de la IA sobre la biopsia' : ''), quienAud()).then(function () { return nubeSync(); }).then(function () { return entregarSiHayQR(firmado0); }).then(function () { avisarAP(firmado0); });
         S.firmando = false;
         toast(esEjemplo(S.est) ? 'Ejemplo firmado (código ' + cod + '): sirve para practicar; no se guarda ni se registra en la base.' : 'Informe firmado: código ' + cod + '. Queda en el registro de auditoría.');
       }, function () { S.firmando = false; toast('No se pudo firmar. Probá de nuevo.'); });
     }
     if (!S.est.cierre.firma || !S.est.paciente.endoscopista) { S.pes = 'cierre'; pintarEditor(); irMovil('colEditor'); toast('Falta la firma del endoscopista.'); return; }
     if (adjuntoAjeno()) { S.pes = 'cierre'; pintarEditor(); irMovil('colEditor'); var ad = $('.adj'); if (ad) ad.scrollIntoView({ block: 'center' }); toast('El PDF adjunto es de otro DNI: revisalo antes de firmar.'); return; }
+    if (S.ev.revAP && !S.ev.iaVigente) { dialogo('<h3>Falta la segunda lectura con la biopsia</h3><p>' + esc(S.ev.revAP.txt) + '</p><p class="meta">Todavía no le pediste opinión a la IA con el resultado. Podés firmar igual: el informe lo dice.</p><div class="pie"><button class="btn" id="dSinIA">Firmar sin la IA</button><button class="btn prim" id="dPedir">Pedirla ahora</button></div>', function (v) { $('#dPedir', v).onclick = function () { v.remove(); pedirSegunda(); }; $('#dSinIA', v).onclick = function () { v.remove(); seguir(); }; }); return; }
+    seguir();
+    function seguir() {
     if (!errs.length) return hacer();
     dialogo('<h3>Hay ' + errs.length + ' advertencia(s) importante(s)</h3>' + errs.map(alertaHTML).join('') + '<p class="meta">Podés corregirlas o firmar igual: queda constancia de que se firmó con advertencias.</p><div class="pie"><button class="btn" data-cerrar="1">Volver a revisar</button><button class="btn prim" id="dFirmar">Firmar igual</button></div>', function (v) { $('#dFirmar', v).onclick = function () { v.remove(); hacer(); }; });
+    }
   }
 
   /* ---------- ejemplos (pacientes ficticios) ---------- */
@@ -1832,6 +1846,8 @@
     if (d.orden) { verOrden(); return; }
     if (d.aud === 'todo') { $$('.sa-linea li.mas').forEach(function (li) { li.classList.remove('mas'); }); t.closest('li').remove(); return; }
     if (d.aud === 'bajar') { var bl = new Blob([LUMEN_FIRMA.exportar()], { type: 'application/json' }), ae = document.createElement('a'); ae.href = URL.createObjectURL(bl); ae.download = 'lumen-auditoria-' + hoy() + '.json'; ae.click(); setTimeout(function () { URL.revokeObjectURL(ae.href); }, 2000); return; }
+    if (d.segundaap) { pedirSegunda(); return; }
+    if (d.irap) { irAP(); return; }
     if (d.ia === 'local') { iaLocal(); return; }
     if (d.ia === 'copiar') { S.ia.preg = ($('#iaPreg') || {}).value; S.ia.fuente = 'Gemini'; iaCopiar(); return; }
     if (d.ia === 'google' || d.ia === 'chatgpt') {
@@ -1841,7 +1857,7 @@
       toast('Se abrió la IA en otra pestaña. Si querés que quede en el informe, copiá la respuesta y pegala abajo.'); var det = $('#iaPegar'); if (det) det.closest('details').open = true; return;
     }
     if (d.ia === 'reset') { S.ia.preg = ''; pintarInforme(); return; }
-    if (d.ia === 'pegar') { var tx = ($('#iaPegar') || {}).value || ''; if (tx.trim().length < 10) { toast('Pegá primero la respuesta.'); return; } S.est.ia = { texto: limpiarIA(tx), fuente: S.ia.fuente || 'IA de Google', cuando: Date.now() }; guardarIA(); toast('Opinión de IA guardada: sale en el informe y en el PDF.'); return; }
+    if (d.ia === 'pegar') { var tx = ($('#iaPegar') || {}).value || ''; if (tx.trim().length < 10) { toast('Pegá primero la respuesta.'); return; } S.est.ia = { texto: limpiarIA(tx), fuente: S.ia.fuente || 'IA de Google', cuando: Date.now(), base: L.baseAP(S.est) }; guardarIA(); toast('Opinión de IA guardada: sale en el informe y en el PDF.'); return; }
     if (d.ia === 'quitar') { delete S.est.ia; guardarIA(); return; }
   });
   /* el «?» se abre al pasar el mouse por encima (en la computadora) y se cierra al salir, salvo que lo hayas dejado abierto con un clic */
