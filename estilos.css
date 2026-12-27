@@ -280,7 +280,7 @@ details.tabla table { margin-bottom: 10px; }
 .seda-niv { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; }
 .seda-op { text-align: left; border: 1px solid var(--linea); background: #fff; border-radius: 10px; padding: 8px 9px; cursor: pointer; font: inherit; color: inherit; }
 .seda-op b { display: block; font-size: 13.5px; }
-.seda-op small { display: block; font-size: 11.5px; color: var(--gris); margin-top: 2px; line-height: 1.25; }
+.seda-op small { display: block; font-size: 12px; color: var(--gris); margin-top: 2px; line-height: 1.25; }
 .seda-op.on { background: var(--noche); border-color: var(--noche); color: #fff; }
 .seda-op.on small { color: #a9c4cc; }
 .seda-det { margin-top: 10px; }
@@ -365,7 +365,7 @@ details.tabla table { margin-bottom: 10px; }
 .gb.viejo { opacity: .75; background: var(--fondo); }
 .gb-d { display: flex; gap: 8px; align-items: flex-start; min-width: 0; flex: 1 1 240px; }
 .gb-d small { color: var(--gris); }
-.gb-tags i { font-style: normal; display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border-radius: 9px; background: var(--fondo); color: var(--tinta2); font-size: 11.5px; }
+.gb-tags i { font-style: normal; display: inline-block; margin: 3px 4px 0 0; padding: 1px 7px; border-radius: 9px; background: var(--fondo); color: var(--tinta2); font-size: 12px; }
 .gb-tags i.ok { background: #e3f7ef; color: #0b6e4f; } .gb-tags i.av { background: #fff4e5; color: #9a5300; }
 .gb-b { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
 .gb-b .btn { white-space: nowrap; }
@@ -398,7 +398,7 @@ details.tabla table { margin-bottom: 10px; }
 .ingreso-req p { max-width: 420px; margin: 8px auto; }
 .ingreso-req .ir-led { width: 14px; height: 14px; border-radius: 50%; margin: 0 auto; background: #e0244e; box-shadow: 0 0 0 3px rgba(224,36,78,.2), 0 0 12px 3px rgba(224,36,78,.6); }
 
-.seg-titulo { margin: 12px 14px -4px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--gris, #8796a3); }
+.seg-titulo { margin: 12px 14px -4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--gris, #8796a3); }
 .seg-titulo b { color: var(--tinta); font-weight: 700; }
 .seg-inf button span { font-size: 12.5px; }
 .seg-inf button span.dos { white-space: normal; line-height: 1.1; text-align: center; }
@@ -428,7 +428,7 @@ details.tabla table { margin-bottom: 10px; }
 /* 1 · letra mínima 12 px */
 .marca small, .grupo, .sello, .pac-card .q, .proximo .cal b, .sa-k, .sa-datos code.sa-h, #bNube .yo-p, .pestanas button .pill { font-size: 12px; }
 .anillo b, .minilinea .m, .seg-inf .pill { font-size: 12px; }
-#bNube .yo { width: 24px; height: 24px; font-size: 11.5px; }
+#bNube .yo { width: 24px; height: 24px; font-size: 12px; }
 .gb-tags i, .seda-op small, .seg-titulo { font-size: 12px; }
 
 /* 2 · botones de al menos 44 px para el dedo (celular, tablet y pantallas táctiles) */
@@ -750,14 +750,15 @@ body.noche .tx-c textarea { background: rgba(255, 255, 255, .05); }
    En celular y tablet se ven chicos, pero la zona que responde al dedo sigue midiendo 44 px de alto. */
 /* barra de arriba: todos los botones secundarios a 28 px en cualquier pantalla; la zona que toca el dedo sigue siendo grande (25-12-2026) */
 #bEjemplos, #bGuardados, #bIA, #bNuevo, #bImportar, #bNube, #bNoche { position: relative; min-height: 28px; padding: 3px 8px; font-size: 12px; line-height: 1.2; border-radius: 8px; }
-#bNube { padding: 1px 7px; } #bNube .yo { width: 20px; height: 20px; font-size: 11.5px; } #bImportar svg { width: 13px; height: 13px; }
+#bNube { padding: 1px 7px; } #bNube .yo { width: 20px; height: 20px; font-size: 12px; } #bImportar svg { width: 13px; height: 13px; }
 .par-nuevo { overflow: visible; border-radius: 9px; } #bNuevo, #bImportar { min-height: 26px; } #bNuevo { border-radius: 8px 0 0 8px; } #bImportar { border-radius: 0 8px 8px 0; }
-@media (max-width: 900px), (pointer: coarse) { .barra { row-gap: 14px; } #bEjemplos::after, #bGuardados::after, #bIA::after, #bNuevo::after, #bImportar::after, #bNube::after, #bNoche::after { content: ""; position: absolute; top: -7px; right: -2px; bottom: -7px; left: -2px; } }
+@media (max-width: 900px), (pointer: coarse) { .barra { row-gap: 18px; } .pestanas button { min-height: 44px; } #bEjemplos::after, #bGuardados::after, #bIA::after, #bNuevo::after, #bImportar::after, #bNube::after, #bNoche::after { content: ""; position: absolute; top: -9px; right: -2px; bottom: -9px; left: -2px; } }
 
 /* al dedo: todos los botones de la app llegan a 44 px en celular, tablet y pantallas táctiles (25-12-2026) */
 body.noche .campo > span i, body.noche .campo.falta > span, body.noche .falta-aviso { color: #ff9a86; }
 @media screen and (max-width: 900px), screen and (pointer: coarse) {
   .btn, .pie .btn { min-height: 44px; }
+  .chip, .campo input:not([type=checkbox]):not([type=radio]), .campo select { min-height: 44px; }
   .tipo button, #tipo button { min-height: 40px; }
   #tipo button, .q-ayuda { position: relative; }
   #tipo button::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }

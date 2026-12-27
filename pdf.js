@@ -170,6 +170,7 @@ var LUMEN_PDF = (function () {
       if (ev.ileonNoCanulado) qs.push('<span class="q"><i style="background:var(--gris)">–</i>Íleon terminal no canulado</span>');
       if (q.retirada) qs.push('<span class="q ' + (q.retirada >= 6 ? '' : 'reg') + '"><i>' + (q.retirada >= 6 ? '✓' : '!') + '</i>Retirada ' + q.retirada + ' min</span>');
       qs.push('<span class="q ' + (q.retro === 'si' ? '' : 'reg') + '"><i>' + (q.retro === 'si' ? '✓' : '!') + '</i>Retrovisión rectal</span>');
+      if (q.ciego === 'si' && q.retroC === 'si') qs.push('<span class="q"><i>✓</i>Retroflexión en el ciego</span>');
     } else {
       qs.push('<span class="q ' + (q.visual === 'buena' ? '' : 'reg') + '"><i>' + (q.visual === 'buena' ? '✓' : '!') + '</i>Visualización ' + esc(q.visual || '—') + '</span>');
       if (q.tiempo) qs.push('<span class="q ' + (q.tiempo >= 7 ? '' : 'reg') + '"><i>' + (q.tiempo >= 7 ? '✓' : '!') + '</i>Duración ' + q.tiempo + ' min</span>');
@@ -190,18 +191,18 @@ var LUMEN_PDF = (function () {
       if (h.tipo === 'gastropatia' && d.sydney === 'si') hecho.push('Biopsias Sydney');
       if (h.tipo === 'gastropatia' && (d.bxr || []).length) hecho.push('Biopsias de ' + (d.bxr.length > 1 ? 'mucosa y para H. pylori' : d.bxr[0] === 'hp' ? 'mucosa para H. pylori' : 'mucosa'));
       if (d.bxg === 'si' || h.tipo === 'bx_normal' || (h.tipo === 'gave' && d.bx === 'si')) hecho.push('Biopsias');
-      if (h.frascos && h.frascos.length) hecho.push('→ frasco' + (h.frascos.length > 1 ? 's ' : ' ') + h.frascos.join(' y ')); else if (h.frasco) hecho.push('→ frasco ' + h.frasco);
+      if (h.frascos && h.frascos.length) hecho.push('frasco' + (h.frascos.length > 1 ? 's ' : ' ') + h.frascos.join(' y ')); else if (h.frasco) hecho.push('frasco ' + h.frasco);
       s += '<tr data-fila="' + (i + 1) + '"><td style="width:28px"><span class="num" style="--c:' + COL[h.nivel] + '">' + (i + 1) + '</span></td><td style="width:24%"><b>' + esc(h.segNombre) + '</b></td><td><b class="tl">' + esc(h.nombre || (L.TIPOS[h.tipo] || {}).n || h.titulo) + (h.continua ? ' <small style="font-weight:400;color:var(--t2)">(continuación)</small>' : '') + '</b>' + badges(h, d) + '</td><td style="width:30%;color:var(--t2)">' + esc(hecho.join(' · ') || '—') + '</td></tr>';
     });
     /* control de lesiones de estudios anteriores (20-12-2026): una fila corta cada una, para no pasar la hoja a dos */
     (e.previas || []).forEach(function (x) {
       var sn = x.segNombre || '', tit = String(x.titulo || '').replace(new RegExp(' en ' + sn.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '');
-      s += '<tr class="prev"><td style="width:28px"><span class="num" style="--c:var(--cian)">↺</span></td><td colspan="3"><b>Control previo · ' + esc(sn) + ':</b> ' + esc(tit + ' (' + (x.tipo === 'vcc' ? 'VCC' : 'VEDA') + ' del ' + String(x.fecha || '').split('-').reverse().join('/') + (x.resecado ? ', resecada' : '') + ') → ' + ({ sana: 'cicatriz sana, sin lesión residual', residual: 'lesión residual o recidiva', nose: 'no se identificó el sitio', igual: 'sin cambios', mejor: 'mejoró', peor: 'empeoró o creció' }[x.estado] || x.estado) + '.') + '</td></tr>';
+      s += '<tr class="prev"><td style="width:28px"><span class="num" style="--c:var(--cian)">i</span></td><td colspan="3"><b>Control previo · ' + esc(sn) + ':</b> ' + esc(tit + ' (' + (x.tipo === 'vcc' ? 'VCC' : 'VEDA') + ' del ' + String(x.fecha || '').split('-').reverse().join('/') + (x.resecado ? ', resecada' : '') + '): ' + ({ sana: 'cicatriz sana, sin lesión residual', residual: 'lesión residual o recidiva', nose: 'no se identificó el sitio', igual: 'sin cambios', mejor: 'mejoró', peor: 'empeoró o creció' }[x.estado] || x.estado) + '.') + '</td></tr>';
     });
     var resto = L.SEG[e.tipo].filter(function (sg) { return !hs.some(function (h) { return h.seg === sg.id; }) && !(sg.id === 'ileon' && ev.ileonNoCanulado); }).map(function (sg) { return sg.c; });
     if (resto.length) s += '<tr><td><span class="num" style="--c:var(--n0)">✓</span></td><td colspan="3" style="color:var(--t2)"><b>Sin lesiones:</b> ' + esc(resto.join(' · ')) + '</td></tr>';
-    if (ev.reparos && ev.reparos.txt) s += '<tr><td><span class="num" style="--c:var(--cian)">↕</span></td><td colspan="3" style="color:var(--t2)"><b>Unión gastroesofágica:</b> ' + esc(ev.reparos.txt.replace(/^Desde/, 'desde')) + '</td></tr>';
-    if (ev.retroTxt) s += '<tr><td><span class="num" style="--c:var(--cian)">◠</span></td><td colspan="3" style="color:var(--t2)"><b>Cardias:</b> ' + esc(ev.retroTxt.replace(/^En/, 'en')) + '</td></tr>';
+    if (ev.reparos && ev.reparos.txt) s += '<tr><td><span class="num" style="--c:var(--cian)">i</span></td><td colspan="3" style="color:var(--t2)"><b>Unión gastroesofágica:</b> ' + esc(ev.reparos.txt.replace(/^Desde/, 'desde')) + '</td></tr>';
+    if (ev.retroTxt) s += '<tr><td><span class="num" style="--c:var(--cian)">i</span></td><td colspan="3" style="color:var(--t2)"><b>Cardias:</b> ' + esc(ev.retroTxt.replace(/^En/, 'en')) + '</td></tr>';
     if (ev.ileonNoCanulado) s += '<tr><td><span class="num" style="--c:var(--gris)">–</span></td><td colspan="3" style="color:var(--t2)"><b>Íleon terminal:</b> no canulado.</td></tr>';
     s += '</tbody></table>';
     if (e.cierre.desarrollo && !(e.fotos || []).length) s += '<h2>Descripción del endoscopista</h2><div class="desa">' + esc(e.cierre.desarrollo).replace(/\n+/g, '<br>') + '</div>';

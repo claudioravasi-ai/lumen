@@ -81,10 +81,13 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
   }).catch(sinRed);
   /* la llave va después del #: el navegador no la manda a ningún servidor */
   var METRIA = 'https://claudioravasi-ai.github.io/metria/';
-  /* con dos VEDA del mismo día va un botón por informe, en el orden en que están arriba */
+  /* un botón por estudio; con dos del mismo tipo el mismo día, uno por informe, en el orden en que están arriba */
   function botonesDibujo(l) {
-    var c = l.filter(function (x) { return x.dibujo; }).length, n = 0;
-    return l.map(function (x, i) { return x.dibujo ? '<button class="prim" data-dib="' + i + '">Ver en MY-ED' + (c > 1 ? ' · informe ' + (++n) + ' de ' + c : '') + '</button>' : ''; }).join('');
+    var con = l.filter(function (x) { return x.dibujo; }), n = {};
+    return l.map(function (x, i) {
+      if (!x.dibujo) return ''; var c = con.filter(function (y) { return y.tipo === x.tipo; }).length; n[x.tipo] = (n[x.tipo] || 0) + 1;
+      return '<button class="prim" data-dib="' + i + '">Ver en MY-ED' + (con.length > c ? ' · ' + (x.tipo === 'vcc' ? 'colonoscopía' : 'endoscopía alta') : '') + (c > 1 ? ' · informe ' + n[x.tipo] + ' de ' + c : '') + '</button>';
+    }).join('');
   }
   function lista(l, cab) {
     l.sort(function (a, b) { return a.tipo < b.tipo ? -1 : 1; }); abiertos = l;
@@ -93,7 +96,7 @@ body.leyendo { padding: 0; background: #d9e1e6; } .mal { color: #a5122f; font-we
       return '<section class="est"><h2>' + N[x.tipo] + '</h2><p>' + esc(x.fecha.split('-').reverse().join('/')) + (x.version > 1 ? ' · versión corregida' : '') + '</p><button class="prim" data-v="' + i + '" data-c="simple">Explicado en palabras simples</button><button data-v="' + i + '" data-c="medico">Informe médico completo, para tu médico</button></section>';
     }).join('') + faltan.map(function (t) { return '<section class="est"><h2>' + N[t] + '</h2><p>Todavía no está listo. Volvé a escanear el código más tarde.</p></section>'; }).join('')
       + (q.m ? '' : '<section class="est"><h2>¿Usás METRIA?</h2><p>Es la app donde sacás los turnos. Sumalo ahí y lo tenés siempre a mano, sin buscar el papel.</p><a class="bot" target="_blank" rel="noopener noreferrer" href="' + METRIA + '#lumen/i=' + q.i + '&amp;k=' + q.k + '">Sumar a METRIA</a></section>')
-      + (l.some(function (x) { return x.dibujo; }) ? '<section class="est"><h2>Ver mi estudio en dibujos</h2><p>Un recorrido animado por el esófago, el estómago y el duodeno, con lo que informó tu médico. Son dibujos, no las imágenes de tu estudio.</p>' + botonesDibujo(l) + '</section>' : '');
+      + (l.some(function (x) { return x.dibujo; }) ? '<section class="est"><h2>Ver mi estudio en dibujos</h2><p>Un recorrido animado por dentro, con lo que informó tu médico. Son dibujos, no las imágenes de tu estudio.</p>' + botonesDibujo(l) + '</section>' : '');
     window.scrollTo(0, 0);
   }
   r.addEventListener('click', function (e) { var b = e.target.closest('[data-v]'); if (b) abrir(abiertos[+b.dataset.v], b.dataset.c); });

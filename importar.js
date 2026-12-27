@@ -268,7 +268,9 @@
       if (m) { q.boston = { d: m[2], t: m[3], i: m[4] }; if (+m[2] + +m[3] + +m[4] !== +m[1]) est.dudas.push({ txt: 'El Boston total (' + m[1] + ') no coincide con la suma de los tramos (' + m[2] + '-' + m[3] + '-' + m[4] + '): revisalo.', pes: 'calidad' }); }
       else if ((m = x.match(/boston\s*:?\s*(\d)\b/)) && +m[1] === 9) q.boston = { d: '3', t: '3', i: '3' };
       else if (m) est.dudas.push({ txt: 'Boston ' + m[1] + ' sin el detalle por tramo: completá derecho, transverso e izquierdo.', pes: 'calidad' });
-      if (/retrovision|retroflexion/.test(x)) q.retro = /sin retro|no se realiza retro/.test(x) ? 'no' : 'si';
+      var rtC = /(retrovision|retroflexion|retrovisualizacion)[^.;]{0,25}(ciego|cecal|colon derecho|ascendente)/;
+      if (rtC.test(x) && !/(sin|no se realiza) retro[^.;]{0,30}(ciego|cecal|colon derecho|ascendente)/.test(x)) q.retroC = 'si';
+      var xr = x.replace(new RegExp(rtC.source, 'g'), ' '); if (/retrovision|retroflexion/.test(xr)) q.retro = /sin retro|no se realiza retro/.test(xr) ? 'no' : 'si';
       if ((m = x.match(/(?:tiempo de )?retirada[^0-9]{0,15}(\d+(?:[.,]\d)?)\s*min/))) q.retirada = m[1].replace(',', '.');
     } else {
       if (/buena (visualizacion|vision)|sin restos/.test(x)) q.visual = 'buena'; else if (/restos (alimentarios|hematicos)|visualizacion (regular|parcial)/.test(x)) q.visual = 'regular';
@@ -321,6 +323,9 @@
         } else if (/diverticul/.test(s)) {
           var dv = { grado: /multiples|numeros|abundant/.test(s) ? 'mult' : /aislad|escas|algun|unico|ocasional/.test(s) ? 'aisl' : 'mod', compl: /sangr/.test(s) ? 'sang' : /inflam|diverticulitis/.test(s) ? 'infl' : /estenos/.test(s) ? 'est' : 'no' };
           nuevo('diverticulos', dv, 'sigma');
+        } else if (/pseudo ?-?prolapso/.test(s)) {
+          var pp = {}; if ((m = f.match(/grado\s*(IV|III|[34])\b/i))) pp.gol = ['', 'I', 'II', 'III', 'IV'][romano(m[1])] || '';
+          nuevo('pseudoprol', pp, 'anal'); est.dudas.push({ txt: 'Pseudoprolapso hemorroidal: completá el grado y si hay trombosis.', seg: 'anal' });
         } else if (/hemorroid/.test(s)) {
           var hd = {}; if ((m = f.match(/grado\s*(IV|III|II|I|[1-4])\b/i))) hd.gol = ['', 'I', 'II', 'III', 'IV'][romano(m[1])] || '';
           nuevo('hemorroides', hd, 'anal'); if (!hd.gol) est.dudas.push({ txt: 'Hemorroides sin grado de Goligher: completalo.', seg: 'anal' });

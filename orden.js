@@ -30,9 +30,16 @@ var LUMEN_ORDEN = (function () {
     micro: ['Colitis microscópica', ['Linfocitos intraepiteliales cada 100 células epiteliales.', 'Espesor de la banda de colágeno subepitelial.', 'Cambios crónicos que sugieran otra colitis.']],
     vascular: ['Lesión vascular', ['Ectasia capilar, trombos de fibrina e hiperplasia fibromuscular.', 'H. pylori y otras lesiones.']],
     subep: ['Lesión subepitelial', ['Si la muestra llega a la lesión: tipo celular.', 'Si es fusocelular: CD117, DOG1 e índice mitótico, si el material alcanza.']],
+    colitis: ['Colitis', ['Patrón: infeccioso, isquémico, por medicamentos o crónico (enfermedad inflamatoria intestinal).', 'Displasia o neoplasia, si la hay.', 'CMV, si hay úlceras.']],
+    cmv: ['Colitis ulcerada', ['Inclusiones virales e inmunomarcación para CMV.', 'Cronicidad y actividad.', 'Displasia o neoplasia, si la hay.']],
+    granu: ['Región ileocecal', ['Granulomas: tamaño, confluencia y necrosis caseosa.', 'Ziehl-Neelsen; correlacionar con cultivo y PCR para micobacterias.', 'Cronicidad y actividad.']],
+    ulcera_sol: ['Úlcera rectal', ['Hiperplasia fibromuscular de la lámina propia y otros signos de prolapso mucoso.', 'Displasia o neoplasia.']],
+    anal: ['Canal anal', ['Cambios por HPV y lesión intraepitelial escamosa: bajo o alto grado.', 'p16, si lo considera útil.', 'Carcinoma, si lo hay: tipo y grado.']],
+    neuro: ['Lesión neuroendocrina', ['Sinaptofisina y cromogranina.', 'Grado: Ki-67 e índice mitótico.', 'Márgenes e invasión linfovascular, si es una resección.']],
     general: ['Otras muestras', ['Diagnóstico histológico.', 'Inflamación, displasia o neoplasia.']]
   };
-  var POR_TIPO = { barrett: 'barrett', eoe: 'eoe', herpes: 'viral', candida: 'viral', estenosis_e: 'esofago', schatzki: 'esofago', acalasia: 'esofago', cuerpo_ext: 'eoe', parche_g: 'parche', ulcera: 'ulcera', polipo_g: 'polipo_g', lesion_g: 'lesion', celiaca: 'celiaca', polipo: 'polipo', cu: 'eii', crohn: 'eii', masa: 'masa', gave: 'vascular', portal: 'vascular', subepitelial: 'subep', lipoma: 'subep', deformidad: 'ulcera', proctitis_rad: 'general', anastomosis: 'general', otro: 'general' };
+  var POR_TIPO = { barrett: 'barrett', eoe: 'eoe', herpes: 'viral', candida: 'viral', estenosis_e: 'esofago', schatzki: 'esofago', acalasia: 'esofago', cuerpo_ext: 'eoe', parche_g: 'parche', ulcera: 'ulcera', polipo_g: 'polipo_g', lesion_g: 'lesion', celiaca: 'celiaca', polipo: 'polipo', cu: 'eii', crohn: 'eii', masa: 'masa', gave: 'vascular', portal: 'vascular', subepitelial: 'subep', lipoma: 'subep', deformidad: 'ulcera', proctitis_rad: 'general', anastomosis: 'general', otro: 'general',
+    pseudomemb: 'colitis', isquemica: 'colitis', colitis_inf: 'colitis', cmv: 'cmv', tbc: 'granu', scad: 'eii', derivacion: 'colitis', inespecifica: 'colitis', ileitis: 'eii', ulcera_c: 'colitis', ulcera_sol: 'ulcera_sol', condiloma: 'anal', lesion_anal: 'anal', neuroend: 'neuro' };
   var POR_MOTIVO = { micro: 'micro', celiaca: 'celiaca', eoe: 'eoe', hp: 'gastritis', eii: 'eii', displasia: 'general', otro: 'general' };
   var PIEZA = { pol: 1, emr: 1, esd: 1, fria: 1, caliente: 1, emrb: 1, emrf: 1 };
   /* CIE-10 (OMS): solo diagnósticos que el código nombra sin suponer el resultado */
@@ -64,6 +71,7 @@ var LUMEN_ORDEN = (function () {
     if (t === 'parche_g') p(d.irreg === 'si' ? 'zona irregular' : 'aspecto típico');
     if (t === 'gave') p('patrón ' + d.patron);
     if (t === 'anastomosis' && d.motivo) p('cirugía ' + (d.motivo === 'ca' ? 'por cáncer' : 'por otra causa'));
+    if (t === 'isquemica' && d.grado) p(String(opcion(t, 'grado', d.grado)).toLowerCase()); if (t === 'ulcera_c' && d.causa) p('causa probable: ' + String(opcion(t, 'causa', d.causa)).toLowerCase()); if (t === 'estenosis_c') p('aspecto ' + String(opcion(t, 'asp', d.asp)).toLowerCase()); if (t === 'condiloma' && d.atip === 'si') p('con zonas atípicas');
     if (t === 'otro') p(d.txt);
     if (d.nota) p(d.nota);
     return o.join(' · ');
