@@ -19,13 +19,13 @@
 <header class="barra">
   <div class="marca"><img class="logo" src="iconos/logo.svg" alt="" width="34" height="34"><div>LUMEN<small>Informe endoscópico</small></div></div>
   <div class="segmentado" id="tipo">
-    <button data-t="eda">VEDA · alta</button>
-    <button data-t="vcc">VCC · colon</button>
+    <button data-t="eda">VEDA<i class="lg"> · alta</i></button>
+    <button data-t="vcc">VCC<i class="lg"> · colon</i></button>
   </div>
   <span class="esp"></span>
   <div class="par-nuevo" role="group" aria-label="Empezar un informe">
     <button class="btn osc chico" id="bNuevo">Nuevo</button>
-    <button class="btn osc chico imp-btn" id="bImportar" aria-label="Importar informe" title="Adjuntar un informe ya hecho (PDF o foto): la app lo lee y completa todo para revisar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M12.5 17v-6M10 13.5l2.5-2.5 2.5 2.5"/></svg>Importar</button>
+    <button class="btn osc chico imp-btn" id="bImportar" aria-label="Importar informe" title="Adjuntar un informe ya hecho (PDF o foto): la app lo lee y completa todo para revisar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M12.5 17v-6M10 13.5l2.5-2.5 2.5 2.5"/></svg><i class="lg">Importar</i></button>
   </div>
   <input type="file" id="fImportar" accept="application/pdf,.pdf,image/*" hidden>
   <button class="btn osc chico" id="bEjemplos">Ejemplos</button>
@@ -33,6 +33,7 @@
   <button class="btn osc chico oculto" id="bNube">☁ Nube</button>
   <button class="btn osc chico" id="bNoche" aria-pressed="false" title="Modo noche para la sala a oscuras">☾ Sala</button>
   <button class="btn osc chico ia-btn" id="bIA">✦ Segunda mirada IA</button>
+  <button class="btn osc chico" id="bMas" aria-expanded="false" aria-controls="bEjemplos bGuardados bNoche">Más</button>
   <div class="firmar">
     <div class="anillo" id="anillo"></div>
     <div class="txt" id="anilloTxt"></div>
@@ -87,6 +88,7 @@
 <script src="orden.js"></script>
 <script src="importar.js"></script>
 <script src="entrega.js"></script>
+<script src="patologia.js"></script>
 <script src="dibujo.js"></script>
 <script src="app.js"></script>
 </body>

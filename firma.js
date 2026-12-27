@@ -10,12 +10,16 @@ var LUMEN_FIRMA = (function () {
     var c = JSON.parse(JSON.stringify(est)); delete c.firmado; delete c.ia; delete c.auditoria;
     return JSON.stringify(c);
   }
+  /* fotos, PDF de E-BA y hojas de patología: siempre en este orden, para guardarlas, firmarlas y traerlas igual en todos lados */
+  function imagenes(est) { return (est.fotos || []).concat(est.adjunto && est.adjunto.hojas || [], est.adjuntoAP && est.adjuntoAP.hojas || []); }
+  function ponerImagenes(est, l) {
+    var a = (est.fotos || []).length, b = a + (est.adjunto && est.adjunto.hojas || []).length;
+    est.fotos = l.slice(0, a); if (est.adjunto) est.adjunto.hojas = l.slice(a, b); if (est.adjuntoAP) est.adjuntoAP.hojas = l.slice(b);
+    return est;
+  }
   function huella(est) {
-    var fotos = est.fotos || [];
-    var adj = est.adjunto && est.adjunto.hojas || []; /* el PDF de E-BA adjunto también queda firmado */
-    return Promise.all(fotos.concat(adj).map(function (f) { return String(f).indexOf('foto:') === 0 ? Promise.resolve(String(f).slice(5)) : sha(f); })).then(function (ks) {
-      var c = JSON.parse(contenido(est)); c.fotos = ks.slice(0, fotos.length).map(function (k) { return 'foto:' + k; });
-      if (c.adjunto) c.adjunto.hojas = ks.slice(fotos.length).map(function (k) { return 'foto:' + k; });
+    return Promise.all(imagenes(est).map(function (f) { return String(f).indexOf('foto:') === 0 ? Promise.resolve(String(f).slice(5)) : sha(f); })).then(function (ks) {
+      var c = JSON.parse(contenido(est)); ponerImagenes(c, ks.map(function (k) { return 'foto:' + k; }));
       return sha(JSON.stringify(c));
     });
   }
@@ -63,5 +67,5 @@ var LUMEN_FIRMA = (function () {
     return paso();
   }
   function exportar() { return JSON.stringify({ app: 'LUMEN', exportado: new Date().toISOString(), auditoria: leer() }, null, 1); }
-  return { huella: huella, codigo: codigo, registrar: registrar, leer: leer, delEstudio: delEstudio, verificarCadena: verificarCadena, exportar: exportar, CLAVE: CLAVE };
+  return { imagenes: imagenes, ponerImagenes: ponerImagenes, huella: huella, codigo: codigo, registrar: registrar, leer: leer, delEstudio: delEstudio, verificarCadena: verificarCadena, exportar: exportar, CLAVE: CLAVE };
 })();

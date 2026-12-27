@@ -69,7 +69,7 @@ var LUMEN_NUBE = (function () {
     return existe(refI).then(function (d) {
       if (d && d.data().firmado) return; /* ya está firmado en la nube: no se toca */
       /* 1) fotos que falten (una vez cada una) */
-      var ks = (est.fotos || []).concat(est.adjunto && est.adjunto.hojas || []).map(function (f) { return String(f).slice(5); });
+      var ks = LUMEN_FIRMA.imagenes(est).map(function (f) { return String(f).slice(5); });
       return ks.reduce(function (p, k) {
         return p.then(function () {
           var rf = fs.collection('fotos').doc(k);
@@ -148,7 +148,7 @@ var LUMEN_NUBE = (function () {
       return Promise.all([fs.collection('informes').doc(clave).get(), fs.collection('cuerpos').doc(clave).get()]);
     }).then(function (r) {
       if (!r[0].exists || !r[1].exists) throw new Error('No está en la nube');
-      var fila = r[0].data(), est = JSON.parse(r[1].data().est), ks = (est.fotos || []).concat(est.adjunto && est.adjunto.hojas || []).map(function (f) { return String(f).slice(5); }), fotos = {};
+      var fila = r[0].data(), est = JSON.parse(r[1].data().est), ks = LUMEN_FIRMA.imagenes(est).map(function (f) { return String(f).slice(5); }), fotos = {};
       return ks.reduce(function (p, k) {
         return p.then(function () { return LUMEN_DB.tieneFoto(k).then(function (ya) { if (ya) return; return fs.collection('fotos').doc(k).get().then(function (d) { if (d.exists) fotos[k] = d.data().d; }); }); });
       }, Promise.resolve()).then(function () { return LUMEN_DB.guardarDesdeNube(fila, est, fotos); });
@@ -235,6 +235,8 @@ var LUMEN_NUBE = (function () {
       return fs.collection('entregas').doc(a.id).delete().then(function () { return Promise.all(Object.keys((c && c.est) || {}).map(function (i) { return borrarTrozos(a.id, c.est[i]); })); });
     }).then(function () { return fs.collection('accesos').doc(k).update({ anulado: true, uid: usuario.uid }); });
   }
+  /* la sesión del médico, para el servidor que manda los recordatorios al paciente */
+  function token() { return conSesion().then(function () { return usuario.getIdToken(); }); }
   function alCambiar(f) { avisos.push(f); }
-  return { acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, mudarAcceso: mudarAcceso, datosAnteriores: datosAnteriores, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, casosEba: casosEba, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
+  return { token: token, acceso: acceso, crearAcceso: crearAcceso, marcarHablado: marcarHablado, mudarAcceso: mudarAcceso, datosAnteriores: datosAnteriores, cabezal: cabezal, firmadosDelDia: firmadosDelDia, publicarEntrega: publicarEntrega, aperturas: aperturas, ocultarEntrega: ocultarEntrega, anularAcceso: anularAcceso, hayConfig: hayConfig, iniciar: iniciar, estado: estado, entrar: entrar, salir: salir, olvide: olvide, sincronizar: sincronizar, buscar: buscar, traer: traer, cuerpo: cuerpo, casosEba: casosEba, borrarBorrador: borrarBorrador, versiones: versiones, leerFirma: leerFirma, guardarFirma: guardarFirma, alCambiar: alCambiar };
 })();
